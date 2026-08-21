@@ -104,6 +104,46 @@
       iord_probs_cpp(th, Xp, Xnp, Z, offx, offz, sp$J, sp$link_code, sp$k, sp$correlated, sp$tau_incr))
 }
 
+## column scales for the optimizer: every non-constant design column is divided
+## by its (weighted) SD during optimization, which keeps the quasi-Newton
+## iterations well conditioned when covariates live on very different scales
+## (years of age next to 0/1 dummies). Intercept-like (constant) columns keep
+## scale 1. Coefficients and covariances are mapped back afterwards.
+.col_scales <- function(M, w) {
+  if (!ncol(M)) return(numeric(0))
+  s <- apply(M, 2L, function(v) { m <- sum(w * v) / sum(w); sqrt(sum(w * (v - m)^2) / sum(w)) })
+  s[!is.finite(s) | s < 1e-8] <- 1
+  s
+}
+
+## multiplier that maps a raw parameter vector on the SCALED design to the raw
+## vector on the original design (beta_orig = beta_scaled / s; tau, rho unchanged)
+.scale_mult <- function(sp, sx, sxn, sz) {
+  m <- rep(1, length(sp$par_names))
+  m[sp$idx$beta] <- 1 / sx
+  if (length(sp$idx$beta_np)) m[sp$idx$beta_np] <- rep(1 / sxn, each = sp$J - 1L)
+  if (length(sp$idx$gamma)) m[sp$idx$gamma] <- 1 / sz
+  m
+}
+
+## optimize on the scaled design from a list of (original-scale) starts; returns
+## list(theta, value, convergence, counts) on the ORIGINAL scale, or NULL
+.iord_optimize <- function(D, sp, starts, maxit, reltol) {
+  sx <- .col_scales(D$Xp, D$w); sxn <- .col_scales(D$Xnp, D$w); sz <- .col_scales(D$Z, D$w)
+  Ds <- D
+  Ds$Xp  <- sweep(D$Xp,  2L, sx,  "/"); Ds$Xnp <- sweep(D$Xnp, 2L, sxn, "/")
+  if (ncol(D$Z)) Ds$Z <- sweep(D$Z, 2L, sz, "/")
+  mult <- .scale_mult(sp, sx, sxn, sz)
+  fn <- .iord_fns(Ds, sp)
+  best <- NULL
+  for (st in starts) {
+    o <- .iord_optim(fn, st / mult, maxit, reltol)      # start on the scaled parameterization
+    if (!is.null(o) && (is.null(best) || o$value < best$value)) best <- o
+  }
+  if (is.null(best)) return(NULL)
+  list(theta = best$par * mult, value = best$value, convergence = best$convergence, counts = best$counts)
+}
+
 ## one quasi-Newton run from a start; returns optim-like list or NULL
 .iord_optim <- function(fn, start, maxit, reltol) {
   o <- tryCatch(stats::optim(start, fn$nll, fn$grad, method = "BFGS",
@@ -272,17 +312,14 @@
   D <- list(Xp = Xp, Xnp = Xnp, Z = Z, y = y, w = w, offx = offx, offz = offz)
   fn <- .iord_fns(D, sp)
 
-  ## fit: multi-start, keep the best
+  ## fit: multi-start on the column-scaled design, keep the best
   starts <- if (!is.null(start)) list(start) else .iord_starts(D, sp)
-  best <- NULL
-  for (st in starts) {
+  for (st in starts)
     if (length(st) != length(par_names)) stop("'start' has length ", length(st), "; expected ", length(par_names), ".")
-    o <- .iord_optim(fn, st, maxit, reltol)
-    if (!is.null(o) && (is.null(best) || o$value < best$value)) best <- o
-  }
+  best <- .iord_optimize(D, sp, starts, maxit, reltol)
   if (is.null(best)) stop(model_label, ": optimization failed from every starting value.")
   if (best$convergence != 0) warning("Optimization did not converge (code ", best$convergence, ").")
-  theta <- best$par
+  theta <- best$theta
   gmax <- max(abs(fn$grad(theta)))
   if (gmax > 1e-3) warning(sprintf("Gradient at the optimum is not small (max |grad| = %.2g).", gmax))
   if (!tau_incr) {                                       # cutpoint crossing check for non-parallel fits

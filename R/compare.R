@@ -111,14 +111,10 @@ print.lr_test <- function(x, digits = 4, ...) {
   D0 <- list(Xp = object$Xp, Xnp = object$Xnp, Z = matrix(0, object$n, 0L), y = object$y, w = object$weights,
              offx = object$offset, offz = rep(0, object$n))
   fn <- .iord_fns(D0, sp0)
-  best <- NULL
-  for (st in .iord_starts(D0, sp0)) {
-    o <- .iord_optim(fn, st, 1000, 1e-10)
-    if (!is.null(o) && (is.null(best) || o$value < best$value)) best <- o
-  }
+  best <- .iord_optimize(D0, sp0, .iord_starts(D0, sp0), 1000, 1e-10)
   if (is.null(best)) stop("The uninflated counterpart could not be fit.")
-  pr <- fn$probs(best$par)
-  list(loglik = -best$value, df = length(best$par), prob = pr$prob, theta = best$par)
+  pr <- fn$probs(best$theta)
+  list(loglik = -best$value, df = length(best$theta), prob = pr$prob, theta = best$theta)
 }
 
 #' Test for category inflation
