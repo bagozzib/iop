@@ -141,22 +141,43 @@
     if (!is.null(o) && (is.null(best) || o$value < best$value)) best <- o
   }
   if (is.null(best)) return(NULL)
-  list(theta = best$par * mult, value = best$value, convergence = best$convergence, counts = best$counts)
+  list(theta = best$par * mult, value = best$value, convergence = best$convergence, counts = best$counts,
+       newton_decrement = best$newton_decrement, max_grad_scaled = best$max_grad)
 }
 
-## one quasi-Newton run from a start; returns optim-like list or NULL
+## one optimization run from a start: BFGS with the analytic gradient, then a
+## Newton polish using the exact Hessian (numerical Jacobian of the analytic
+## gradient) with step halving, so the optimum is located to machine precision
+## even when quasi-Newton progress along a flat ridge has stalled. Convergence
+## is declared from the Newton decrement g' H^{-1} g (the scaled gradient), not
+## from the quasi-Newton step count. Returns optim-like list or NULL.
 .iord_optim <- function(fn, start, maxit, reltol) {
   o <- tryCatch(stats::optim(start, fn$nll, fn$grad, method = "BFGS",
                              control = list(maxit = maxit, reltol = reltol)),
                 error = function(e) NULL)
   if (is.null(o) || !is.finite(o$value) || o$value >= 1e9) return(NULL)
-  ## polish / rescue with a bounded quasi-Newton that uses the gradient directly
-  o2 <- tryCatch(stats::nlminb(o$par, fn$nll, fn$grad, control = list(iter.max = maxit, rel.tol = 1e-12)),
-                 error = function(e) NULL)
-  if (!is.null(o2) && is.finite(o2$objective) && o2$objective < o$value - 1e-10) {
-    o$par <- o2$par; o$value <- o2$objective; o$convergence <- o2$convergence
-    o$counts <- c(o$counts[1] + o2$iterations, NA)
+  th <- o$par; f <- o$value; nd <- NA_real_
+  for (it in seq_len(25L)) {
+    g <- fn$grad(th)
+    H <- tryCatch(numDeriv::jacobian(fn$grad, th), error = function(e) NULL)
+    if (is.null(H)) break
+    H <- (H + t(H)) / 2
+    step <- tryCatch(solve(H, g), error = function(e) NULL)
+    if (is.null(step) || !all(is.finite(step))) break
+    nd <- sum(g * step)                                    # Newton decrement (>= 0 at a positive-definite H)
+    if (!is.finite(nd) || nd < 0) { step <- g / max(sqrt(sum(g * g)), 1e-12) * 1e-3; nd <- NA_real_ }  # indefinite H: tiny gradient step
+    else if (nd < 1e-9) break
+    lam <- 1; ok <- FALSE
+    for (h in 1:30) {
+      cand <- th - lam * step; fc <- fn$nll(cand)
+      if (is.finite(fc) && fc < f - 1e-12 * abs(f)) { th <- cand; f <- fc; ok <- TRUE; break }
+      lam <- lam / 2
+    }
+    if (!ok) break
   }
+  g <- fn$grad(th)
+  o$par <- th; o$value <- f; o$newton_decrement <- nd; o$max_grad <- max(abs(g))
+  o$convergence <- if (is.finite(nd) && nd < 1e-6) 0L else if (o$convergence == 0L && is.finite(nd) && nd < 1e-4) 0L else 1L
   o
 }
 
@@ -318,10 +339,11 @@
     if (length(st) != length(par_names)) stop("'start' has length ", length(st), "; expected ", length(par_names), ".")
   best <- .iord_optimize(D, sp, starts, maxit, reltol)
   if (is.null(best)) stop(model_label, ": optimization failed from every starting value.")
-  if (best$convergence != 0) warning("Optimization did not converge (code ", best$convergence, ").")
   theta <- best$theta
   gmax <- max(abs(fn$grad(theta)))
-  if (gmax > 1e-3) warning(sprintf("Gradient at the optimum is not small (max |grad| = %.2g).", gmax))
+  if (best$convergence != 0)
+    warning(sprintf("The optimizer did not reach a clean optimum (Newton decrement %.2g, max |gradient| %.2g); inspect the fit and consider simplifying the specification.",
+                    best$newton_decrement, gmax))
   if (!tau_incr) {                                       # cutpoint crossing check for non-parallel fits
     pr <- fn$probs(theta)
     nneg <- sum(pr$prob_out < -1e-12)
@@ -360,5 +382,6 @@
     se.type = se, cluster = clid, clustered = !is.null(clid),
     n_clusters = if (!is.null(clid)) length(unique(clid)) else NA_integer_,
     converged = best$convergence == 0, iterations = unname(best$counts[1L]), max_grad = gmax,
+    newton_decrement = best$newton_decrement,
     call = call), class = c(model_label, "iord"))
 }
