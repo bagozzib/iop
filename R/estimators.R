@@ -9,11 +9,11 @@
 #'
 #' Fits the standard ordered probit (`oprobit()`) or ordered logit (`ologit()`)
 #' model by maximum likelihood, with optional partial proportional-odds
-#' (non-parallel, "generalized ordered") effects, survey weights, offsets, and
-#' analytic, robust, or cluster-robust standard errors. These are the matched
-#' baselines for the inflated models [iop()] and [iol()]: the same engine, the
-#' same cutpoint conventions, and the same methods, so comparisons across the
-#' four are like for like.
+#' (non-parallel, "generalized ordered") effects, a unit random intercept,
+#' survey weights, offsets, and analytic, robust, or cluster-robust standard
+#' errors. These are the matched baselines for the inflated models [iop()] and
+#' [iol()]: the same engine, the same cutpoint conventions, and the same
+#' methods, so comparisons across the four are like for like.
 #'
 #' @details
 #' The latent-variable model is \eqn{y_i^* = x_i'\beta + \epsilon_i} with
@@ -32,6 +32,19 @@
 #' category-specific curves cross; the fit warns when that happens at the
 #' optimum.
 #'
+#' With `re = "unit"` a random intercept \eqn{u_g \sim N(0, \sigma_u^2)} for the
+#' units of that column enters the latent equation,
+#' \eqn{y_{ig}^* = x_{ig}'\beta + u_g + \epsilon_{ig}}, and is integrated out by
+#' adaptive Gauss--Hermite quadrature with `nAGQ` nodes per unit (the mode and
+#' curvature of each unit's integrand re-center and re-scale the nodes), as in
+#' [ordinal::clmm()]. Reported probabilities and first differences are then
+#' population-averaged (marginal over the random intercept); conditional
+#' probabilities at \eqn{u = 0} and the empirical-Bayes unit effects are
+#' available through [predict.iord()] and [ranef()].
+#'
+#' For panels, [mundlak()] adds unit means of the covariates (correlated random
+#' effects), which pairs naturally with `re =` or with `cluster =`.
+#'
 #' @param formula A model formula `y ~ x1 + x2`. The response may be an
 #'   ordered factor, a factor (level order taken as the ordinal order), or a
 #'   numeric/integer vector (sorted unique values define the order).
@@ -39,25 +52,32 @@
 #' @param parallel `TRUE` (default; all effects parallel), `FALSE` (all
 #'   effects category-specific), or a one-sided formula naming the terms that
 #'   are held parallel, e.g. `parallel = ~ . - x2`.
+#' @param re Optional column name in `data` identifying units that receive a
+#'   random intercept in the outcome equation.
+#' @param nAGQ Number of adaptive Gauss--Hermite quadrature nodes per random
+#'   intercept (default 15).
 #' @param weights Optional prior (survey/frequency) weights: a column name in
 #'   `data` or a numeric vector aligned to its rows.
 #' @param offset Optional offset on the latent scale of the outcome equation: a
 #'   column name in `data` or a numeric vector.
 #' @param se Standard errors: `"analytic"` (inverse observed information,
-#'   default), `"robust"` (heteroskedasticity-consistent sandwich),
-#'   `"cluster"` (cluster-robust; needs `cluster`), or `"none"`.
+#'   default), `"robust"` (heteroskedasticity-consistent sandwich over
+#'   observations, or over units for random-intercept fits), `"cluster"`
+#'   (cluster-robust; needs `cluster`), or `"none"`.
 #' @param cluster Optional cluster identifier (a column name in `data` or a
 #'   vector aligned to its rows); supplying it selects `se = "cluster"` unless
-#'   `se` is given explicitly.
+#'   `se` is given explicitly. With a random intercept, clusters must nest the
+#'   units.
 #' @param start Optional starting values on the internal parameter scale (see
 #'   `object$theta`); rarely needed.
 #' @param maxit,reltol Optimizer controls passed to [stats::optim()] (BFGS with
-#'   the analytic gradient, polished by [stats::nlminb()]).
+#'   the analytic gradient, followed by an exact-Hessian Newton polish).
 #' @return An object of class `c("oprobit", "iord")` or `c("ologit", "iord")`:
 #'   a list with `coefficients` (outcome coefficients, then the cutpoints named
-#'   `"a|b"`), `vcov`, `loglik`, `fitted.values` (the n x J matrix of category
-#'   probabilities), `cutpoints`, and the design pieces used by the methods.
-#'   See [summary.iord()], [predict.iord()], [first_difference()],
+#'   `"a|b"`, then `sigma_u` for a random-intercept fit), `vcov`, `loglik`,
+#'   `fitted.values` (the n x J matrix of category probabilities), `cutpoints`,
+#'   `converged`, `boundary`, and the design pieces used by the methods. See
+#'   [summary.iord()], [predict.iord()], [first_difference()],
 #'   [compare_models()].
 #' @references
 #' McKelvey, R.D. and Zavoina, W. (1975). A statistical model for the analysis
@@ -80,26 +100,27 @@
 #' m2 <- ologit(y ~ x + z, data = d, se = "robust")
 #' compare_models(probit = m1, logit = m2)
 #' head(predict(m1, type = "prob"))
-#' @seealso [iop()], [iol()], [predict.iord()], [first_difference()], [vuong()]
+#' @seealso [iop()], [iol()], [predict.iord()], [first_difference()], [vuong()],
+#'   [mundlak()], [ranef()]
 #' @name ordered
 #' @export
-oprobit <- function(formula, data, parallel = TRUE, weights = NULL, offset = NULL,
+oprobit <- function(formula, data, parallel = TRUE, re = NULL, nAGQ = 15, weights = NULL, offset = NULL,
                     se = c("analytic", "robust", "cluster", "none"), cluster = NULL,
                     start = NULL, maxit = 1000, reltol = 1e-10) {
   .iord_fit(formula, data, link = "probit", inflate = NULL, correlated = FALSE, parallel = parallel,
-            weights = weights, offset = offset, se = match.arg(se), cluster = cluster, start = start,
-            maxit = maxit, reltol = reltol, model_label = "oprobit", call = match.call(),
+            weights = weights, offset = offset, re = re, nAGQ = nAGQ, se = match.arg(se), cluster = cluster,
+            start = start, maxit = maxit, reltol = reltol, model_label = "oprobit", call = match.call(),
             se_missing = missing(se))
 }
 
 #' @rdname ordered
 #' @export
-ologit <- function(formula, data, parallel = TRUE, weights = NULL, offset = NULL,
+ologit <- function(formula, data, parallel = TRUE, re = NULL, nAGQ = 15, weights = NULL, offset = NULL,
                    se = c("analytic", "robust", "cluster", "none"), cluster = NULL,
                    start = NULL, maxit = 1000, reltol = 1e-10) {
   .iord_fit(formula, data, link = "logit", inflate = NULL, correlated = FALSE, parallel = parallel,
-            weights = weights, offset = offset, se = match.arg(se), cluster = cluster, start = start,
-            maxit = maxit, reltol = reltol, model_label = "ologit", call = match.call(),
+            weights = weights, offset = offset, re = re, nAGQ = nAGQ, se = match.arg(se), cluster = cluster,
+            start = start, maxit = maxit, reltol = reltol, model_label = "ologit", call = match.call(),
             se_missing = missing(se))
 }
 
@@ -115,7 +136,8 @@ ologit <- function(formula, data, parallel = TRUE, weights = NULL, offset = NULL
 #' the cases `inflate = "bottom"`, `"middle"`, and `"top"`; any single category
 #' may be named. `iop()` optionally estimates the correlation between the two
 #' latent equations' errors (`correlated = TRUE`, the ZiOPC / MiOPC / TiOPC
-#' models).
+#' models). Both accept unit random intercepts (`re`), in the outcome equation
+#' and optionally also in the inflation equation.
 #'
 #' @details
 #' Two latent equations are estimated jointly. The inflation (split) equation
@@ -145,20 +167,39 @@ ologit <- function(formula, data, parallel = TRUE, weights = NULL, offset = NULL
 #' functional form alone; an exclusion restriction (a covariate in one equation
 #' only) is advisable and a message says so.
 #'
+#' Every inflated fit first fits its plain ordered counterpart (whose
+#' log-likelihood is concave), uses it as a starting point, and checks that
+#' the inflated fit is not below it: the plain model is the limit of the
+#' inflated one as the inflation intercept tends to infinity, so the inflated
+#' log-likelihood can never be lower at a true optimum. Fits whose inflation
+#' equation degenerates (all regime probabilities at 0/1), whose `rho` sits at
+#' \eqn{\pm 1}, or whose random-intercept SD is zero are flagged
+#' (`object$boundary`) with a warning; such data contain no identifiable
+#' inflation (or correlation) process.
+#'
+#' Random intercepts (`re`) enter the outcome equation; with
+#' `re_inflation = TRUE` an independent random intercept also enters the
+#' inflation equation, integrated by two-dimensional adaptive Gauss--Hermite
+#' quadrature (`nAGQ^2` nodes per unit).
+#'
 #' @inheritParams ordered
 #' @param inflate The inflated category: `"bottom"`, `"middle"` (odd number of
 #'   categories only), `"top"`, or one of the response's categories (a level
 #'   label or, for a numeric response, a value).
 #' @param correlated Logical (`iop()` only): estimate the correlation between
 #'   the inflation- and outcome-equation errors.
+#' @param re_inflation Logical: with `re`, also give the inflation equation an
+#'   (independent) unit random intercept.
 #' @param offset_inflation Optional offset on the latent scale of the inflation
 #'   equation: a column name in `data` or a numeric vector.
 #' @return An object of class `c("iop", "iord")` or `c("iol", "iord")`, as for
 #'   [oprobit()], with additional components: `inflate` (the inflated
 #'   category label), `k` (its 0-based index), `regime` (the fitted
-#'   \eqn{P(s_i = 1)}), `rho` (when `correlated = TRUE`), and coefficients
-#'   named `infl_<term>` for the inflation equation. The coefficient vector is
-#'   ordered outcome terms, cutpoints (`"a|b"`), inflation terms, `rho`.
+#'   \eqn{P(s_i = 1)}), `rho` (when `correlated = TRUE`), `sigma_u` /
+#'   `sigma_v` (random-intercept SDs), `loglik_uninflated` (the plain ordered
+#'   baseline), `boundary`, and coefficients named `infl_<term>` for the
+#'   inflation equation. The coefficient vector is ordered outcome terms,
+#'   cutpoints (`"a|b"`), inflation terms, `rho`, `sigma_u`, `sigma_v`.
 #' @references
 #' Harris, M.N. and Zhao, X. (2007). A zero-inflated ordered probit model, with
 #' an application to modelling tobacco consumption. \emph{Journal of
@@ -199,29 +240,31 @@ ologit <- function(formula, data, parallel = TRUE, weights = NULL, offset = NULL
 #' summary(mc)
 #' }
 #' @seealso [oprobit()], [ologit()], [riop()], [predict.iord()],
-#'   [first_difference()], [vuong()], [inflation_test()]
+#'   [first_difference()], [vuong()], [inflation_test()], [ranef()]
 #' @name inflated
 #' @export
-iop <- function(formula, data, inflate, correlated = FALSE, parallel = TRUE, weights = NULL,
-                offset = NULL, offset_inflation = NULL,
+iop <- function(formula, data, inflate, correlated = FALSE, parallel = TRUE, re = NULL, re_inflation = FALSE,
+                nAGQ = 15, weights = NULL, offset = NULL, offset_inflation = NULL,
                 se = c("analytic", "robust", "cluster", "none"), cluster = NULL,
                 start = NULL, maxit = 1000, reltol = 1e-10) {
   if (missing(inflate)) stop("'inflate' is required: \"bottom\", \"middle\", \"top\", or a response category.")
   .iord_fit(formula, data, link = "probit", inflate = inflate, correlated = correlated, parallel = parallel,
-            weights = weights, offset = offset, offset_inflation = offset_inflation, se = match.arg(se),
+            weights = weights, offset = offset, offset_inflation = offset_inflation,
+            re = re, re_inflation = re_inflation, nAGQ = nAGQ, se = match.arg(se),
             cluster = cluster, start = start, maxit = maxit, reltol = reltol, model_label = "iop",
             call = match.call(), se_missing = missing(se))
 }
 
 #' @rdname inflated
 #' @export
-iol <- function(formula, data, inflate, parallel = TRUE, weights = NULL,
-                offset = NULL, offset_inflation = NULL,
+iol <- function(formula, data, inflate, parallel = TRUE, re = NULL, re_inflation = FALSE, nAGQ = 15,
+                weights = NULL, offset = NULL, offset_inflation = NULL,
                 se = c("analytic", "robust", "cluster", "none"), cluster = NULL,
                 start = NULL, maxit = 1000, reltol = 1e-10) {
   if (missing(inflate)) stop("'inflate' is required: \"bottom\", \"middle\", \"top\", or a response category.")
   .iord_fit(formula, data, link = "logit", inflate = inflate, correlated = FALSE, parallel = parallel,
-            weights = weights, offset = offset, offset_inflation = offset_inflation, se = match.arg(se),
+            weights = weights, offset = offset, offset_inflation = offset_inflation,
+            re = re, re_inflation = re_inflation, nAGQ = nAGQ, se = match.arg(se),
             cluster = cluster, start = start, maxit = maxit, reltol = reltol, model_label = "iol",
             call = match.call(), se_missing = missing(se))
 }

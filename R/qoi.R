@@ -46,8 +46,7 @@
 ## the outcome design from `d_out` and the inflation design from `d_inf`
 .fd_quantities <- function(object, theta, d_out, d_inf) {
   Do <- .iord_newdesign(object, d_out); Di <- .iord_newdesign(object, d_inf)
-  sp <- object$spec
-  pr <- iord_probs_cpp(theta, Do$Xp, Do$Xnp, Di$Z, Do$offx, Di$offz, sp$J, sp$link_code, sp$k, sp$correlated, sp$tau_incr)
+  pr <- .iord_probs_design(object, theta, list(Xp = Do$Xp, Xnp = Do$Xnp, Z = Di$Z, offx = Do$offx, offz = Di$offz))
   c(colMeans(pr$prob), if (object$inflated) mean(pr$q))
 }
 

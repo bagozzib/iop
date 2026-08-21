@@ -4,9 +4,38 @@
 
 .model_title <- function(x) {
   base <- if (x$link == "probit") "ordered probit" else "ordered logit"
-  if (x$inflated) paste0("Inflated ", base, " (inflated category: ", x$inflate, ")",
-                         if (x$correlated) ", correlated errors" else "")
-  else paste0(toupper(substr(base, 1, 1)), substr(base, 2, nchar(base)))
+  t <- if (x$inflated) paste0("Inflated ", base, " (inflated category: ", x$inflate, ")",
+                              if (x$correlated) ", correlated errors" else "")
+       else paste0(toupper(substr(base, 1, 1)), substr(base, 2, nchar(base)))
+  if (!is.null(x$re)) t <- paste0(t, ", random intercept", if (isTRUE(x$re_inflation)) "s (both equations)" else "",
+                                  " by ", x$re)
+  t
+}
+
+#' Empirical-Bayes unit effects of a random-intercept fit
+#'
+#' Posterior modes and posterior standard deviations of the unit random
+#' intercept(s), from the adaptive quadrature at the fitted parameters.
+#'
+#' @param object An `"iord"` object fit with `re`.
+#' @param ... Unused.
+#' @return A data frame with one row per unit: `unit`, `u` (outcome-equation
+#'   intercept), `u_sd`, and for `re_inflation = TRUE` also `v`, `v_sd`.
+#' @examples
+#' set.seed(3)
+#' d <- riop(600, beta = c(0.8, -0.5), tau = c(-0.5, 0.7))
+#' d$unit <- rep(1:30, each = 20); d$y <- d$y   # (no unit effect in this DGP)
+#' m <- oprobit(y ~ x1 + x2, d, re = "unit")
+#' head(ranef(m))
+#' @export
+ranef <- function(object, ...) UseMethod("ranef")
+
+#' @rdname ranef
+#' @method ranef iord
+#' @export
+ranef.iord <- function(object, ...) {
+  if (is.null(object$re)) stop("This fit has no random intercept (no 're').")
+  object$ranef
 }
 
 #' @export
@@ -22,6 +51,9 @@ print.iord <- function(x, digits = 4, ...) {
     g <- x$coefficients[x$idx$gamma]; names(g) <- sub("^infl_", "", names(g)); print(round(g, digits))
     if (x$correlated) cat("\nrho:", round(x$rho, digits), "\n")
   }
+  if (!is.null(x$re)) cat("\nRandom-intercept SD:", round(x$sigma_u, digits),
+                          if (isTRUE(x$re_inflation)) paste0(" (inflation equation: ", round(x$sigma_v, digits), ")"),
+                          " over", x$n_units, "units\n")
   cat("\nlogLik:", round(x$loglik, 2), "  N:", x$n, "\n")
   invisible(x)
 }
@@ -112,9 +144,11 @@ summary.iord <- function(object, ...) {
   block[object$idx$tau] <- "cutpoint"
   if (object$inflated) block[object$idx$gamma] <- "inflation"
   if (object$correlated) block[object$idx$rho] <- "rho"
+  if (length(object$idx$lsig)) block[object$idx$lsig] <- "random"
   structure(list(call = object$call, title = .model_title(object), coefficients = ctab, block = block,
                  model = object$model, link = object$link, inflated = object$inflated,
                  inflate = object$inflate, correlated = object$correlated, rho = object$rho,
+                 re = object$re, n_units = object$n_units, nAGQ = object$nAGQ,
                  nonparallel_terms = object$nonparallel_terms,
                  share_inflated_cat = if (object$inflated) stats::weighted.mean(object$y == object$k, object$weights) else NA,
                  mean_regime = if (object$inflated) stats::weighted.mean(object$regime, object$weights) else NA,
@@ -152,6 +186,11 @@ print.summary.iord <- function(x, digits = max(3L, getOption("digits") - 3L), ..
       stats::printCoefmat(x$coefficients[x$block == "rho", , drop = FALSE], digits = digits, P.values = TRUE,
                           has.Pvalue = TRUE, na.print = "NA", signif.legend = FALSE)
     }
+  }
+  if (!is.null(x$re)) {
+    cat(sprintf("\nRandom intercept(s) by %s (%d units, adaptive Gauss-Hermite with %d nodes):\n", x$re, x$n_units, x$nAGQ))
+    tab <- x$coefficients[x$block == "random", 1:2, drop = FALSE]
+    print(round(tab, digits))
   }
   cat("---\nSignif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1\n")
   cat(sprintf("logLik = %.2f   AIC = %.2f   BIC = %.2f   df = %d\n", x$loglik, x$aic, x$bic, x$df))
@@ -231,17 +270,35 @@ confint.iord <- function(object, parm, level = 0.95, ...) {
   list(Xp = Xp, Xnp = Xnp, Z = Z, offx = getoff(offset), offz = getoff(offset_inflation), n = n)
 }
 
-## probability decomposition at parameter vector `theta` (raw scale) for the
-## fitted design (newdata = NULL) or a new design
-.iord_probs <- function(object, theta = object$theta, newdata = NULL, offset = NULL, offset_inflation = NULL) {
+## probability decomposition at parameter vector `theta` (raw scale) for a
+## design list D (Xp, Xnp, Z, offx, offz). For random-intercept fits the
+## returned `prob`/`prob_out`/`q` are marginal (population-averaged) and
+## `cprob`/`cprob_out`/`cq` conditional on u = v = 0; `eta`/`a` are the
+## fixed-effect linear predictors.
+.iord_probs_design <- function(object, theta, D) {
   sp <- object$spec
+  if (!isTRUE(sp$re)) {
+    pr <- iord_probs_cpp(theta, D$Xp, D$Xnp, D$Z, D$offx, D$offz, sp$J, sp$link_code, sp$k,
+                         sp$correlated, sp$tau_incr)
+    pr$cprob <- pr$prob; pr$cprob_out <- pr$prob_out; pr$cq <- pr$q
+  } else {
+    pr <- iord_re_probs_cpp(theta, D$Xp, D$Xnp, D$Z, D$offx, D$offz, sp$J, sp$link_code, sp$k,
+                            sp$correlated, sp$tau_incr, sp$re_infl, object$gh$x, object$gh$w)
+    nfix <- length(theta) - length(sp$idx$lsig)
+    fe <- iord_probs_cpp(theta[seq_len(nfix)], D$Xp, D$Xnp, D$Z, D$offx, D$offz, sp$J, sp$link_code, sp$k,
+                         sp$correlated, sp$tau_incr)
+    pr$eta <- fe$eta; pr$a <- fe$a
+  }
+  colnames(pr$prob) <- colnames(pr$prob_out) <- colnames(pr$cprob) <- colnames(pr$cprob_out) <- object$levels
+  pr
+}
+
+## ... for the fitted design (newdata = NULL) or a new design
+.iord_probs <- function(object, theta = object$theta, newdata = NULL, offset = NULL, offset_inflation = NULL) {
   D <- if (is.null(newdata)) list(Xp = object$Xp, Xnp = object$Xnp, Z = object$Z,
                                   offx = object$offset, offz = object$offset_inflation)
        else .iord_newdesign(object, newdata, offset, offset_inflation)
-  pr <- iord_probs_cpp(theta, D$Xp, D$Xnp, D$Z, D$offx, D$offz, sp$J, sp$link_code, sp$k,
-                       sp$correlated, sp$tau_incr)
-  colnames(pr$prob) <- colnames(pr$prob_out) <- object$levels
-  pr
+  .iord_probs_design(object, theta, D)
 }
 
 #' Predictions from an ordered / inflated ordered fit
@@ -251,7 +308,11 @@ confint.iord <- function(object, parm, level = 0.95, ...) {
 #'   estimation data are used.
 #' @param type What to return:
 #'   * `"prob"` (default): the n x J matrix of category probabilities
-#'     \eqn{P(y = j)};
+#'     \eqn{P(y = j)} (for random-intercept fits: marginal over the random
+#'     intercept, i.e. population-averaged);
+#'   * `"prob_conditional"`: for random-intercept fits, the category
+#'     probabilities at \eqn{u = 0} (a median unit); identical to `"prob"`
+#'     otherwise;
 #'   * `"class"`: the modal category (a factor with the response levels);
 #'   * `"prob_outcome"`: the ordered-stage probabilities
 #'     \eqn{P(y = j \mid s = 1)} (equal to `"prob"` for uninflated models);
@@ -275,13 +336,14 @@ confint.iord <- function(object, parm, level = 0.95, ...) {
 #' @method predict iord
 #' @export
 predict.iord <- function(object, newdata = NULL,
-                         type = c("prob", "class", "prob_outcome", "regime", "inflated", "posterior",
+                         type = c("prob", "prob_conditional", "class", "prob_outcome", "regime", "inflated", "posterior",
                                   "link", "link_inflation"),
                          offset = NULL, offset_inflation = NULL, ...) {
   type <- match.arg(type)
   pr <- .iord_probs(object, newdata = newdata, offset = offset, offset_inflation = offset_inflation)
   switch(type,
     prob = pr$prob,
+    prob_conditional = pr$cprob,
     class = factor(object$levels[max.col(pr$prob, ties.method = "first")], levels = object$levels),
     prob_outcome = pr$prob_out,
     regime = as.numeric(pr$q),

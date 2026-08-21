@@ -7,8 +7,8 @@
 \method{predict}{iord}(
   object,
   newdata = NULL,
-  type = c("prob", "class", "prob_outcome", "regime", "inflated", "posterior", "link",
-    "link_inflation"),
+  type = c("prob", "prob_conditional", "class", "prob_outcome", "regime", "inflated",
+    "posterior", "link", "link_inflation"),
   offset = NULL,
   offset_inflation = NULL,
   ...
@@ -23,7 +23,11 @@ estimation data are used.}
 \item{type}{What to return:
 \itemize{
 \item \code{"prob"} (default): the n x J matrix of category probabilities
-\eqn{P(y = j)};
+\eqn{P(y = j)} (for random-intercept fits: marginal over the random
+intercept, i.e. population-averaged);
+\item \code{"prob_conditional"}: for random-intercept fits, the category
+probabilities at \eqn{u = 0} (a median unit); identical to \code{"prob"}
+otherwise;
 \item \code{"class"}: the modal category (a factor with the response levels);
 \item \code{"prob_outcome"}: the ordered-stage probabilities
 \eqn{P(y = j \mid s = 1)} (equal to \code{"prob"} for uninflated models);

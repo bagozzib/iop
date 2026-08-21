@@ -10,6 +10,8 @@ oprobit(
   formula,
   data,
   parallel = TRUE,
+  re = NULL,
+  nAGQ = 15,
   weights = NULL,
   offset = NULL,
   se = c("analytic", "robust", "cluster", "none"),
@@ -23,6 +25,8 @@ ologit(
   formula,
   data,
   parallel = TRUE,
+  re = NULL,
+  nAGQ = 15,
   weights = NULL,
   offset = NULL,
   se = c("analytic", "robust", "cluster", "none"),
@@ -43,6 +47,12 @@ numeric/integer vector (sorted unique values define the order).}
 effects category-specific), or a one-sided formula naming the terms that
 are held parallel, e.g. \code{parallel = ~ . - x2}.}
 
+\item{re}{Optional column name in \code{data} identifying units that receive a
+random intercept in the outcome equation.}
+
+\item{nAGQ}{Number of adaptive Gauss--Hermite quadrature nodes per random
+intercept (default 15).}
+
 \item{weights}{Optional prior (survey/frequency) weights: a column name in
 \code{data} or a numeric vector aligned to its rows.}
 
@@ -50,35 +60,38 @@ are held parallel, e.g. \code{parallel = ~ . - x2}.}
 column name in \code{data} or a numeric vector.}
 
 \item{se}{Standard errors: \code{"analytic"} (inverse observed information,
-default), \code{"robust"} (heteroskedasticity-consistent sandwich),
-\code{"cluster"} (cluster-robust; needs \code{cluster}), or \code{"none"}.}
+default), \code{"robust"} (heteroskedasticity-consistent sandwich over
+observations, or over units for random-intercept fits), \code{"cluster"}
+(cluster-robust; needs \code{cluster}), or \code{"none"}.}
 
 \item{cluster}{Optional cluster identifier (a column name in \code{data} or a
 vector aligned to its rows); supplying it selects \code{se = "cluster"} unless
-\code{se} is given explicitly.}
+\code{se} is given explicitly. With a random intercept, clusters must nest the
+units.}
 
 \item{start}{Optional starting values on the internal parameter scale (see
 \code{object$theta}); rarely needed.}
 
 \item{maxit, reltol}{Optimizer controls passed to \code{\link[stats:optim]{stats::optim()}} (BFGS with
-the analytic gradient, polished by \code{\link[stats:nlminb]{stats::nlminb()}}).}
+the analytic gradient, followed by an exact-Hessian Newton polish).}
 }
 \value{
 An object of class \code{c("oprobit", "iord")} or \code{c("ologit", "iord")}:
 a list with \code{coefficients} (outcome coefficients, then the cutpoints named
-\code{"a|b"}), \code{vcov}, \code{loglik}, \code{fitted.values} (the n x J matrix of category
-probabilities), \code{cutpoints}, and the design pieces used by the methods.
-See \code{\link[=summary.iord]{summary.iord()}}, \code{\link[=predict.iord]{predict.iord()}}, \code{\link[=first_difference]{first_difference()}},
+\code{"a|b"}, then \code{sigma_u} for a random-intercept fit), \code{vcov}, \code{loglik},
+\code{fitted.values} (the n x J matrix of category probabilities), \code{cutpoints},
+\code{converged}, \code{boundary}, and the design pieces used by the methods. See
+\code{\link[=summary.iord]{summary.iord()}}, \code{\link[=predict.iord]{predict.iord()}}, \code{\link[=first_difference]{first_difference()}},
 \code{\link[=compare_models]{compare_models()}}.
 }
 \description{
 Fits the standard ordered probit (\code{oprobit()}) or ordered logit (\code{ologit()})
 model by maximum likelihood, with optional partial proportional-odds
-(non-parallel, "generalized ordered") effects, survey weights, offsets, and
-analytic, robust, or cluster-robust standard errors. These are the matched
-baselines for the inflated models \code{\link[=iop]{iop()}} and \code{\link[=iol]{iol()}}: the same engine, the
-same cutpoint conventions, and the same methods, so comparisons across the
-four are like for like.
+(non-parallel, "generalized ordered") effects, a unit random intercept,
+survey weights, offsets, and analytic, robust, or cluster-robust standard
+errors. These are the matched baselines for the inflated models \code{\link[=iop]{iop()}} and
+\code{\link[=iol]{iol()}}: the same engine, the same cutpoint conventions, and the same
+methods, so comparisons across the four are like for like.
 }
 \details{
 The latent-variable model is \eqn{y_i^* = x_i'\beta + \epsilon_i} with
@@ -96,6 +109,19 @@ proportional-odds / generalized ordered model of Peterson and Harrell (1990)
 and Williams (2006). Such fits can imply negative cell probabilities when the
 category-specific curves cross; the fit warns when that happens at the
 optimum.
+
+With \code{re = "unit"} a random intercept \eqn{u_g \sim N(0, \sigma_u^2)} for the
+units of that column enters the latent equation,
+\eqn{y_{ig}^* = x_{ig}'\beta + u_g + \epsilon_{ig}}, and is integrated out by
+adaptive Gauss--Hermite quadrature with \code{nAGQ} nodes per unit (the mode and
+curvature of each unit's integrand re-center and re-scale the nodes), as in
+\code{\link[ordinal:clmm]{ordinal::clmm()}}. Reported probabilities and first differences are then
+population-averaged (marginal over the random intercept); conditional
+probabilities at \eqn{u = 0} and the empirical-Bayes unit effects are
+available through \code{\link[=predict.iord]{predict.iord()}} and \code{\link[=ranef]{ranef()}}.
+
+For panels, \code{\link[=mundlak]{mundlak()}} adds unit means of the covariates (correlated random
+effects), which pairs naturally with \verb{re =} or with \verb{cluster =}.
 }
 \examples{
 set.seed(1)
@@ -121,5 +147,6 @@ Williams, R. (2006). Generalized ordered logit/partial proportional odds
 models for ordinal dependent variables. \emph{Stata Journal}, 6, 58-82.
 }
 \seealso{
-\code{\link[=iop]{iop()}}, \code{\link[=iol]{iol()}}, \code{\link[=predict.iord]{predict.iord()}}, \code{\link[=first_difference]{first_difference()}}, \code{\link[=vuong]{vuong()}}
+\code{\link[=iop]{iop()}}, \code{\link[=iol]{iol()}}, \code{\link[=predict.iord]{predict.iord()}}, \code{\link[=first_difference]{first_difference()}}, \code{\link[=vuong]{vuong()}},
+\code{\link[=mundlak]{mundlak()}}, \code{\link[=ranef]{ranef()}}
 }

@@ -29,3 +29,19 @@ iord_probs_cpp <- function(theta, Xp, Xnp, Z, offx, offz, J, link, k, corr, tau_
     .Call(`_iop_iord_probs_cpp`, theta, Xp, Xnp, Z, offx, offz, J, link, k, corr, tau_incr)
 }
 
+iord_re_nll_cpp <- function(theta, Xp, Xnp, Z, y, w, offx, offz, J, link, k, corr, tau_incr, unit, G, re_infl, gh_x, gh_w) {
+    .Call(`_iop_iord_re_nll_cpp`, theta, Xp, Xnp, Z, y, w, offx, offz, J, link, k, corr, tau_incr, unit, G, re_infl, gh_x, gh_w)
+}
+
+iord_re_grad_cpp <- function(theta, Xp, Xnp, Z, y, w, offx, offz, J, link, k, corr, tau_incr, unit, G, re_infl, gh_x, gh_w) {
+    .Call(`_iop_iord_re_grad_cpp`, theta, Xp, Xnp, Z, y, w, offx, offz, J, link, k, corr, tau_incr, unit, G, re_infl, gh_x, gh_w)
+}
+
+iord_re_scores_cpp <- function(theta, Xp, Xnp, Z, y, w, offx, offz, J, link, k, corr, tau_incr, unit, G, re_infl, gh_x, gh_w) {
+    .Call(`_iop_iord_re_scores_cpp`, theta, Xp, Xnp, Z, y, w, offx, offz, J, link, k, corr, tau_incr, unit, G, re_infl, gh_x, gh_w)
+}
+
+iord_re_probs_cpp <- function(theta, Xp, Xnp, Z, offx, offz, J, link, k, corr, tau_incr, re_infl, gh_x, gh_w) {
+    .Call(`_iop_iord_re_probs_cpp`, theta, Xp, Xnp, Z, offx, offz, J, link, k, corr, tau_incr, re_infl, gh_x, gh_w)
+}
+

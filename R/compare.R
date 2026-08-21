@@ -102,20 +102,17 @@ print.lr_test <- function(x, digits = 4, ...) {
   invisible(x)
 }
 
-## refit the uninflated counterpart of an inflated fit on its own design
+## the uninflated counterpart of an inflated fit on its own design (same
+## random-intercept structure): the baseline stored by the engine, or a refit
 .refit_uninflated <- function(object) {
-  sp <- object$spec
-  sp0 <- sp; sp0$k <- -1L; sp0$correlated <- FALSE
-  sp0$idx <- list(beta = sp$idx$beta, beta_np = sp$idx$beta_np, tau = sp$idx$tau, gamma = integer(0), rho = integer(0))
-  sp0$par_names <- sp$par_names[c(sp$idx$beta, sp$idx$beta_np, sp$idx$tau)]
-  D0 <- list(Xp = object$Xp, Xnp = object$Xnp, Z = matrix(0, object$n, 0L), y = object$y, w = object$weights,
-             offx = object$offset, offz = rep(0, object$n))
+  sp0 <- .sp_strip(object$spec, inflated = FALSE)
+  D0 <- .iord_design_of(object); D0$Z <- matrix(0, object$n, 0L); D0$offz <- rep(0, object$n)
   fn <- .iord_fns(D0, sp0)
-  if (!is.null(object$theta_uninflated)) {            # the baseline fit stored by the engine
+  if (!is.null(object$theta_uninflated)) {
     th <- object$theta_uninflated
     return(list(loglik = -fn$nll(th), df = length(th), prob = fn$probs(th)$prob, theta = th))
   }
-  best <- .iord_optimize(D0, sp0, .iord_starts(D0, sp0), 1000, 1e-10)
+  best <- .iord_fit_spec(D0, sp0, 1000, 1e-10)
   if (is.null(best)) stop("The uninflated counterpart could not be fit.")
   pr <- fn$probs(best$theta)
   list(loglik = -best$value, df = length(best$theta), prob = pr$prob, theta = best$theta)

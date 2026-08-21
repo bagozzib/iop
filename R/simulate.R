@@ -121,11 +121,27 @@ simulate.iord <- function(object, nsim = 1, seed = NULL, ...) {
     rng_state <- structure(seed, kind = as.list(RNGkind()))
     on.exit(assign(".Random.seed", prev, envir = globalenv()))
   }
-  P <- object$fitted.values; n <- nrow(P); J <- ncol(P)
-  cum <- t(apply(P, 1L, cumsum))
-  u <- matrix(stats::runif(n * nsim), n, nsim)
+  n <- object$n; J <- object$J
   out <- matrix(0L, n, nsim)
-  for (j in seq_len(J - 1L)) out <- out + (u > cum[, j])
+  if (is.null(object$re)) {
+    P <- object$fitted.values
+    cum <- t(apply(P, 1L, cumsum))
+    u <- matrix(stats::runif(n * nsim), n, nsim)
+    for (j in seq_len(J - 1L)) out <- out + (u > cum[, j])
+  } else {
+    ## marginal simulation: fresh random intercepts per unit in every replicate,
+    ## then categories from the conditional probabilities
+    sp <- object$spec; nfix <- length(object$theta) - length(sp$idx$lsig)
+    thf <- object$theta[seq_len(nfix)]
+    for (r in seq_len(nsim)) {
+      ug <- stats::rnorm(object$n_units, 0, object$sigma_u)[object$unit_index + 1L]
+      vg <- if (isTRUE(object$re_inflation)) stats::rnorm(object$n_units, 0, object$sigma_v)[object$unit_index + 1L] else 0
+      pr <- iord_probs_cpp(thf, object$Xp, object$Xnp, object$Z, object$offset + ug, object$offset_inflation + vg,
+                           sp$J, sp$link_code, sp$k, sp$correlated, sp$tau_incr)
+      cum <- t(apply(pr$prob, 1L, cumsum)); uu <- stats::runif(n)
+      for (j in seq_len(J - 1L)) out[, r] <- out[, r] + (uu > cum[, j])
+    }
+  }
   out <- as.data.frame(out); names(out) <- paste0("sim_", seq_len(nsim))
   attr(out, "seed") <- rng_state
   out

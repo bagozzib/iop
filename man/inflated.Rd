@@ -12,6 +12,9 @@ iop(
   inflate,
   correlated = FALSE,
   parallel = TRUE,
+  re = NULL,
+  re_inflation = FALSE,
+  nAGQ = 15,
   weights = NULL,
   offset = NULL,
   offset_inflation = NULL,
@@ -27,6 +30,9 @@ iol(
   data,
   inflate,
   parallel = TRUE,
+  re = NULL,
+  re_inflation = FALSE,
+  nAGQ = 15,
   weights = NULL,
   offset = NULL,
   offset_inflation = NULL,
@@ -55,6 +61,15 @@ the inflation- and outcome-equation errors.}
 effects category-specific), or a one-sided formula naming the terms that
 are held parallel, e.g. \code{parallel = ~ . - x2}.}
 
+\item{re}{Optional column name in \code{data} identifying units that receive a
+random intercept in the outcome equation.}
+
+\item{re_inflation}{Logical: with \code{re}, also give the inflation equation an
+(independent) unit random intercept.}
+
+\item{nAGQ}{Number of adaptive Gauss--Hermite quadrature nodes per random
+intercept (default 15).}
+
 \item{weights}{Optional prior (survey/frequency) weights: a column name in
 \code{data} or a numeric vector aligned to its rows.}
 
@@ -65,26 +80,30 @@ column name in \code{data} or a numeric vector.}
 equation: a column name in \code{data} or a numeric vector.}
 
 \item{se}{Standard errors: \code{"analytic"} (inverse observed information,
-default), \code{"robust"} (heteroskedasticity-consistent sandwich),
-\code{"cluster"} (cluster-robust; needs \code{cluster}), or \code{"none"}.}
+default), \code{"robust"} (heteroskedasticity-consistent sandwich over
+observations, or over units for random-intercept fits), \code{"cluster"}
+(cluster-robust; needs \code{cluster}), or \code{"none"}.}
 
 \item{cluster}{Optional cluster identifier (a column name in \code{data} or a
 vector aligned to its rows); supplying it selects \code{se = "cluster"} unless
-\code{se} is given explicitly.}
+\code{se} is given explicitly. With a random intercept, clusters must nest the
+units.}
 
 \item{start}{Optional starting values on the internal parameter scale (see
 \code{object$theta}); rarely needed.}
 
 \item{maxit, reltol}{Optimizer controls passed to \code{\link[stats:optim]{stats::optim()}} (BFGS with
-the analytic gradient, polished by \code{\link[stats:nlminb]{stats::nlminb()}}).}
+the analytic gradient, followed by an exact-Hessian Newton polish).}
 }
 \value{
 An object of class \code{c("iop", "iord")} or \code{c("iol", "iord")}, as for
 \code{\link[=oprobit]{oprobit()}}, with additional components: \code{inflate} (the inflated
 category label), \code{k} (its 0-based index), \code{regime} (the fitted
-\eqn{P(s_i = 1)}), \code{rho} (when \code{correlated = TRUE}), and coefficients
-named \verb{infl_<term>} for the inflation equation. The coefficient vector is
-ordered outcome terms, cutpoints (\code{"a|b"}), inflation terms, \code{rho}.
+\eqn{P(s_i = 1)}), \code{rho} (when \code{correlated = TRUE}), \code{sigma_u} /
+\code{sigma_v} (random-intercept SDs), \code{loglik_uninflated} (the plain ordered
+baseline), \code{boundary}, and coefficients named \verb{infl_<term>} for the
+inflation equation. The coefficient vector is ordered outcome terms,
+cutpoints (\code{"a|b"}), inflation terms, \code{rho}, \code{sigma_u}, \code{sigma_v}.
 }
 \description{
 Fits an ordered probit (\code{iop()}) or ordered logit (\code{iol()}) model in which
@@ -97,7 +116,8 @@ and the top-inflated ordered probit of Bagozzi, Joo and Mukherjee (2024) are
 the cases \code{inflate = "bottom"}, \code{"middle"}, and \code{"top"}; any single category
 may be named. \code{iop()} optionally estimates the correlation between the two
 latent equations' errors (\code{correlated = TRUE}, the ZiOPC / MiOPC / TiOPC
-models).
+models). Both accept unit random intercepts (\code{re}), in the outcome equation
+and optionally also in the inflation equation.
 }
 \details{
 Two latent equations are estimated jointly. The inflation (split) equation
@@ -125,6 +145,21 @@ The inflation equation is specified after a \code{|} in the formula,
 omitted the outcome covariates are reused, which identifies the model by
 functional form alone; an exclusion restriction (a covariate in one equation
 only) is advisable and a message says so.
+
+Every inflated fit first fits its plain ordered counterpart (whose
+log-likelihood is concave), uses it as a starting point, and checks that
+the inflated fit is not below it: the plain model is the limit of the
+inflated one as the inflation intercept tends to infinity, so the inflated
+log-likelihood can never be lower at a true optimum. Fits whose inflation
+equation degenerates (all regime probabilities at 0/1), whose \code{rho} sits at
+\eqn{\pm 1}, or whose random-intercept SD is zero are flagged
+(\code{object$boundary}) with a warning; such data contain no identifiable
+inflation (or correlation) process.
+
+Random intercepts (\code{re}) enter the outcome equation; with
+\code{re_inflation = TRUE} an independent random intercept also enters the
+inflation equation, integrated by two-dimensional adaptive Gauss--Hermite
+quadrature (\code{nAGQ^2} nodes per unit).
 }
 \examples{
 set.seed(2)
@@ -169,5 +204,5 @@ and trivariate normal and t probabilities. \emph{Statistics and Computing},
 }
 \seealso{
 \code{\link[=oprobit]{oprobit()}}, \code{\link[=ologit]{ologit()}}, \code{\link[=riop]{riop()}}, \code{\link[=predict.iord]{predict.iord()}},
-\code{\link[=first_difference]{first_difference()}}, \code{\link[=vuong]{vuong()}}, \code{\link[=inflation_test]{inflation_test()}}
+\code{\link[=first_difference]{first_difference()}}, \code{\link[=vuong]{vuong()}}, \code{\link[=inflation_test]{inflation_test()}}, \code{\link[=ranef]{ranef()}}
 }
