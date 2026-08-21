@@ -78,7 +78,7 @@ riop <- function(n, beta, tau, gamma = NULL, inflate = NULL, rho = 0, link = c("
     y[s == 0L] <- k
   }
   yout <- if (!is.null(labels)) { if (length(labels) != J) stop("'labels' must have length J."); factor(labels[y + 1L], levels = labels, ordered = TRUE) } else as.integer(y)
-  d <- data.frame(y = yout, X, if (inflated && ncol(Z)) Z)
+  d <- if (inflated && ncol(Z)) data.frame(y = yout, X, Z) else data.frame(y = yout, X)
   attr(d, "regime") <- s
   attr(d, "truth") <- list(beta = beta, tau = tau, gamma = gamma, rho = rho, inflate = if (inflated) k else NULL, link = link)
   d

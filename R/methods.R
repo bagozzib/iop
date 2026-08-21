@@ -156,6 +156,10 @@ print.summary.iord <- function(x, digits = max(3L, getOption("digits") - 3L), ..
   cat("---\nSignif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1\n")
   cat(sprintf("logLik = %.2f   AIC = %.2f   BIC = %.2f   df = %d\n", x$loglik, x$aic, x$bic, x$df))
   if (!x$converged) cat("WARNING: the optimizer did not report convergence.\n")
+  big <- is.finite(x$coefficients[, 2L]) & x$coefficients[, 2L] > 50
+  if (any(big))
+    cat("Note: very large standard error(s) for ", paste(rownames(x$coefficients)[big], collapse = ", "),
+        " -- the likelihood is nearly flat in that direction (often quasi-separation in the inflation stage).\n", sep = "")
   invisible(x)
 }
 

@@ -1,0 +1,63 @@
+# iop 0.1.0 (development)
+
+First release. `iop` estimates ordered probit and ordered logit models whose
+outcome has an inflated category, together with the plain ordered models, on
+one engine with one set of methods.
+
+## Estimators
+
+* `oprobit()`, `ologit()`: ordered probit / logit, with survey weights,
+  offsets, partial proportional-odds (non-parallel) effects via `parallel =`,
+  and analytic, robust, or cluster-robust standard errors.
+* `iop()`: inflated ordered probit for any single inflated category
+  (`inflate = "bottom" | "middle" | "top"` or a category label), the
+  zero-/middle-/top-inflated ordered probit of Harris and Zhao (2007),
+  Bagozzi and Mukherjee (2012), and Bagozzi, Joo and Mukherjee (2024), with
+  optional correlated errors (`correlated = TRUE`).
+* `iol()`: the inflated ordered logit counterpart.
+* All four share the formula interface `y ~ x1 + x2 | z1 + z2`, a C++
+  likelihood with analytic gradients (a deterministic Gauss--Legendre
+  bivariate-normal algorithm for the correlated form), column-scaled
+  quasi-Newton optimization with an exact-Hessian Newton polish, and one S3
+  class (`"iord"`) for every method.
+
+## Inference and comparison
+
+* `summary()`, `confint()`, `vcov(scale = "natural" | "internal")`;
+  `se = "analytic" | "robust" | "cluster"`.
+* `vuong()` (raw, AIC-, BIC-corrected), `lr_test()` for nested pairs,
+  `inflation_test()` (inflated vs plain ordered, refit internally),
+  `compare_models()`.
+
+## Quantities of interest and diagnostics
+
+* `predict()` types: category probabilities, modal class, ordered-stage
+  probabilities, regime and inflation probabilities, posterior probability of
+  being an inflated case, linear predictors.
+* `first_difference()` by category and regime, by stage (`"both"`,
+  `"outcome"`, `"inflation"`), at a profile or averaged over the data, with
+  delta-method or simulation intervals.
+* `simulate()` for DHARMa-style simulated-residual diagnostics; `riop()`
+  draws data from the model's DGP.
+* `mundlak()` correlated-random-effects helper for panels (both equations).
+* broom `tidy()`/`glance()`/`augment()`; texreg `extract()`.
+
+## Data
+
+* `bp` (Besley and Persson 2009 political-violence panel, as in Bagozzi et
+  al. 2015), `pta` (Baccini, Dur and Elsig 2015 escape-flexibility data, as in
+  Bagozzi, Joo and Mukherjee 2024), `repression` (Girod, Stewart and Walters
+  2018 repression-of-campaigns data, as in the same article's appendix).
+
+## Validation
+
+* Bivariate-normal probabilities agree with `pbivnorm` and `mvtnorm` to
+  1e-13; analytic gradients agree with numerical differentiation in every
+  model configuration.
+* `oprobit()`/`ologit()` reproduce `MASS::polr`, `ordinal::clm`, and
+  `VGAM::vglm(cumulative(parallel = FALSE))` (coefficients, cutpoints,
+  log-likelihoods, robust and cluster-robust SEs via `sandwich`).
+* `iop()` reproduces the published estimates and predicted inflation
+  probabilities of Bagozzi and Mukherjee (2012; MiOP and MiOPC) and the
+  log-likelihoods of Bagozzi, Joo and Mukherjee (2024; TiOP), and matches the
+  Python `idcempy` implementation (ZiOP, MiOP) on identical data.

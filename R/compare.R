@@ -111,6 +111,10 @@ print.lr_test <- function(x, digits = 4, ...) {
   D0 <- list(Xp = object$Xp, Xnp = object$Xnp, Z = matrix(0, object$n, 0L), y = object$y, w = object$weights,
              offx = object$offset, offz = rep(0, object$n))
   fn <- .iord_fns(D0, sp0)
+  if (!is.null(object$theta_uninflated)) {            # the baseline fit stored by the engine
+    th <- object$theta_uninflated
+    return(list(loglik = -fn$nll(th), df = length(th), prob = fn$probs(th)$prob, theta = th))
+  }
   best <- .iord_optimize(D0, sp0, .iord_starts(D0, sp0), 1000, 1e-10)
   if (is.null(best)) stop("The uninflated counterpart could not be fit.")
   pr <- fn$probs(best$theta)

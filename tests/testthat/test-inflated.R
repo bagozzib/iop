@@ -100,6 +100,27 @@ test_that("inflated-model interface: messages, errors, weights, cluster, paralle
   expect_true(all(abs(rowSums(predict(m0, nd, type = "prob_outcome")) - 1) < 1e-10))
 })
 
+test_that("inflated fits are bounded below by the ordered baseline and flag boundary solutions", {
+  set.seed(106)
+  ## no inflation in the DGP: the MLE sits at the no-inflation limit; the fit
+  ## must reach the baseline log-likelihood and say so
+  d <- riop(800, beta = c(0.8, -0.5), tau = c(-0.5, 0.6, 1.4))
+  d$z1 <- rnorm(nrow(d))
+  op <- oprobit(y ~ x1 + x2, data = d)
+  m <- suppressWarnings(iop(y ~ x1 + x2 | z1, data = d, inflate = "bottom"))
+  expect_equal(m$loglik_uninflated, op$loglik, tolerance = 1e-6)
+  expect_gte(m$loglik, op$loglik - 1e-6)
+  expect_true(is.logical(m$boundary))
+  it <- inflation_test(m)
+  expect_equal(it$fit$logLik[2], op$loglik, tolerance = 1e-6)
+  expect_lt(abs(it$vuong$statistic[1]), 2.5)              # no evidence of inflation
+  ## a genuinely inflated DGP: well inside the parameter space
+  d2 <- riop(1500, beta = c(0.8, -0.5), tau = c(-0.5, 0.6, 1.4), gamma = c(0.4, 1.0), inflate = "bottom")
+  m2 <- iop(y ~ x1 + x2 | z1, data = d2, inflate = "bottom")
+  expect_false(m2$boundary)
+  expect_gt(m2$loglik, m2$loglik_uninflated + 5)
+})
+
 test_that("a factor response with labels works and inflate accepts a label", {
   set.seed(105)
   d <- riop(1200, beta = c(0.8, -0.5), tau = c(-0.5, 0.9), gamma = c(0.4, 1.0), inflate = "top",

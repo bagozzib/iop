@@ -142,8 +142,20 @@
     if (!is.null(o) && (is.null(best) || o$value < best$value)) best <- o
   }
   if (is.null(best)) return(NULL)
-  list(theta = best$par * mult, value = best$value, convergence = best$convergence, counts = best$counts,
-       newton_decrement = best$newton_decrement, max_grad_scaled = best$max_grad)
+  list(theta = best$par * mult, theta_scaled = best$par, value = best$value, convergence = best$convergence,
+       counts = best$counts, newton_decrement = best$newton_decrement, max_grad_scaled = best$max_grad)
+}
+
+## the uninflated (plain ordered) counterpart of a design: its log-likelihood is
+## concave in (beta, tau), so this fit is reliable and is the boundary limit of
+## the inflated model (inflation intercept -> +Inf). It seeds the inflated fit
+## and bounds its log-likelihood from below.
+.iord_baseline <- function(D, sp, maxit, reltol) {
+  sp0 <- sp; sp0$k <- -1L; sp0$correlated <- FALSE
+  sp0$idx <- list(beta = sp$idx$beta, beta_np = sp$idx$beta_np, tau = sp$idx$tau, gamma = integer(0), rho = integer(0))
+  sp0$par_names <- sp$par_names[c(sp$idx$beta, sp$idx$beta_np, sp$idx$tau)]
+  D0 <- D; D0$Z <- matrix(0, length(D$y), 0L); D0$offz <- rep(0, length(D$y))
+  list(fit = .iord_optimize(D0, sp0, .iord_starts(D0, sp0), maxit, reltol), D = D0, sp = sp0)
 }
 
 ## one optimization run from a start: BFGS with the analytic gradient, then a
@@ -334,13 +346,57 @@
   D <- list(Xp = Xp, Xnp = Xnp, Z = Z, y = y, w = w, offx = offx, offz = offz)
   fn <- .iord_fns(D, sp)
 
-  ## fit: multi-start on the column-scaled design, keep the best
-  starts <- if (!is.null(start)) list(start) else .iord_starts(D, sp)
-  for (st in starts)
-    if (length(st) != length(par_names)) stop("'start' has length ", length(st), "; expected ", length(par_names), ".")
+  ## fit: multi-start on the column-scaled design, keep the best.
+  ##  * inflated models first fit the plain ordered baseline (concave, reliable),
+  ##    which is also the boundary limit of the inflated model; it seeds an
+  ##    additional start (high regime probability) and bounds the log-likelihood;
+  ##  * a correlated fit starts from its own uncorrelated solution at rho = 0, +-0.5.
+  qF <- if (link == "probit") stats::qnorm else stats::qlogis
+  base <- NULL; uncorr <- NULL
+  if (inflated) {
+    base <- .iord_baseline(D, sp, maxit, reltol)
+    if (is.null(base$fit)) stop(model_label, ": the ordered baseline fit failed.")
+  }
+  g_from_base <- function(q0) c(base$fit$theta, qF(q0), rep(0, pz - 1L))   # natural-scale start with P(regime) = q0
+  if (!is.null(start)) {
+    if (length(start) != length(par_names)) stop("'start' has length ", length(start), "; expected ", length(par_names), ".")
+    starts <- list(start)
+  } else if (correlated) {
+    sp0 <- sp; sp0$correlated <- FALSE; sp0$idx$rho <- integer(0); sp0$par_names <- par_names[-idx$rho]
+    u <- .iord_optimize(D, sp0, c(.iord_starts(D, sp0), list(g_from_base(0.95))), maxit, reltol)
+    if (is.null(u)) stop(model_label, ": the uncorrelated starting fit failed.")
+    if (u$value > base$fit$value + 1e-8) u <- .iord_optimize(D, sp0, list(g_from_base(0.9), g_from_base(0.995)), maxit, reltol)
+    uncorr <- u
+    starts <- lapply(c(0, 0.5, -0.5), function(r) c(u$theta, atanh(r)))
+  } else if (inflated) {
+    starts <- c(.iord_starts(D, sp), list(g_from_base(0.95)))
+  } else starts <- .iord_starts(D, sp)
   best <- .iord_optimize(D, sp, starts, maxit, reltol)
   if (is.null(best)) stop(model_label, ": optimization failed from every starting value.")
+  ## an inflated fit can never be worse than its ordered baseline (boundary limit):
+  ## if it is, the optimizer stalled at an interior stationary point -- retry from the baseline
+  if (inflated && is.null(start) && best$value > base$fit$value + 1e-8) {
+    more <- .iord_optimize(D, sp, lapply(c(0.9, 0.995), function(q) {
+      st <- g_from_base(q); if (correlated) c(st, 0) else st }), maxit, reltol)
+    if (!is.null(more) && more$value < best$value) best <- more
+    if (best$value > base$fit$value + 1e-6)
+      warning(sprintf("%s: the inflated fit (logLik %.3f) is below its plain ordered baseline (logLik %.3f); the optimizer could not climb toward the no-inflation limit. Treat the inflation stage as unidentified in these data.",
+                      model_label, -best$value, -base$fit$value))
+  }
   theta <- best$theta
+  ## boundary diagnostics on the optimizer's scaled parameterization: an
+  ## inflation equation pushing P(regime) to 1 for everyone (intercept huge) or
+  ## rho at +-1 means the MLE sits at the edge of the parameter space
+  boundary <- FALSE; boundary_msg <- character(0)
+  if (inflated && any(abs(best$theta_scaled[idx$gamma]) > 15)) {
+    boundary <- TRUE
+    boundary_msg <- c(boundary_msg, "the inflation equation is degenerate (regime probabilities at 0/1 for all units): the data show no separate inflation process and the fit collapses toward the plain ordered model")
+  }
+  if (correlated && abs(tanh(theta[idx$rho])) > 0.985) {
+    boundary <- TRUE
+    boundary_msg <- c(boundary_msg, "rho is at the boundary (|rho| > 0.985): the error correlation is not identified in these data; report the uncorrelated fit")
+  }
+  if (boundary) warning(model_label, ": ", paste(boundary_msg, collapse = "; "), ".")
   gmax <- max(abs(fn$grad(theta)))
   if (best$convergence != 0)
     warning(sprintf("The optimizer did not reach a clean optimum (Newton decrement %.2g, max |gradient| %.2g); inspect the fit and consider simplifying the specification.",
@@ -383,6 +439,9 @@
     se.type = se, cluster = clid, clustered = !is.null(clid),
     n_clusters = if (!is.null(clid)) length(unique(clid)) else NA_integer_,
     converged = best$convergence == 0, iterations = unname(best$counts[1L]), max_grad = gmax,
-    newton_decrement = best$newton_decrement,
+    newton_decrement = best$newton_decrement, boundary = boundary,
+    loglik_uninflated = if (inflated) -base$fit$value else NULL,
+    theta_uninflated = if (inflated) base$fit$theta else NULL,
+    loglik_uncorrelated = if (correlated) -uncorr$value else NULL,
     call = call), class = c(model_label, "iord"))
 }
