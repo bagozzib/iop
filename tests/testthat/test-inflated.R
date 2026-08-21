@@ -110,4 +110,8 @@ test_that("a factor response with labels works and inflate accepts a label", {
   expect_equal(levels(predict(m, type = "class")), c("none", "some", "max"))
   m2 <- iop(y ~ x1 + x2 | z1, data = d, inflate = "top")
   expect_equal(coef(m), coef(m2))
+  ## update() parenthesizes the right-hand side: y ~ (x1 + x2 | z1) must still split
+  f3 <- update(y ~ x1 + x2, . ~ . | z1)
+  m3 <- iop(f3, data = d, inflate = "top")
+  expect_equal(coef(m3), coef(m2))
 })

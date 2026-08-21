@@ -22,6 +22,7 @@
 ## when present.
 .split_bar <- function(formula) {
   rhs <- formula[[3L]]
+  while (is.call(rhs) && identical(rhs[[1L]], as.name("(")) && length(rhs) == 2L) rhs <- rhs[[2L]]  # update() wraps the RHS
   if (is.call(rhs) && identical(rhs[[1L]], as.name("|"))) {
     fx <- formula; fx[[3L]] <- rhs[[2L]]
     fz <- stats::as.formula(call("~", rhs[[3L]]), env = environment(formula))
