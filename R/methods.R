@@ -1,0 +1,303 @@
+## ---------------------------------------------------------------------------
+## S3 methods for class "iord" (oprobit / ologit / iop / iol share every method)
+## ---------------------------------------------------------------------------
+
+.model_title <- function(x) {
+  base <- if (x$link == "probit") "ordered probit" else "ordered logit"
+  if (x$inflated) paste0("Inflated ", base, " (inflated category: ", x$inflate, ")",
+                         if (x$correlated) ", correlated errors" else "")
+  else paste0(toupper(substr(base, 1, 1)), substr(base, 2, nchar(base)))
+}
+
+#' @export
+print.iord <- function(x, digits = 4, ...) {
+  cat(.model_title(x), "\n")
+  if (length(x$nonparallel_terms))
+    cat("Non-parallel (category-specific) terms:", paste(x$nonparallel_terms, collapse = ", "), "\n")
+  cat("Call:  ", paste(deparse(x$call), collapse = "\n"), "\n\n", sep = "")
+  cat("Outcome coefficients:\n"); print(round(x$coefficients[c(x$idx$beta, x$idx$beta_np)], digits))
+  cat("\nCutpoints:\n"); print(round(x$cutpoints, digits))
+  if (x$inflated) {
+    cat("\nInflation coefficients (positive = higher P(ordered regime)):\n")
+    g <- x$coefficients[x$idx$gamma]; names(g) <- sub("^infl_", "", names(g)); print(round(g, digits))
+    if (x$correlated) cat("\nrho:", round(x$rho, digits), "\n")
+  }
+  cat("\nlogLik:", round(x$loglik, 2), "  N:", x$n, "\n")
+  invisible(x)
+}
+
+#' @method coef iord
+#' @export
+coef.iord <- function(object, ...) object$coefficients
+
+#' Covariance matrix of an ordered / inflated ordered fit
+#'
+#' @param object An `"iord"` object.
+#' @param scale `"natural"` (default) returns the covariance of the reported
+#'   coefficients (outcome coefficients, cutpoints, inflation coefficients,
+#'   `rho`); `"internal"` returns the covariance on the optimizer's scale
+#'   (cutpoint increments, `atanh(rho)`), which the delta-method quantities of
+#'   interest use.
+#' @param ... Unused.
+#' @return A symmetric matrix with dimnames.
+#' @method vcov iord
+#' @export
+vcov.iord <- function(object, scale = c("natural", "internal"), ...) {
+  scale <- match.arg(scale)
+  V <- if (scale == "natural") object$vcov else object$vcov_raw
+  if (is.null(V)) stop("No covariance available; refit with se != \"none\".")
+  V
+}
+
+#' @method logLik iord
+#' @export
+logLik.iord <- function(object, ...)
+  structure(object$loglik, df = object$df, nobs = object$n, class = "logLik")
+
+#' @method nobs iord
+#' @export
+nobs.iord <- function(object, ...) object$n
+
+#' @method fitted iord
+#' @export
+fitted.iord <- function(object, ...) object$fitted.values
+
+#' Residuals for ordered / inflated ordered fits
+#'
+#' Ordinal outcomes have no canonical residual; two are offered. `"response"`
+#' is the observed category index minus its expected index under the fitted
+#' probabilities (on the 0, 1, ..., J-1 scale). `"pearson"` divides that by the
+#' fitted standard deviation of the index. For model checking prefer the
+#' simulation route: `simulate()` feeds `DHARMa::createDHARMa()`; see
+#' [simulate.iord()].
+#'
+#' @param object An `"iord"` object.
+#' @param type `"response"` or `"pearson"`.
+#' @param ... Unused.
+#' @return A numeric vector.
+#' @method residuals iord
+#' @export
+residuals.iord <- function(object, type = c("response", "pearson"), ...) {
+  type <- match.arg(type)
+  P <- object$fitted.values; idx <- 0:(object$J - 1L)
+  mu <- as.numeric(P %*% idx)
+  r <- object$y - mu
+  if (type == "pearson") {
+    v <- as.numeric(P %*% idx^2) - mu^2
+    r <- r / sqrt(pmax(v, 1e-12))
+  }
+  r
+}
+
+## ---------------------------------------------------------------------------
+## summary
+## ---------------------------------------------------------------------------
+
+#' Summarize an ordered / inflated ordered fit
+#'
+#' @param object An `"iord"` object.
+#' @param ... Unused.
+#' @return An object of class `"summary.iord"` holding the coefficient table
+#'   (estimate, standard error, z, p) with a `block` attribute separating the
+#'   outcome, cutpoint, inflation, and correlation rows, plus fit statistics.
+#' @method summary iord
+#' @export
+summary.iord <- function(object, ...) {
+  est <- object$coefficients
+  se  <- if (is.null(object$vcov)) rep(NA_real_, length(est)) else sqrt(pmax(diag(object$vcov), 0))
+  z <- est / se
+  ctab <- cbind(Estimate = est, `Std. Error` = se, `z value` = z, `Pr(>|z|)` = 2 * stats::pnorm(-abs(z)))
+  rownames(ctab) <- names(est)
+  block <- rep("outcome", length(est))
+  block[object$idx$tau] <- "cutpoint"
+  if (object$inflated) block[object$idx$gamma] <- "inflation"
+  if (object$correlated) block[object$idx$rho] <- "rho"
+  structure(list(call = object$call, title = .model_title(object), coefficients = ctab, block = block,
+                 model = object$model, link = object$link, inflated = object$inflated,
+                 inflate = object$inflate, correlated = object$correlated, rho = object$rho,
+                 nonparallel_terms = object$nonparallel_terms,
+                 share_inflated_cat = if (object$inflated) stats::weighted.mean(object$y == object$k, object$weights) else NA,
+                 mean_regime = if (object$inflated) stats::weighted.mean(object$regime, object$weights) else NA,
+                 loglik = object$loglik, df = object$df, n = object$n, nobs_weighted = object$nobs_weighted,
+                 aic = -2 * object$loglik + 2 * object$df, bic = -2 * object$loglik + log(object$n) * object$df,
+                 se.type = object$se.type, n_clusters = object$n_clusters, converged = object$converged,
+                 iterations = object$iterations),
+            class = "summary.iord")
+}
+
+#' @export
+print.summary.iord <- function(x, digits = max(3L, getOption("digits") - 3L), ...) {
+  cat("\n", x$title, "\n", sep = "")
+  cat("Call:  ", paste(deparse(x$call), collapse = "\n"), "\n", sep = "")
+  cat("N =", x$n, if (!is.na(x$nobs_weighted) && abs(x$nobs_weighted - x$n) > 1e-8) paste0("(weighted ", format(round(x$nobs_weighted, 1)), ")"),
+      "  inference:", x$se.type, if (!is.na(x$n_clusters)) paste0(" (", x$n_clusters, " clusters)"), "\n")
+  if (length(x$nonparallel_terms))
+    cat("Non-parallel (category-specific) terms:", paste(x$nonparallel_terms, collapse = ", "), "\n")
+  pr <- function(rows, header) {
+    if (!length(rows)) return(invisible())
+    cat("\n", header, "\n", sep = "")
+    stats::printCoefmat(x$coefficients[rows, , drop = FALSE], digits = digits, P.values = TRUE,
+                        has.Pvalue = TRUE, na.print = "NA", signif.legend = FALSE)
+  }
+  pr(which(x$block == "outcome"), paste0("Outcome equation (", if (x$link == "probit") "ordered probit" else "ordered logit", "):"))
+  pr(which(x$block == "cutpoint"), "Cutpoints:")
+  if (x$inflated) {
+    cat(sprintf("\nInflation equation (P(ordered regime); inflated category \"%s\", observed share %.3f, mean fitted P(ordered regime) %.3f):\n",
+                x$inflate, x$share_inflated_cat, x$mean_regime))
+    tab <- x$coefficients[x$block == "inflation", , drop = FALSE]
+    rownames(tab) <- sub("^infl_", "", rownames(tab))
+    stats::printCoefmat(tab, digits = digits, P.values = TRUE, has.Pvalue = TRUE, na.print = "NA", signif.legend = FALSE)
+    if (x$correlated) {
+      cat("\nError correlation:\n")
+      stats::printCoefmat(x$coefficients[x$block == "rho", , drop = FALSE], digits = digits, P.values = TRUE,
+                          has.Pvalue = TRUE, na.print = "NA", signif.legend = FALSE)
+    }
+  }
+  cat("---\nSignif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1\n")
+  cat(sprintf("logLik = %.2f   AIC = %.2f   BIC = %.2f   df = %d\n", x$loglik, x$aic, x$bic, x$df))
+  if (!x$converged) cat("WARNING: the optimizer did not report convergence.\n")
+  invisible(x)
+}
+
+## ---------------------------------------------------------------------------
+## confint: Wald on the natural scale; rho via atanh scale
+## ---------------------------------------------------------------------------
+
+#' Confidence intervals for an ordered / inflated ordered fit
+#'
+#' Wald intervals from the fitted covariance matrix. The interval for `rho`
+#' is formed on the \eqn{\tanh^{-1}} scale and transformed back, so it
+#' respects the (-1, 1) bounds.
+#'
+#' @param object An `"iord"` object fit with standard errors.
+#' @param parm Optional subset of coefficient names.
+#' @param level Confidence level (default 0.95).
+#' @param ... Unused.
+#' @return A matrix of lower/upper bounds.
+#' @method confint iord
+#' @export
+confint.iord <- function(object, parm, level = 0.95, ...) {
+  if (is.null(object$vcov)) stop("No covariance available; refit with se != \"none\".")
+  a <- (1 - level) / 2; zq <- stats::qnorm(1 - a)
+  est <- object$coefficients; se <- sqrt(pmax(diag(object$vcov), 0))
+  ci <- cbind(est - zq * se, est + zq * se)
+  if (object$correlated) {
+    i <- object$idx$rho
+    ser <- sqrt(max(object$vcov_raw[i, i], 0)); r <- object$theta[i]
+    ci[i, ] <- tanh(c(r - zq * ser, r + zq * ser))
+  }
+  dimnames(ci) <- list(names(est), paste0(format(100 * c(a, 1 - a), trim = TRUE), "%"))
+  if (!missing(parm)) ci <- ci[parm, , drop = FALSE]
+  ci
+}
+
+## ---------------------------------------------------------------------------
+## design for newdata and the probability decomposition used by predict()
+## and the quantities of interest
+## ---------------------------------------------------------------------------
+
+.iord_newdesign <- function(object, newdata, offset = NULL, offset_inflation = NULL) {
+  tx <- stats::delete.response(object$terms_x)
+  need <- all.vars(tx); if (object$inflated) need <- union(need, all.vars(object$terms_z))
+  miss <- setdiff(need, names(newdata))
+  if (length(miss))
+    stop("'newdata' is missing required variable(s): ", paste(miss, collapse = ", "),
+         ". Supply every predictor in the model.")
+  xl <- object$xlevels
+  xlx <- if (is.null(xl)) NULL else xl[intersect(names(xl), all.vars(tx))]
+  mfx <- stats::model.frame(tx, newdata, xlev = xlx, na.action = stats::na.pass)
+  Xf <- stats::model.matrix(tx, mfx, contrasts.arg = object$contrasts)
+  keep <- attr(Xf, "assign") != 0L
+  Xf <- Xf[, keep, drop = FALSE]
+  Xp  <- Xf[, colnames(object$Xp),  drop = FALSE]
+  Xnp <- Xf[, colnames(object$Xnp), drop = FALSE]
+  n <- nrow(Xf)
+  if (object$inflated) {
+    xlz <- if (is.null(xl)) NULL else xl[intersect(names(xl), all.vars(object$terms_z))]
+    mfz <- stats::model.frame(object$terms_z, newdata, xlev = xlz, na.action = stats::na.pass)
+    Z <- stats::model.matrix(object$terms_z, mfz, contrasts.arg = object$contrasts_z)
+    Z <- Z[, colnames(object$Z), drop = FALSE]
+  } else Z <- matrix(0, n, 0L)
+  getoff <- function(o) {
+    if (is.null(o)) return(rep(0, n))
+    v <- if (is.character(o) && length(o) == 1L) newdata[[o]] else o
+    if (length(v) != n) stop("offset must have one entry per row of 'newdata'.")
+    as.numeric(v)
+  }
+  list(Xp = Xp, Xnp = Xnp, Z = Z, offx = getoff(offset), offz = getoff(offset_inflation), n = n)
+}
+
+## probability decomposition at parameter vector `theta` (raw scale) for the
+## fitted design (newdata = NULL) or a new design
+.iord_probs <- function(object, theta = object$theta, newdata = NULL, offset = NULL, offset_inflation = NULL) {
+  sp <- object$spec
+  D <- if (is.null(newdata)) list(Xp = object$Xp, Xnp = object$Xnp, Z = object$Z,
+                                  offx = object$offset, offz = object$offset_inflation)
+       else .iord_newdesign(object, newdata, offset, offset_inflation)
+  pr <- iord_probs_cpp(theta, D$Xp, D$Xnp, D$Z, D$offx, D$offz, sp$J, sp$link_code, sp$k,
+                       sp$correlated, sp$tau_incr)
+  colnames(pr$prob) <- colnames(pr$prob_out) <- object$levels
+  pr
+}
+
+#' Predictions from an ordered / inflated ordered fit
+#'
+#' @param object An `"iord"` object.
+#' @param newdata Optional data frame of covariate profiles; if omitted, the
+#'   estimation data are used.
+#' @param type What to return:
+#'   * `"prob"` (default): the n x J matrix of category probabilities
+#'     \eqn{P(y = j)};
+#'   * `"class"`: the modal category (a factor with the response levels);
+#'   * `"prob_outcome"`: the ordered-stage probabilities
+#'     \eqn{P(y = j \mid s = 1)} (equal to `"prob"` for uninflated models);
+#'   * `"regime"`: \eqn{P(s = 1)}, the probability of the ordered
+#'     (non-inflated) regime (1 for uninflated models);
+#'   * `"inflated"`: \eqn{P(s = 0) = 1 - P(s = 1)};
+#'   * `"posterior"`: the posterior probability that an observation in the
+#'     inflated category is an inflated case,
+#'     \eqn{P(s = 0 \mid y = k) = (1 - P(s = 1)) / P(y = k)}, and 0 for
+#'     observations in other categories (needs the response: available for the
+#'     estimation data, or when `newdata` contains it);
+#'   * `"link"`: the outcome-equation linear predictor \eqn{x'\beta} (a matrix
+#'     with one column per cutpoint when any term is non-parallel);
+#'   * `"link_inflation"`: the inflation-equation linear predictor
+#'     \eqn{z'\gamma}.
+#' @param offset,offset_inflation Optional offsets for `newdata` (column names
+#'   in `newdata` or numeric vectors); the fitted offsets are used when
+#'   `newdata` is `NULL`.
+#' @param ... Unused.
+#' @return A numeric vector, matrix, or factor as described under `type`.
+#' @method predict iord
+#' @export
+predict.iord <- function(object, newdata = NULL,
+                         type = c("prob", "class", "prob_outcome", "regime", "inflated", "posterior",
+                                  "link", "link_inflation"),
+                         offset = NULL, offset_inflation = NULL, ...) {
+  type <- match.arg(type)
+  pr <- .iord_probs(object, newdata = newdata, offset = offset, offset_inflation = offset_inflation)
+  switch(type,
+    prob = pr$prob,
+    class = factor(object$levels[max.col(pr$prob, ties.method = "first")], levels = object$levels),
+    prob_outcome = pr$prob_out,
+    regime = as.numeric(pr$q),
+    inflated = 1 - as.numeric(pr$q),
+    posterior = {
+      if (!object$inflated) return(rep(0, nrow(pr$prob)))
+      yv <- if (is.null(newdata)) object$y else {
+        rn <- all.vars(object$formula)[1L]
+        if (!rn %in% names(newdata)) stop("type = \"posterior\" needs the response (", rn, ") in 'newdata'.")
+        yy <- newdata[[rn]]
+        if (is.character(yy)) yy <- factor(yy)
+        yi <- if (is.factor(yy)) match(as.character(yy), object$levels) else match(as.character(yy), object$levels)
+        if (anyNA(yi)) stop("'newdata' response has values outside the fitted categories.")
+        yi - 1L
+      }
+      out <- numeric(length(yv))
+      atk <- yv == object$k
+      out[atk] <- (1 - pr$q[atk]) / pr$prob[atk, object$k + 1L]
+      out
+    },
+    link = if (ncol(object$Xnp)) pr$eta else as.numeric(pr$eta[, 1L]),
+    link_inflation = as.numeric(pr$a))
+}

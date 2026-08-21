@@ -1,0 +1,227 @@
+## ---------------------------------------------------------------------------
+## The four exported estimators: thin wrappers over .iord_fit() that fix the
+## link, the inflation, and the error structure. Everything else (design,
+## starting values, optimization, covariances, methods) is shared, so the
+## models mirror one another's capabilities exactly.
+## ---------------------------------------------------------------------------
+
+#' Ordered probit and ordered logit regression
+#'
+#' Fits the standard ordered probit (`oprobit()`) or ordered logit (`ologit()`)
+#' model by maximum likelihood, with optional partial proportional-odds
+#' (non-parallel, "generalized ordered") effects, survey weights, offsets, and
+#' analytic, robust, or cluster-robust standard errors. These are the matched
+#' baselines for the inflated models [iop()] and [iol()]: the same engine, the
+#' same cutpoint conventions, and the same methods, so comparisons across the
+#' four are like for like.
+#'
+#' @details
+#' The latent-variable model is \eqn{y_i^* = x_i'\beta + \epsilon_i} with
+#' \eqn{y_i = j} when \eqn{\tau_{j-1} < y_i^* \le \tau_j}
+#' (\eqn{\tau_0 = -\infty}, \eqn{\tau_J = \infty}), so
+#' \eqn{P(y_i \le j) = F(\tau_j - x_i'\beta)}, with \eqn{F} the standard normal
+#' (probit) or logistic (logit) distribution function. The outcome equation has
+#' no intercept (it is absorbed by the cutpoints), matching [MASS::polr()].
+#'
+#' With `parallel = FALSE`, or a one-sided formula naming the terms held
+#' parallel (all others relaxed; `~ . - x2` relaxes only `x2`), the relaxed
+#' terms get a separate coefficient per cutpoint,
+#' \eqn{P(y_i \le j) = F(\tau_j - x_i'\beta - \tilde x_i'\beta_j)}, the partial
+#' proportional-odds / generalized ordered model of Peterson and Harrell (1990)
+#' and Williams (2006). Such fits can imply negative cell probabilities when the
+#' category-specific curves cross; the fit warns when that happens at the
+#' optimum.
+#'
+#' @param formula A model formula `y ~ x1 + x2`. The response may be an
+#'   ordered factor, a factor (level order taken as the ordinal order), or a
+#'   numeric/integer vector (sorted unique values define the order).
+#' @param data A data frame.
+#' @param parallel `TRUE` (default; all effects parallel), `FALSE` (all
+#'   effects category-specific), or a one-sided formula naming the terms that
+#'   are held parallel, e.g. `parallel = ~ . - x2`.
+#' @param weights Optional prior (survey/frequency) weights: a column name in
+#'   `data` or a numeric vector aligned to its rows.
+#' @param offset Optional offset on the latent scale of the outcome equation: a
+#'   column name in `data` or a numeric vector.
+#' @param se Standard errors: `"analytic"` (inverse observed information,
+#'   default), `"robust"` (heteroskedasticity-consistent sandwich),
+#'   `"cluster"` (cluster-robust; needs `cluster`), or `"none"`.
+#' @param cluster Optional cluster identifier (a column name in `data` or a
+#'   vector aligned to its rows); supplying it selects `se = "cluster"` unless
+#'   `se` is given explicitly.
+#' @param start Optional starting values on the internal parameter scale (see
+#'   `object$theta`); rarely needed.
+#' @param maxit,reltol Optimizer controls passed to [stats::optim()] (BFGS with
+#'   the analytic gradient, polished by [stats::nlminb()]).
+#' @return An object of class `c("oprobit", "iord")` or `c("ologit", "iord")`:
+#'   a list with `coefficients` (outcome coefficients, then the cutpoints named
+#'   `"a|b"`), `vcov`, `loglik`, `fitted.values` (the n x J matrix of category
+#'   probabilities), `cutpoints`, and the design pieces used by the methods.
+#'   See [summary.iord()], [predict.iord()], [first_difference()],
+#'   [compare_models()].
+#' @references
+#' McKelvey, R.D. and Zavoina, W. (1975). A statistical model for the analysis
+#' of ordinal level dependent variables. \emph{Journal of Mathematical
+#' Sociology}, 4, 103-120.
+#'
+#' Peterson, B. and Harrell, F.E. (1990). Partial proportional odds models for
+#' ordinal response variables. \emph{Applied Statistics}, 39, 205-217.
+#'
+#' Williams, R. (2006). Generalized ordered logit/partial proportional odds
+#' models for ordinal dependent variables. \emph{Stata Journal}, 6, 58-82.
+#' @examples
+#' set.seed(1)
+#' n <- 500; x <- rnorm(n); z <- rbinom(n, 1, 0.5)
+#' ystar <- 0.8 * x - 0.5 * z + rnorm(n)
+#' y <- cut(ystar, c(-Inf, -0.7, 0.5, Inf), labels = c("low", "mid", "high"), ordered_result = TRUE)
+#' d <- data.frame(y, x, z)
+#' m1 <- oprobit(y ~ x + z, data = d)
+#' summary(m1)
+#' m2 <- ologit(y ~ x + z, data = d, se = "robust")
+#' compare_models(probit = m1, logit = m2)
+#' head(predict(m1, type = "prob"))
+#' @seealso [iop()], [iol()], [predict.iord()], [first_difference()], [vuong()]
+#' @name ordered
+#' @export
+oprobit <- function(formula, data, parallel = TRUE, weights = NULL, offset = NULL,
+                    se = c("analytic", "robust", "cluster", "none"), cluster = NULL,
+                    start = NULL, maxit = 1000, reltol = 1e-10) {
+  .iord_fit(formula, data, link = "probit", inflate = NULL, correlated = FALSE, parallel = parallel,
+            weights = weights, offset = offset, se = match.arg(se), cluster = cluster, start = start,
+            maxit = maxit, reltol = reltol, model_label = "oprobit", call = match.call(),
+            se_missing = missing(se))
+}
+
+#' @rdname ordered
+#' @export
+ologit <- function(formula, data, parallel = TRUE, weights = NULL, offset = NULL,
+                   se = c("analytic", "robust", "cluster", "none"), cluster = NULL,
+                   start = NULL, maxit = 1000, reltol = 1e-10) {
+  .iord_fit(formula, data, link = "logit", inflate = NULL, correlated = FALSE, parallel = parallel,
+            weights = weights, offset = offset, se = match.arg(se), cluster = cluster, start = start,
+            maxit = maxit, reltol = reltol, model_label = "ologit", call = match.call(),
+            se_missing = missing(se))
+}
+
+#' Inflated ordered probit and inflated ordered logit regression
+#'
+#' Fits an ordered probit (`iop()`) or ordered logit (`iol()`) model in which
+#' one ordered category is \emph{inflated}: it collects observations generated
+#' by the ordered process together with observations generated by a distinct
+#' split-population process that places them in that category regardless of the
+#' ordered mechanism. The zero-inflated ordered probit of Harris and Zhao
+#' (2007), the middle-inflated ordered probit of Bagozzi and Mukherjee (2012),
+#' and the top-inflated ordered probit of Bagozzi, Joo and Mukherjee (2024) are
+#' the cases `inflate = "bottom"`, `"middle"`, and `"top"`; any single category
+#' may be named. `iop()` optionally estimates the correlation between the two
+#' latent equations' errors (`correlated = TRUE`, the ZiOPC / MiOPC / TiOPC
+#' models).
+#'
+#' @details
+#' Two latent equations are estimated jointly. The inflation (split) equation
+#' \eqn{s_i^* = z_i'\gamma + u_i} assigns unit \eqn{i} to the ordered regime
+#' (\eqn{s_i = 1}, with probability \eqn{P(s_i = 1) = F(z_i'\gamma)}) or to the
+#' inflated regime (\eqn{s_i = 0}), in which the outcome is the inflated
+#' category \eqn{k} with certainty. The outcome equation is the ordered model of
+#' [oprobit()]/[ologit()] with cell probabilities \eqn{\pi_{ij}}. Hence
+#' \deqn{P(y_i = j) = F(z_i'\gamma)\,\pi_{ij} + 1\{j = k\}\,[1 - F(z_i'\gamma)].}
+#' Note the sign convention, which follows Harris and Zhao (2007) and the
+#' political-science literature: \strong{positive inflation coefficients raise
+#' the probability of the ordered (non-inflated) regime}; `predict(type =
+#' "inflated")` returns \eqn{1 - F(z_i'\gamma)}.
+#'
+#' With `correlated = TRUE` (probit only) \eqn{(u_i, \epsilon_i)} are bivariate
+#' standard normal with correlation \eqn{\rho}, and the regime-1 cell
+#' probabilities become rectangle probabilities of the bivariate normal,
+#' \eqn{P(s_i = 1, y_i \le j) = \Phi_2(z_i'\gamma, \tau_j - x_i'\beta; -\rho)},
+#' evaluated by a deterministic Gauss--Legendre algorithm (Drezner and
+#' Wesolowsky 1990; Genz 2004) so the likelihood is smooth for the optimizer.
+#' \eqn{\rho} is estimated on the \eqn{\tanh^{-1}} scale and reported on the
+#' natural scale; its confidence interval is transformed from the former.
+#'
+#' The inflation equation is specified after a `|` in the formula,
+#' `y ~ x1 + x2 | z1 + z2`, and includes an intercept. If the `|` part is
+#' omitted the outcome covariates are reused, which identifies the model by
+#' functional form alone; an exclusion restriction (a covariate in one equation
+#' only) is advisable and a message says so.
+#'
+#' @inheritParams ordered
+#' @param inflate The inflated category: `"bottom"`, `"middle"` (odd number of
+#'   categories only), `"top"`, or one of the response's categories (a level
+#'   label or, for a numeric response, a value).
+#' @param correlated Logical (`iop()` only): estimate the correlation between
+#'   the inflation- and outcome-equation errors.
+#' @param offset_inflation Optional offset on the latent scale of the inflation
+#'   equation: a column name in `data` or a numeric vector.
+#' @return An object of class `c("iop", "iord")` or `c("iol", "iord")`, as for
+#'   [oprobit()], with additional components: `inflate` (the inflated
+#'   category label), `k` (its 0-based index), `regime` (the fitted
+#'   \eqn{P(s_i = 1)}), `rho` (when `correlated = TRUE`), and coefficients
+#'   named `infl_<term>` for the inflation equation. The coefficient vector is
+#'   ordered outcome terms, cutpoints (`"a|b"`), inflation terms, `rho`.
+#' @references
+#' Harris, M.N. and Zhao, X. (2007). A zero-inflated ordered probit model, with
+#' an application to modelling tobacco consumption. \emph{Journal of
+#' Econometrics}, 141, 1073-1099.
+#'
+#' Bagozzi, B.E. and Mukherjee, B. (2012). A mixture model for middle category
+#' inflation in ordered survey responses. \emph{Political Analysis}, 20,
+#' 369-386.
+#'
+#' Bagozzi, B.E., Hill, D.W., Moore, W.H. and Mukherjee, B. (2015). Modeling
+#' two types of peace: The zero-inflated ordered probit (ZiOP) model in
+#' conflict research. \emph{Journal of Conflict Resolution}, 59, 728-752.
+#'
+#' Bagozzi, B.E., Joo, M.M. and Mukherjee, B. (2024). Top-category inflation in
+#' ordered international relations outcomes. \emph{Foreign Policy Analysis},
+#' 20, orae006.
+#'
+#' Brooks, R., Harris, M.N. and Spencer, C. (2012). Inflated ordered outcomes.
+#' \emph{Economics Letters}, 117, 683-686.
+#'
+#' Drezner, Z. and Wesolowsky, G.O. (1990). On the computation of the bivariate
+#' normal integral. \emph{Journal of Statistical Computation and Simulation},
+#' 35, 101-107. Genz, A. (2004). Numerical computation of rectangular bivariate
+#' and trivariate normal and t probabilities. \emph{Statistics and Computing},
+#' 14, 251-260.
+#' @examples
+#' set.seed(2)
+#' d <- riop(n = 800, beta = c(0.8, -0.5), gamma = c(0.4, 1), tau = c(-0.6, 0.7),
+#'           inflate = "bottom")
+#' m <- iop(y ~ x1 + x2 | z1, data = d, inflate = "bottom")
+#' summary(m)
+#' head(predict(m, type = "prob"))
+#' head(predict(m, type = "inflated"))         # P(inflated regime)
+#' m0 <- oprobit(y ~ x1 + x2, data = d)
+#' vuong(m, m0)                                # inflated vs plain ordered probit
+#' \donttest{
+#' mc <- iop(y ~ x1 + x2 | z1, data = d, inflate = "bottom", correlated = TRUE)
+#' summary(mc)
+#' }
+#' @seealso [oprobit()], [ologit()], [riop()], [predict.iord()],
+#'   [first_difference()], [vuong()], [inflation_test()]
+#' @name inflated
+#' @export
+iop <- function(formula, data, inflate, correlated = FALSE, parallel = TRUE, weights = NULL,
+                offset = NULL, offset_inflation = NULL,
+                se = c("analytic", "robust", "cluster", "none"), cluster = NULL,
+                start = NULL, maxit = 1000, reltol = 1e-10) {
+  if (missing(inflate)) stop("'inflate' is required: \"bottom\", \"middle\", \"top\", or a response category.")
+  .iord_fit(formula, data, link = "probit", inflate = inflate, correlated = correlated, parallel = parallel,
+            weights = weights, offset = offset, offset_inflation = offset_inflation, se = match.arg(se),
+            cluster = cluster, start = start, maxit = maxit, reltol = reltol, model_label = "iop",
+            call = match.call(), se_missing = missing(se))
+}
+
+#' @rdname inflated
+#' @export
+iol <- function(formula, data, inflate, parallel = TRUE, weights = NULL,
+                offset = NULL, offset_inflation = NULL,
+                se = c("analytic", "robust", "cluster", "none"), cluster = NULL,
+                start = NULL, maxit = 1000, reltol = 1e-10) {
+  if (missing(inflate)) stop("'inflate' is required: \"bottom\", \"middle\", \"top\", or a response category.")
+  .iord_fit(formula, data, link = "logit", inflate = inflate, correlated = FALSE, parallel = parallel,
+            weights = weights, offset = offset, offset_inflation = offset_inflation, se = match.arg(se),
+            cluster = cluster, start = start, maxit = maxit, reltol = reltol, model_label = "iol",
+            call = match.call(), se_missing = missing(se))
+}

@@ -1,0 +1,7 @@
+src/*.o
+src/*.dll
+src/*.so
+*.Rcheck/
+.Rproj.user/
+.Rhistory
+.RData

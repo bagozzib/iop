@@ -1,0 +1,152 @@
+## ---------------------------------------------------------------------------
+## Quantities of interest: first differences in category and regime
+## probabilities for a change in one covariate, by stage, with delta-method or
+## simulation (Krinsky-Robb) intervals, at a covariate profile or averaged
+## over the estimation data.
+##
+## Unified contract: every first_difference() returns a data frame of class
+## c("iop_fd", "data.frame") with columns
+##   component | from | to | diff | lower | upper | method
+## where component is a category label (P(y = j)) or "P(ordered regime)".
+## Unknown arguments error loudly (no silent ... swallowing).
+## ---------------------------------------------------------------------------
+
+.fd_dots <- function(...) {
+  if (...length() > 0L) {
+    nm <- names(list(...)); nm <- if (is.null(nm)) "<positional>" else ifelse(nzchar(nm), nm, "<positional>")
+    stop("unused argument(s) for first_difference(): ", paste(nm, collapse = ", "), call. = FALSE)
+  }
+  invisible(NULL)
+}
+
+## the "typical" covariate profile: weighted means of numeric variables, modal
+## level of factors/characters/logicals, over the estimation data
+.iord_profile <- function(object) {
+  d <- object$data; w <- object$weights
+  out <- lapply(d, function(v) {
+    if (is.numeric(v)) stats::weighted.mean(v, w)
+    else { tb <- tapply(w, as.character(v), sum); vv <- names(tb)[which.max(tb)]
+           if (is.factor(v)) factor(vv, levels = levels(v)) else if (is.logical(v)) as.logical(vv) else vv }
+  })
+  as.data.frame(out, stringsAsFactors = FALSE, check.names = FALSE)
+}
+
+## set variable `var` to `value` in a data frame, respecting its type
+.set_var <- function(d, var, value) {
+  v <- d[[var]]
+  if (is.factor(v)) {
+    if (!as.character(value) %in% levels(v)) stop("'", value, "' is not a level of ", var, ".")
+    d[[var]] <- factor(rep(as.character(value), nrow(d)), levels = levels(v))
+  } else if (is.logical(v)) d[[var]] <- rep(as.logical(value), nrow(d))
+  else d[[var]] <- rep(value, nrow(d))
+  d
+}
+
+## category + regime probabilities (averaged over rows) at parameter theta, with
+## the outcome design from `d_out` and the inflation design from `d_inf`
+.fd_quantities <- function(object, theta, d_out, d_inf) {
+  Do <- .iord_newdesign(object, d_out); Di <- .iord_newdesign(object, d_inf)
+  sp <- object$spec
+  pr <- iord_probs_cpp(theta, Do$Xp, Do$Xnp, Di$Z, Do$offx, Di$offz, sp$J, sp$link_code, sp$k, sp$correlated, sp$tau_incr)
+  c(colMeans(pr$prob), if (object$inflated) mean(pr$q))
+}
+
+#' First differences in predicted probabilities
+#'
+#' The change in each category probability \eqn{P(y = j)} -- and, for inflated
+#' models, in the ordered-regime probability \eqn{P(s = 1)} -- when one
+#' covariate moves from `from` to `to`, holding the others at a profile
+#' (default: weighted means of numeric covariates and modal levels of factors)
+#' or averaging over every observation's own covariates (`average = TRUE`).
+#' For inflated models the covariate can be moved in both equations (the
+#' total effect), in the outcome equation only, or in the inflation equation
+#' only; a covariate absent from an equation simply has no effect there.
+#'
+#' Intervals are by the delta method (analytic gradient of the probabilities
+#' with respect to the parameters, from the fitted covariance) or by
+#' simulation (`R` draws of the parameters from their asymptotic normal
+#' distribution, percentile bounds; Krinsky and Robb 1986; King, Tomz and
+#' Wittenberg 2000).
+#'
+#' @param object An `"iord"` object.
+#' @param var Name of the covariate to move.
+#' @param from,to Its two values (numbers, or level labels for a factor).
+#' @param newdata Optional one-row data frame giving the profile of the other
+#'   covariates; default is the typical profile described above.
+#' @param average If `TRUE`, average the first difference over the
+#'   estimation data (each observation keeps its own other covariates);
+#'   `newdata` is then ignored.
+#' @param stage For inflated models: `"both"` (default), `"outcome"`, or
+#'   `"inflation"`.
+#' @param ci `"delta"` (default), `"sim"`, or `"none"`.
+#' @param level Confidence level.
+#' @param R Number of simulation draws when `ci = "sim"`.
+#' @param ... Unused; unknown arguments are an error.
+#' @return A data frame of class `c("iop_fd", "data.frame")` with one row per
+#'   category (and one for `P(ordered regime)` in inflated models): `component`,
+#'   `from`, `to`, `diff`, `lower`, `upper`, `method`.
+#' @references King, G., Tomz, M. and Wittenberg, J. (2000). Making the most of
+#'   statistical analyses: improving interpretation and presentation.
+#'   \emph{American Journal of Political Science}, 44, 347-361.
+#' @examples
+#' set.seed(7)
+#' d <- riop(600, beta = c(0.8, -0.5), tau = c(-0.6, 0.7), gamma = c(0.3, 1), inflate = "bottom")
+#' m <- iop(y ~ x1 + x2 | z1, d, inflate = "bottom")
+#' first_difference(m, "x1", from = -1, to = 1)
+#' first_difference(m, "z1", from = -1, to = 1, stage = "inflation", average = TRUE)
+#' @seealso [predict.iord()]
+#' @export
+first_difference <- function(object, var, from, to, newdata = NULL, average = FALSE,
+                             stage = c("both", "outcome", "inflation"), ci = c("delta", "sim", "none"),
+                             level = 0.95, R = 1000, ...) {
+  .fd_dots(...)
+  if (!inherits(object, "iord")) stop("'object' must be a fitted iop-package model.")
+  stage <- match.arg(stage); ci <- match.arg(ci)
+  if (!object$inflated && stage != "both") stop("'stage' applies only to inflated models.")
+  if (!var %in% names(object$data)) stop("'", var, "' is not a variable in the model.")
+  base <- if (average) object$data else if (is.null(newdata)) .iord_profile(object) else {
+    if (!is.data.frame(newdata) || nrow(newdata) != 1L) stop("'newdata' must be a one-row data frame.")
+    newdata
+  }
+  d_from <- .set_var(base, var, from); d_to <- .set_var(base, var, to)
+  out_from <- if (stage == "inflation") d_from else d_from; inf_from <- d_from
+  out_to  <- if (stage == "inflation") d_from else d_to
+  inf_to  <- if (stage == "outcome")   d_from else d_to
+  qfun <- function(th) .fd_quantities(object, th, out_to, inf_to) - .fd_quantities(object, th, out_from, inf_from)
+  pf <- .fd_quantities(object, object$theta, out_from, inf_from)
+  pt <- .fd_quantities(object, object$theta, out_to, inf_to)
+  comp <- c(paste0("P(y = ", object$levels, ")"), if (object$inflated) "P(ordered regime)")
+  lower <- upper <- rep(NA_real_, length(comp)); method <- "none"
+  if (ci != "none" && !is.null(object$vcov_raw)) {
+    V <- object$vcov_raw; zq <- stats::qnorm(1 - (1 - level) / 2)
+    if (ci == "delta") {
+      G <- numDeriv::jacobian(qfun, object$theta)
+      se <- sqrt(pmax(rowSums((G %*% V) * G), 0))
+      lower <- (pt - pf) - zq * se; upper <- (pt - pf) + zq * se; method <- "delta"
+    } else {
+      draws <- MASS::mvrnorm(R, object$theta, V)
+      sims <- apply(draws, 1L, qfun)
+      if (is.null(dim(sims))) sims <- matrix(sims, nrow = 1L)
+      a <- (1 - level) / 2
+      lower <- apply(sims, 1L, stats::quantile, a); upper <- apply(sims, 1L, stats::quantile, 1 - a)
+      method <- paste0("simulation (R=", R, ")")
+    }
+  } else if (ci != "none") warning("No covariance available (se = \"none\"); intervals are NA.")
+  out <- data.frame(component = comp, from = pf, to = pt, diff = pt - pf, lower = lower, upper = upper,
+                    method = method, row.names = NULL, stringsAsFactors = FALSE)
+  attr(out, "var") <- var; attr(out, "values") <- c(from, to); attr(out, "stage") <- stage; attr(out, "average") <- average
+  class(out) <- c("iop_fd", "data.frame")
+  out
+}
+
+#' @export
+print.iop_fd <- function(x, digits = 3, ...) {
+  cat(sprintf("First differences: %s from %s to %s%s%s\n", attr(x, "var"), attr(x, "values")[1], attr(x, "values")[2],
+              if (attr(x, "stage") != "both") paste0(" (", attr(x, "stage"), " equation only)") else "",
+              if (isTRUE(attr(x, "average"))) " [averaged over the estimation data]" else " [at the typical profile]"))
+  y <- as.data.frame(x); num <- vapply(y, is.numeric, logical(1)); y[num] <- lapply(y[num], round, digits)
+  if (all(is.na(y$lower))) y$lower <- y$upper <- NULL
+  if (all(y$method == "none")) y$method <- NULL
+  print.data.frame(y, row.names = FALSE)
+  invisible(x)
+}

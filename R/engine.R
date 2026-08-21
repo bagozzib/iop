@@ -1,0 +1,327 @@
+## ---------------------------------------------------------------------------
+## The shared fitting engine behind oprobit(), ologit(), iop(), and iol().
+##
+## One code path builds the design (outcome stage | inflation stage), chooses
+## starting values, maximizes the C++ log-likelihood (iord_nll_cpp /
+## iord_grad_cpp) by quasi-Newton with the analytic gradient, forms analytic,
+## robust, or cluster-robust covariances from the C++ per-observation scores,
+## and returns one object class ("iord") so every downstream method is written
+## once. The four exported estimators are thin wrappers that fix `link`,
+## `inflate`, and `correlated`.
+##
+## Internal (raw) parameter scale: see src/iord_ll.cpp. The natural scale
+## reported to users is (beta, beta_np, tau, gamma, rho); the cutpoints use
+## increments (tau_j = tau_{j-1} + exp(t_j)) whenever every outcome term is
+## parallel, so the cutpoints stay ordered during optimization, and are free
+## otherwise (a partial/non-parallel model, where ordering at x = 0 would be a
+## substantive restriction). Natural-scale covariances come from the delta method.
+## ---------------------------------------------------------------------------
+
+## split `y ~ x | z` into the outcome formula (y ~ x) and the inflation RHS (~ z);
+## `|` is the lowest-precedence formula operator, so it is the top-level call
+## when present.
+.split_bar <- function(formula) {
+  rhs <- formula[[3L]]
+  if (is.call(rhs) && identical(rhs[[1L]], as.name("|"))) {
+    fx <- formula; fx[[3L]] <- rhs[[2L]]
+    fz <- stats::as.formula(call("~", rhs[[3L]]), env = environment(formula))
+    list(outcome = fx, inflation = fz, has_bar = TRUE)
+  } else list(outcome = formula, inflation = NULL, has_bar = FALSE)
+}
+
+## factor levels of a model frame for safe prediction on newdata
+.iord_xlevels <- function(mf) {
+  fac <- vapply(mf, is.factor, logical(1))
+  if (!any(fac)) return(NULL)
+  lapply(mf[fac], levels)
+}
+
+## resolve the `inflate` argument to a 0-based category index given the levels
+.resolve_inflate <- function(inflate, lev) {
+  J <- length(lev)
+  if (is.character(inflate) && length(inflate) == 1L && inflate %in% c("bottom", "middle", "top")) {
+    if (inflate == "bottom") return(0L)
+    if (inflate == "top") return(J - 1L)
+    if (J %% 2L == 0L)
+      stop("inflate = \"middle\" is only defined for an odd number of categories (J = ", J,
+           "); name the inflated category explicitly (one of: ", paste(lev, collapse = ", "), ").")
+    return(as.integer((J - 1L) / 2L))
+  }
+  k <- match(as.character(inflate), lev)
+  if (is.na(k))
+    stop("'inflate' must be \"bottom\", \"middle\", \"top\", or one of the response categories (",
+         paste(lev, collapse = ", "), ").")
+  k - 1L
+}
+
+## resolve a column-name-or-vector argument (weights / offset / cluster) aligned
+## to the model-frame rows
+.aligned_vec <- function(x, data, mf, what) {
+  if (is.null(x)) return(NULL)
+  v <- if (is.character(x) && length(x) == 1L) {
+    if (!x %in% names(data)) stop("'", what, "' names a column (", x, ") that is not in 'data'.")
+    data[[x]]
+  } else x
+  if (length(v) != nrow(data)) stop("'", what, "' must be a column name in 'data' or a vector with one entry per row of 'data'.")
+  v <- v[match(rownames(mf), rownames(data))]
+  if (anyNA(v)) stop("'", what, "' has missing values on the estimation rows.")
+  v
+}
+
+## natural-scale parameter vector and names from the raw vector
+.iord_natural <- function(theta, sp) {
+  out <- theta
+  if (sp$tau_incr && sp$J > 2L) {
+    t <- theta[sp$idx$tau]
+    out[sp$idx$tau] <- cumsum(c(t[1L], exp(t[-1L])))
+  }
+  if (sp$correlated) out[sp$idx$rho] <- tanh(theta[sp$idx$rho])
+  names(out) <- sp$par_names
+  out
+}
+
+## Jacobian d(natural)/d(raw) for the delta method
+.iord_jacobian <- function(theta, sp) {
+  Jm <- diag(length(theta))
+  if (sp$tau_incr && sp$J > 2L) {
+    t <- theta[sp$idx$tau]; m <- length(t)
+    Jt <- matrix(0, m, m)
+    for (r in seq_len(m)) { Jt[r, 1L] <- 1; if (r > 1L) for (l in 2:r) Jt[r, l] <- exp(t[l]) }
+    Jm[sp$idx$tau, sp$idx$tau] <- Jt
+  }
+  if (sp$correlated) Jm[sp$idx$rho, sp$idx$rho] <- 1 - tanh(theta[sp$idx$rho])^2
+  Jm
+}
+
+## nll / gradient / scores / probs closures over a fixed design
+.iord_fns <- function(D, sp) {
+  a <- list(D$Xp, D$Xnp, D$Z, D$y, D$w, D$offx, D$offz, sp$J, sp$link_code, sp$k, sp$correlated, sp$tau_incr)
+  list(
+    nll  = function(th) do.call(iord_nll_cpp,  c(list(th), a)),
+    grad = function(th) do.call(iord_grad_cpp, c(list(th), a)),
+    scores = function(th) do.call(iord_scores_cpp, c(list(th), a)),
+    probs = function(th, Xp = D$Xp, Xnp = D$Xnp, Z = D$Z, offx = D$offx, offz = D$offz)
+      iord_probs_cpp(th, Xp, Xnp, Z, offx, offz, sp$J, sp$link_code, sp$k, sp$correlated, sp$tau_incr))
+}
+
+## one quasi-Newton run from a start; returns optim-like list or NULL
+.iord_optim <- function(fn, start, maxit, reltol) {
+  o <- tryCatch(stats::optim(start, fn$nll, fn$grad, method = "BFGS",
+                             control = list(maxit = maxit, reltol = reltol)),
+                error = function(e) NULL)
+  if (is.null(o) || !is.finite(o$value) || o$value >= 1e9) return(NULL)
+  ## polish / rescue with a bounded quasi-Newton that uses the gradient directly
+  o2 <- tryCatch(stats::nlminb(o$par, fn$nll, fn$grad, control = list(iter.max = maxit, rel.tol = 1e-12)),
+                 error = function(e) NULL)
+  if (!is.null(o2) && is.finite(o2$objective) && o2$objective < o$value - 1e-10) {
+    o$par <- o2$par; o$value <- o2$objective; o$convergence <- o2$convergence
+    o$counts <- c(o$counts[1] + o2$iterations, NA)
+  }
+  o
+}
+
+## starting values
+##   ordered stage: beta = 0, tau from the (weighted) cumulative response shares
+##   inflation stage: binary fit of 1{y != k} on Z, with the intercept lifted so
+##   the implied regime probability covers the observed non-inflated share
+.iord_starts <- function(D, sp) {
+  J <- sp$J; p <- ncol(D$Xp); pnp <- ncol(D$Xnp); pz <- ncol(D$Z)
+  qF <- if (sp$link_code == 0L) stats::qnorm else stats::qlogis
+  cum <- cumsum(tapply(D$w, factor(D$y, levels = 0:(J - 1L)), sum, default = 0)) / sum(D$w)
+  cum <- pmin(pmax(cum[-J], 1e-3), 1 - 1e-3)
+  tau0 <- qF(cum)
+  if (any(diff(tau0) <= 0)) tau0 <- qF(seq(0.2, 0.8, length.out = J - 1L))
+  t0 <- if (sp$tau_incr) c(tau0[1L], log(pmax(diff(tau0), 1e-3))) else tau0
+  base <- c(rep(0, p), rep(0, pnp * (J - 1L)), t0)
+  if (sp$k < 0L) return(list(base))
+  yk <- as.numeric(D$y != sp$k)
+  g0 <- tryCatch({
+    v <- suppressWarnings(stats::glm.fit(D$Z, yk, weights = D$w, offset = D$offz,
+                                         family = stats::binomial(link = sp$link)))$coefficients
+    v[!is.finite(v)] <- 0; v
+  }, error = function(e) c(qF(0.8), rep(0, pz - 1L)))
+  ## flat alternative: a high non-inflated share, no covariate effects
+  gflat <- c(qF(0.85), rep(0, pz - 1L))
+  if (!("(Intercept)" %in% colnames(D$Z))) gflat <- rep(0, pz)
+  rho_starts <- if (sp$correlated) c(0, 0.4, -0.4) else 0
+  starts <- list()
+  for (r in rho_starts) {
+    starts[[length(starts) + 1L]] <- c(base, g0, if (sp$correlated) atanh(r))
+    if (r == 0) starts[[length(starts) + 1L]] <- c(base, gflat, if (sp$correlated) 0)
+  }
+  starts
+}
+
+## covariance on the RAW scale: analytic (inverse observed information), robust
+## (HC sandwich), or cluster-robust; NULL on failure
+.iord_vcov_raw <- function(theta, fn, type, cluster = NULL) {
+  H <- tryCatch(numDeriv::jacobian(fn$grad, theta), error = function(e) NULL)
+  if (is.null(H)) return(NULL)
+  H <- (H + t(H)) / 2
+  bread <- tryCatch(solve(H), error = function(e) MASS::ginv(H))
+  if (type == "analytic") return(bread)
+  S <- fn$scores(theta)                                   # n x npar weighted score rows
+  if (anyNA(S)) return(NULL)
+  meat <- if (type == "cluster") {
+    if (is.null(cluster)) stop("se = \"cluster\" requires 'cluster'.")
+    crossprod(as.matrix(rowsum(S, group = cluster)))      # sum scores within cluster
+  } else crossprod(S)
+  bread %*% meat %*% bread
+}
+
+## ---------------------------------------------------------------------------
+## .iord_fit(): the engine. Arguments are documented on the exported wrappers.
+## ---------------------------------------------------------------------------
+.iord_fit <- function(formula, data, link = c("probit", "logit"), inflate = NULL, correlated = FALSE,
+                      parallel = TRUE, weights = NULL, offset = NULL, offset_inflation = NULL,
+                      se = c("analytic", "robust", "cluster", "none"), cluster = NULL,
+                      start = NULL, maxit = 1000, reltol = 1e-10, model_label, call, se_missing = FALSE) {
+  link <- match.arg(link); se <- match.arg(se)
+  if (!is.null(cluster) && se_missing) se <- "cluster"          # uniform cluster semantics
+  if (!is.null(cluster) && se != "cluster") warning("'cluster' is ignored unless se = \"cluster\".")
+  if (!is.data.frame(data)) data <- as.data.frame(data)
+  parts <- .split_bar(formula)
+  inflated <- !is.null(inflate)
+  if (parts$has_bar && !inflated)
+    stop("A `| z` inflation part in the formula is only used by iop() and iol().")
+  if (correlated && link != "probit")
+    stop("correlated = TRUE is only available for the probit link (iop()); there is no canonical ",
+         "bivariate-logistic counterpart.")
+  fx <- parts$outcome
+  fz <- if (inflated) { if (parts$has_bar) parts$inflation else stats::update(fx[-2L], ~ .) } else NULL
+  if (inflated && !parts$has_bar)
+    message("No `| z` part in the formula: the inflation equation uses the outcome covariates. ",
+            "Identification then rests on functional form; an exclusion restriction is advisable.")
+
+  ## one model frame over every variable used
+  vars <- unique(c(all.vars(fx), if (!is.null(fz)) all.vars(fz)))
+  allf <- stats::reformulate(if (length(vars) > 1L) vars[-1L] else "1", response = vars[1L])
+  environment(allf) <- environment(formula)
+  mf <- stats::model.frame(allf, data, na.action = stats::na.omit)
+  yraw <- stats::model.response(mf)
+  if (is.character(yraw)) yraw <- factor(yraw)
+  if (is.logical(yraw)) yraw <- factor(yraw, levels = c(FALSE, TRUE))
+  yf <- if (is.factor(yraw)) droplevels(yraw) else factor(yraw, levels = sort(unique(yraw)))
+  if (is.factor(yraw) && !is.ordered(yraw) && nlevels(yf) > 2L && !is.numeric(yraw))
+    NULL   # plain factor: level order is taken as the ordinal order (documented)
+  lev <- levels(yf); J <- length(lev)
+  if (J < 3L) stop("The response has ", J, " distinct categor", if (J == 1L) "y" else "ies",
+                   "; an ordered model needs at least 3.")
+  y <- as.integer(yf) - 1L
+  n <- length(y)
+
+  ## outcome design: no intercept (absorbed by the cutpoints); split parallel / non-parallel
+  tx <- stats::terms(fx, data = data)
+  Xfull <- stats::model.matrix(tx, mf)
+  asg <- attr(Xfull, "assign"); tl <- attr(tx, "term.labels")
+  keep <- asg != 0L
+  Xfull <- Xfull[, keep, drop = FALSE]; asg <- asg[keep]
+  np_terms <- character(0)
+  if (isFALSE(parallel)) np_terms <- tl
+  else if (inherits(parallel, "formula")) {
+    ptl <- attr(stats::terms(parallel, data = data), "term.labels")
+    has_dot <- any(grepl("^\\.$", all.vars(parallel))) ||
+      any(vapply(as.list(attr(stats::terms(parallel, data = data[0, , drop = FALSE]), "variables"))[-1L],
+                 function(v) identical(v, as.name(".")), logical(1)))
+    if (has_dot) {                                     # "~ . - x2": all terms except the removed ones
+      pf <- stats::update(stats::reformulate(tl), parallel)
+      ptl <- attr(stats::terms(pf), "term.labels")
+    }
+    bad <- setdiff(ptl, tl)
+    if (length(bad)) stop("'parallel' names term(s) not in the outcome equation: ", paste(bad, collapse = ", "))
+    np_terms <- setdiff(tl, ptl)
+  } else if (!isTRUE(parallel)) stop("'parallel' must be TRUE, FALSE, or a one-sided formula.")
+  np_cols <- asg %in% match(np_terms, tl)
+  Xp  <- Xfull[, !np_cols, drop = FALSE]
+  Xnp <- Xfull[, np_cols, drop = FALSE]
+  tau_incr <- ncol(Xnp) == 0L
+
+  ## inflation design (with intercept)
+  if (inflated) {
+    tz <- stats::terms(fz, data = data)
+    Z <- stats::model.matrix(tz, mf)
+    k <- .resolve_inflate(inflate, lev)
+  } else { tz <- NULL; Z <- matrix(0, n, 0L); k <- -1L }
+
+  w    <- .aligned_vec(weights, data, mf, "weights"); if (is.null(w)) w <- rep(1, n)
+  if (any(w < 0)) stop("'weights' must be non-negative.")
+  offx <- .aligned_vec(offset, data, mf, "offset");   if (is.null(offx)) offx <- rep(0, n)
+  offz <- .aligned_vec(offset_inflation, data, mf, "offset_inflation"); if (is.null(offz)) offz <- rep(0, n)
+  if (!inflated && !is.null(offset_inflation)) stop("'offset_inflation' applies only to inflated models.")
+  clid <- NULL
+  if (se == "cluster") {
+    clid <- .aligned_vec(cluster, data, mf, "cluster")
+    if (is.null(clid)) stop("se = \"cluster\" needs 'cluster' (a column name or vector).")
+    ng <- length(unique(clid))
+    if (ng < 30L) warning(sprintf("only %d clusters; the cluster-robust SE has no small-sample correction and may be unreliable.", ng))
+  }
+
+  ## parameter bookkeeping
+  cutlab <- paste(lev[-J], lev[-1L], sep = "|")
+  np_names <- if (ncol(Xnp)) as.vector(t(outer(colnames(Xnp), cutlab, paste, sep = ":"))) else character(0)
+  par_names <- c(colnames(Xp), np_names, cutlab,
+                 if (inflated) paste0("infl_", colnames(Z)), if (correlated) "rho")
+  p <- ncol(Xp); pnp <- ncol(Xnp); pz <- ncol(Z)
+  idx <- list(beta = seq_len(p), beta_np = p + seq_len(pnp * (J - 1L)),
+              tau = p + pnp * (J - 1L) + seq_len(J - 1L),
+              gamma = p + pnp * (J - 1L) + (J - 1L) + seq_len(pz),
+              rho = if (correlated) p + pnp * (J - 1L) + (J - 1L) + pz + 1L else integer(0))
+  sp <- list(J = J, link = link, link_code = if (link == "probit") 0L else 1L, k = k,
+             correlated = correlated, tau_incr = tau_incr, idx = idx, par_names = par_names,
+             np_terms = np_terms, lev = lev, cutlab = cutlab)
+  D <- list(Xp = Xp, Xnp = Xnp, Z = Z, y = y, w = w, offx = offx, offz = offz)
+  fn <- .iord_fns(D, sp)
+
+  ## fit: multi-start, keep the best
+  starts <- if (!is.null(start)) list(start) else .iord_starts(D, sp)
+  best <- NULL
+  for (st in starts) {
+    if (length(st) != length(par_names)) stop("'start' has length ", length(st), "; expected ", length(par_names), ".")
+    o <- .iord_optim(fn, st, maxit, reltol)
+    if (!is.null(o) && (is.null(best) || o$value < best$value)) best <- o
+  }
+  if (is.null(best)) stop(model_label, ": optimization failed from every starting value.")
+  if (best$convergence != 0) warning("Optimization did not converge (code ", best$convergence, ").")
+  theta <- best$par
+  gmax <- max(abs(fn$grad(theta)))
+  if (gmax > 1e-3) warning(sprintf("Gradient at the optimum is not small (max |grad| = %.2g).", gmax))
+  if (!tau_incr) {                                       # cutpoint crossing check for non-parallel fits
+    pr <- fn$probs(theta)
+    nneg <- sum(pr$prob_out < -1e-12)
+    if (nneg) warning(nneg, " cell probabilit", if (nneg == 1L) "y is" else "ies are",
+                      " negative at the optimum (non-parallel cutpoints cross); the partial-proportional-odds ",
+                      "specification is too flexible for these data. Consider holding more terms parallel.")
+  }
+  natural <- .iord_natural(theta, sp)
+
+  ## covariances
+  vr <- NULL; vn <- NULL
+  if (se != "none") {
+    vr <- tryCatch(.iord_vcov_raw(theta, fn, se, clid), error = function(e) NULL)
+    if (is.null(vr)) warning("Covariance matrix could not be computed; standard errors are NA.")
+    else {
+      Jm <- .iord_jacobian(theta, sp)
+      vn <- Jm %*% vr %*% t(Jm)
+      dimnames(vn) <- list(par_names, par_names); dimnames(vr) <- list(par_names, par_names)
+    }
+  }
+  pr <- fn$probs(theta)
+  probs <- pr$prob; colnames(probs) <- lev
+  structure(list(
+    coefficients = natural, theta = theta, vcov = vn, vcov_raw = vr,
+    model = model_label, link = link, inflated = inflated, inflate = if (inflated) lev[k + 1L] else NULL,
+    k = k, correlated = correlated, rho = if (correlated) unname(natural[idx$rho]) else NULL,
+    parallel = if (length(np_terms)) setdiff(tl, np_terms) else TRUE, nonparallel_terms = np_terms,
+    tau_incr = tau_incr, spec = sp, idx = idx,
+    loglik = -best$value, df = length(theta), n = n, nobs_weighted = sum(w), J = J, levels = lev,
+    y = y, yf = yf, fitted.values = probs, regime = pr$q, linear.predictors = pr$eta,
+    inflation.predictors = pr$a, cutpoints = setNames(pr$tau, cutlab),
+    Xp = Xp, Xnp = Xnp, Z = Z, weights = w, offset = offx, offset_inflation = offz,
+    terms_x = tx, terms_z = tz, xlevels = .iord_xlevels(mf), contrasts = attr(Xfull, "contrasts"),
+    contrasts_z = if (inflated) attr(Z, "contrasts") else NULL,
+    formula = formula, data = data[match(rownames(mf), rownames(data)), intersect(vars, names(data)), drop = FALSE],
+    se.type = se, cluster = clid, clustered = !is.null(clid),
+    n_clusters = if (!is.null(clid)) length(unique(clid)) else NA_integer_,
+    converged = best$convergence == 0, iterations = unname(best$counts[1L]), max_grad = gmax,
+    call = call), class = c(model_label, "iord"))
+}

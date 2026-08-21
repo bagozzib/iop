@@ -1,0 +1,32 @@
+## Optional texreg integration (screenreg / texreg / htmlreg). texreg is in
+## Suggests; its extract() method is registered on load only when texreg is
+## installed, wrapped so a registration hiccup can never block loading. The S3
+## class vectors are registered with setOldClass() so S4 dispatch on the
+## texreg generic reaches the shared "iord" method from every estimator class.
+## modelsummary users are served by the broom methods in broom.R (texreg also
+## falls back to those when no extract method is found).
+
+.extract_iord <- function(model, include.cutpoints = TRUE, ...) {
+  s <- summary(model); ct <- s$coefficients
+  keep <- if (include.cutpoints) rep(TRUE, nrow(ct)) else s$block != "cutpoint"
+  nm <- rownames(ct)[keep]; bl <- s$block[keep]
+  nm <- ifelse(bl == "inflation", paste0("Inflation: ", sub("^infl_", "", nm)),
+               ifelse(bl == "cutpoint", paste0("Cut ", nm), nm))
+  gof <- c(-2 * model$loglik + 2 * model$df, -2 * model$loglik + log(model$n) * model$df, model$loglik, model$n)
+  gofn <- c("AIC", "BIC", "Log Likelihood", "Num. obs.")
+  gofd <- c(TRUE, TRUE, TRUE, FALSE)
+  if (model$inflated) {
+    gof <- c(gof, stats::weighted.mean(model$y == model$k, model$weights))
+    gofn <- c(gofn, "Share in inflated cat."); gofd <- c(gofd, TRUE)
+  }
+  texreg::createTexreg(coef.names = nm, coef = unname(ct[keep, 1L]), se = unname(ct[keep, 2L]),
+                       pvalues = unname(ct[keep, 4L]), gof.names = gofn, gof = gof, gof.decimal = gofd)
+}
+
+.onLoad <- function(libname, pkgname) {
+  tryCatch({
+    for (cl in c("oprobit", "ologit", "iop", "iol")) methods::setOldClass(c(cl, "iord"))
+  }, error = function(e) invisible())
+  if (!requireNamespace("texreg", quietly = TRUE)) return(invisible())
+  tryCatch(methods::setMethod(texreg::extract, "iord", .extract_iord), error = function(e) invisible())
+}
