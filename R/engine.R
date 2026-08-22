@@ -212,19 +212,27 @@
   ## practice), so it is consistent with the objective only up to the quadrature
   ## error; the Newton-decrement criterion is relaxed accordingly
   nd_tol <- if (isTRUE(sp$re)) 1e-4 else 1e-6
-  best <- NULL
+  best <- NULL; vals <- numeric(0)
   for (st in starts) {
     o <- .iord_optim(fn, st / mult, maxit, reltol, nd_tol = nd_tol)
+    vals <- c(vals, if (is.null(o)) NA_real_ else -o$value)
     if (!is.null(o) && (is.null(best) || o$value < best$value)) best <- o
   }
   if (is.null(best)) return(NULL)
   list(theta = best$par * mult, theta_scaled = best$par, value = best$value, convergence = best$convergence,
-       counts = best$counts, newton_decrement = best$newton_decrement, max_grad_scaled = best$max_grad)
+       counts = best$counts, newton_decrement = best$newton_decrement, max_grad_scaled = best$max_grad,
+       start_values = vals)
 }
 
 ## starting values for a spec without random intercepts:
 ##   ordered stage: beta = 0, tau from the (weighted) cumulative response shares
-##   inflation stage: binary fit of 1{y != k} on Z, and a flat high-regime alternative
+##   inflation stage: the likelihood of an inflated mixture can have several
+##   modes (a "soft" split with modest inflation coefficients and a "sharp"
+##   split with steep ones can both be stationary), so the inflation equation is
+##   started from a binary fit of 1{y != k} on Z at several slope scales (x1, x2,
+##   x4) and with the opposite sign, from flat high-regime values, and -- when
+##   the engine has the ordered baseline -- from that baseline (.iord_fit adds
+##   those). Every start is optimized and the best optimum is kept.
 .iord_starts <- function(D, sp) {
   J <- sp$J; p <- ncol(D$Xp); pnp <- ncol(D$Xnp); pz <- ncol(D$Z)
   qF <- if (sp$link_code == 0L) stats::qnorm else stats::qlogis
@@ -236,19 +244,21 @@
   base <- c(rep(0, p), rep(0, pnp * (J - 1L)), t0)
   if (sp$k < 0L) return(list(base))
   yk <- as.numeric(D$y != sp$k)
+  has_int <- "(Intercept)" %in% colnames(D$Z)
   g0 <- tryCatch({
     v <- suppressWarnings(stats::glm.fit(D$Z, yk, weights = D$w, offset = D$offz,
                                          family = stats::binomial(link = sp$link)))$coefficients
     v[!is.finite(v)] <- 0; v
-  }, error = function(e) c(qF(0.8), rep(0, pz - 1L)))
-  gflat <- c(qF(0.85), rep(0, pz - 1L))
-  if (!("(Intercept)" %in% colnames(D$Z))) gflat <- rep(0, pz)
+  }, error = function(e) c(if (has_int) qF(0.8), rep(0, pz - has_int)))
+  gflat <- if (has_int) c(qF(0.85), rep(0, pz - 1L)) else rep(0, pz)
+  ## slope scalings: the glm of 1{y != k} underestimates the split's steepness
+  ## (it mixes the ordered stage's zeros in), so steeper versions are tried too
+  scale_g <- function(mult, sign = 1) { g <- g0 * mult * sign; if (has_int) g[1L] <- g0[1L] * mult * sign + (mult - 1) * qF(0.9); g }
+  gammas <- list(g0, gflat, scale_g(2), scale_g(4), scale_g(1, -1), scale_g(2, -1))
   rho_starts <- if (sp$correlated) c(0, 0.4, -0.4) else 0
   starts <- list()
-  for (r in rho_starts) {
-    starts[[length(starts) + 1L]] <- c(base, g0, if (sp$correlated) atanh(r))
-    if (r == 0) starts[[length(starts) + 1L]] <- c(base, gflat, if (sp$correlated) 0)
-  }
+  for (r in rho_starts) for (g in gammas)
+    starts[[length(starts) + 1L]] <- c(base, g, if (sp$correlated) atanh(r))
   starts
 }
 
@@ -392,12 +402,26 @@
     if (fe_inflation) fz <- stats::update(fz, stats::as.formula(paste("~ . +", fe)))
   }
 
-  ## one model frame over every variable used
+  ## estimation rows: complete cases over every TERM of both equations (one
+  ## combined model frame), then per-equation model frames on those rows so the
+  ## terms objects carry `predvars` (poly(), ns(), scale(), ... predict
+  ## correctly on new data) and the response may itself be an expression
   vars <- unique(c(all.vars(fx), if (!is.null(fz)) all.vars(fz)))
-  allf <- stats::reformulate(if (length(vars) > 1L) vars[-1L] else "1", response = vars[1L])
+  tl_all <- unique(c(attr(stats::terms(fx, data = data), "term.labels"),
+                     if (!is.null(fz)) attr(stats::terms(fz, data = data), "term.labels")))
+  allf <- stats::as.formula(paste(deparse(fx[[2L]], width.cutoff = 500L), "~",
+                                  if (length(tl_all)) paste(tl_all, collapse = " + ") else "1"))
   environment(allf) <- environment(formula)
   mf <- stats::model.frame(allf, data, na.action = stats::na.omit)
-  yraw <- stats::model.response(mf)
+  rows <- match(rownames(mf), rownames(data))
+  data_est <- data[rows, , drop = FALSE]
+  ## factor levels unused on the estimation rows would create all-zero dummy
+  ## columns (not identified); drop them, as predict() then treats them as new levels
+  for (nm in intersect(vars, names(data_est)))
+    if (is.factor(data_est[[nm]]) && nlevels(data_est[[nm]]) > length(unique(data_est[[nm]])))
+      data_est[[nm]] <- droplevels(data_est[[nm]])
+  mfx <- stats::model.frame(fx, data_est, na.action = stats::na.pass)
+  yraw <- stats::model.response(mfx)
   if (is.character(yraw)) yraw <- factor(yraw)
   if (is.logical(yraw)) yraw <- factor(yraw, levels = c(FALSE, TRUE))
   yf <- if (is.factor(yraw)) droplevels(yraw) else factor(yraw, levels = sort(unique(yraw)))
@@ -408,11 +432,19 @@
   n <- length(y)
 
   ## outcome design: no intercept (absorbed by the cutpoints); split parallel / non-parallel
-  tx <- stats::terms(fx, data = data)
-  Xfull <- stats::model.matrix(tx, mf)
+  tx <- attr(mfx, "terms")
+  Xfull <- stats::model.matrix(tx, mfx)
+  if (nrow(Xfull) != n) stop("internal: outcome design rows do not match the response.")
   asg <- attr(Xfull, "assign"); tl <- attr(tx, "term.labels")
   keep <- asg != 0L
   Xfull <- Xfull[, keep, drop = FALSE]; asg <- asg[keep]
+  const_col <- vapply(seq_len(ncol(Xfull)), function(j) all(Xfull[, j] == Xfull[1L, j]), logical(1))
+  if (any(const_col))
+    stop("Constant covariate(s) in the outcome equation: ", paste(colnames(Xfull)[const_col], collapse = ", "),
+         ". The ordered model has no intercept (the cutpoints absorb it), so a constant term is not identified.")
+  if (qr(Xfull)$rank < ncol(Xfull))
+    stop("The outcome design matrix is rank deficient (collinear covariates): ",
+         paste(colnames(Xfull)[-qr(Xfull)$pivot[seq_len(qr(Xfull)$rank)]], collapse = ", "), ".")
   np_terms <- character(0)
   if (isFALSE(parallel)) np_terms <- tl
   else if (inherits(parallel, "formula")) {
@@ -431,10 +463,15 @@
 
   ## inflation design (with intercept)
   if (inflated) {
-    tz <- stats::terms(fz, data = data)
-    Z <- stats::model.matrix(tz, mf)
+    mfz <- stats::model.frame(fz, data_est, na.action = stats::na.pass)
+    tz <- attr(mfz, "terms")
+    Z <- stats::model.matrix(tz, mfz)
+    if (nrow(Z) != n) stop("internal: inflation design rows do not match the response.")
+    if (ncol(Z) && qr(Z)$rank < ncol(Z))
+      stop("The inflation design matrix is rank deficient (collinear or constant covariates): ",
+           paste(colnames(Z)[-qr(Z)$pivot[seq_len(qr(Z)$rank)]], collapse = ", "), ".")
     k <- .resolve_inflate(inflate, lev)
-  } else { tz <- NULL; Z <- matrix(0, n, 0L); k <- -1L }
+  } else { mfz <- NULL; tz <- NULL; Z <- matrix(0, n, 0L); k <- -1L }
 
   w    <- .aligned_vec(weights, data, mf, "weights"); if (is.null(w)) w <- rep(1, n)
   if (any(w < 0)) stop("'weights' must be non-negative.")
@@ -513,7 +550,7 @@
     ins <- function(th, r) { out <- numeric(length(par_names)); out[sp0$keep] <- th; out[idx$rho] <- atanh(r); out }
     best <- .iord_optimize(D, sp, lapply(c(0, 0.5, -0.5), function(r) ins(u$theta, r)), maxit, reltol)
   } else if (inflated) {
-    starts <- c(if (!has_re) .iord_starts(D, sp), list(g_from_base(0.95)))
+    starts <- c(if (!has_re) .iord_starts(D, sp), list(g_from_base(0.95), g_from_base(0.7), g_from_base(0.995)))
     best <- .iord_fit_spec(D, sp, maxit, reltol, starts = starts)
   } else {
     best <- .iord_fit_spec(D, sp, maxit, reltol)
@@ -529,11 +566,17 @@
                       model_label, -best$value, -base$fit$value))
   }
   theta <- best$theta
-  ## boundary diagnostics on the optimizer's scaled parameterization
+  ## boundary diagnostics: a degenerate inflation stage puts every unit's regime
+  ## probability at 0 or 1 (the fit has collapsed to the plain ordered model);
+  ## rho at +-1; a random-intercept SD at zero
   boundary <- FALSE; boundary_msg <- character(0)
-  if (inflated && any(abs(best$theta_scaled[idx$gamma]) > 15)) {
-    boundary <- TRUE
-    boundary_msg <- c(boundary_msg, "the inflation equation is degenerate (regime probabilities at 0/1 for all units): the data show no separate inflation process and the fit collapses toward the plain ordered model")
+  if (inflated) {
+    a_hat <- as.numeric(D$offz + D$Z %*% theta[idx$gamma])
+    q_hat <- if (link == "probit") stats::pnorm(a_hat) else stats::plogis(a_hat)
+    if (all(q_hat < 1e-6 | q_hat > 1 - 1e-6)) {
+      boundary <- TRUE
+      boundary_msg <- c(boundary_msg, "the inflation equation is degenerate (regime probabilities at 0/1 for every unit): the data show no separate inflation process and the fit collapses toward the plain ordered model")
+    }
   }
   if (correlated && abs(tanh(theta[idx$rho])) > 0.985) {
     boundary <- TRUE
@@ -600,13 +643,16 @@
     linear.predictors = if (has_re) NULL else pr$eta,
     inflation.predictors = if (has_re) NULL else pr$a, cutpoints = setNames(pr$tau, cutlab),
     Xp = Xp, Xnp = Xnp, Z = Z, weights = w, offset = offx, offset_inflation = offz,
-    terms_x = tx, terms_z = tz, xlevels = .iord_xlevels(mf), contrasts = attr(Xfull, "contrasts"),
+    terms_x = tx, terms_z = tz,
+    xlevels = { xl <- c(.iord_xlevels(mfx), if (inflated) .iord_xlevels(mfz)); if (length(xl)) xl[!duplicated(names(xl))] else NULL },
+    contrasts = attr(Xfull, "contrasts"),
     contrasts_z = if (inflated) attr(Z, "contrasts") else NULL,
     formula = formula, data = data[match(rownames(mf), rownames(data)), intersect(vars, names(data)), drop = FALSE],
     se.type = se, cluster = clid, clustered = !is.null(clid),
     n_clusters = if (!is.null(clid)) length(unique(clid)) else NA_integer_,
     converged = best$convergence == 0, iterations = unname(best$counts[1L]), max_grad = gmax,
     newton_decrement = best$newton_decrement, boundary = boundary,
+    start_logliks = best$start_values,
     loglik_uninflated = if (inflated) -base$fit$value else NULL,
     theta_uninflated = if (inflated) base$fit$theta else NULL,
     loglik_uncorrelated = if (correlated) -uncorr$value else NULL,

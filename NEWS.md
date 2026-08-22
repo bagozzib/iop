@@ -55,6 +55,23 @@ one engine with one set of methods.
   Bagozzi, Joo and Mukherjee 2024), `repression` (Girod, Stewart and Walters
   2018 repression-of-campaigns data, as in the same article's appendix).
 
+## Robustness (adversarial pass)
+
+* Formulas with transformed terms (`poly()`, `ns()`, `scale()`, `I()`,
+  interactions, expression responses) are built from per-equation model frames
+  so that `predict()` on new data uses the fitted bases (`predvars`); constant
+  or collinear covariates are rejected with a clear message; unused factor
+  levels are dropped.
+* Inflated fits are multi-start (binary-model starts at several slope scales
+  and signs, flat high-regime starts, and the ordered baseline); the
+  log-likelihood reached from every start is stored in `$start_logliks`. This
+  finds the second likelihood mode of the Besley--Persson ZiOP/ZiOPC with the
+  full inflation equation (published ZiOPC2: -1,370, rho -0.912).
+* The degenerate-inflation diagnostic is based on the fitted regime
+  probabilities (all at 0/1), not on coefficient magnitudes.
+* `lr_test()` refuses pairs that differ in link, inflated category, or
+  random-intercept structure.
+
 ## Validation
 
 * Bivariate-normal probabilities agree with `pbivnorm` and `mvtnorm` to
@@ -64,7 +81,11 @@ one engine with one set of methods.
   `VGAM::vglm(cumulative(parallel = FALSE))` (coefficients, cutpoints,
   log-likelihoods, robust and cluster-robust SEs via `sandwich`); their
   random-intercept versions reproduce `ordinal::clmm(nAGQ = 15)`.
-* `iop()` reproduces the published estimates and predicted inflation
-  probabilities of Bagozzi and Mukherjee (2012; MiOP and MiOPC) and the
-  log-likelihoods of Bagozzi, Joo and Mukherjee (2024; TiOP), and matches the
-  Python `idcempy` implementation (ZiOP, MiOP) on identical data.
+* `iop()` reproduces Table 1 of Bagozzi, Hill, Moore and Mukherjee (2015) on
+  the bundled `bp` data (OP, ZiOP, ZiOPC, ZiOPC2 log-likelihoods and rho),
+  Table 1 and the marginal-effects figures of Bagozzi and Mukherjee (2012;
+  MiOP and MiOPC, to the third decimal), and the TiOP/TiOPC log-likelihoods of
+  Bagozzi, Joo and Mukherjee (2024; Table 1 and appendix Table A.5) -- the
+  original likelihood code of each paper evaluated at `iop`'s estimates equals
+  `iop`'s log-likelihood to machine precision -- and matches the Python
+  `idcempy` implementation (ZiOP, MiOP) where that implementation converges.
