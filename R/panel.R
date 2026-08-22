@@ -45,25 +45,25 @@ mundlak <- function(formula, data, unit, suffix = "_mean") {
   if (!unit %in% names(data)) stop("'unit' must be a column in 'data'.")
   uf <- data[[unit]]
   parts <- .split_bar(formula)
-  add_means <- function(vars) {
+  ## the unit-mean columns for a set of variables: returns the augmented data and
+  ## the names added (numeric, time-varying covariates other than the unit id)
+  add_means <- function(aug, vars) {
     added <- character(0)
     for (v in intersect(vars, names(data))) {
       if (is.numeric(data[[v]]) && v != unit) {
         nm <- paste0(v, suffix)
-        if (!nm %in% names(data) && !nm %in% names(aug))
-          aug[[nm]] <<- stats::ave(data[[v]], uf, FUN = function(z) mean(z, na.rm = TRUE))
+        if (!nm %in% names(aug)) aug[[nm]] <- stats::ave(data[[v]], uf, FUN = function(z) mean(z, na.rm = TRUE))
         added <- c(added, nm)
       }
     }
-    added
+    list(data = aug, added = added)
   }
-  aug <- data
-  a1 <- add_means(all.vars(parts$outcome)[-1L])
+  r1 <- add_means(data, all.vars(parts$outcome)[-1L]); aug <- r1$data; a1 <- r1$added
   rhs1 <- c(labels(stats::terms(parts$outcome)), a1)
   f_out <- stats::reformulate(rhs1, response = all.vars(parts$outcome)[1L])
   added <- a1
   if (parts$has_bar) {
-    a2 <- add_means(all.vars(parts$inflation))
+    r2 <- add_means(aug, all.vars(parts$inflation)); aug <- r2$data; a2 <- r2$added
     rhs2 <- c(labels(stats::terms(parts$inflation)), a2)
     added <- unique(c(added, a2))
     f <- stats::as.formula(paste(all.vars(parts$outcome)[1L], "~", paste(rhs1, collapse = " + "), "|", paste(rhs2, collapse = " + ")))

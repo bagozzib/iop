@@ -48,6 +48,7 @@ reference:
       - summary.iord
       - vcov.iord
       - confint.iord
+      - update.iord
       - ranef
   - title: Quantities of interest
     contents:

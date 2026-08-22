@@ -119,7 +119,8 @@ print.parallel_test <- function(x, digits = 3, ...) {
   Di <- if (stage == "outcome") Df else Dt           # inflation design at "to"
   pf <- .iord_probs_design(object, theta, Df)
   pt <- .iord_probs_design(object, theta, list(Xp = Do$Xp, Xnp = Do$Xnp, Z = Di$Z, offx = Do$offx, offz = Di$offz))
-  .qoi_vec(object, pt, decompose) - .qoi_vec(object, pf, decompose)
+  w <- object$weights                                          # averages over the data honour the fit's weights
+  .qoi_vec(object, pt, decompose, w) - .qoi_vec(object, pf, decompose, w)
 }
 
 #' Average marginal effects

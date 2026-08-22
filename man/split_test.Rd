@@ -4,7 +4,7 @@
 \alias{split_test}
 \title{Test of a common versus category-specific split equation}
 \usage{
-split_test(object, lr = TRUE)
+split_test(object, lr = TRUE, information = c("opg", "hessian"))
 }
 \arguments{
 \item{object}{An \code{"iop"} or \code{"iol"} fit with \code{split = "common"} (the
@@ -12,11 +12,17 @@ default) or \code{split = "category"}.}
 
 \item{lr}{Also compute the likelihood-ratio test (refits the
 category-specific model when \code{object} has a common split).}
+
+\item{information}{Information-matrix estimate for the LM statistic:
+\code{"opg"} (outer product of gradients, as in Brown, Harris and Spencer;
+default) or \code{"hessian"} (observed information; \code{NA} when it is not
+positive definite at the restricted estimates).}
 }
 \value{
 A data frame of class \code{"split_test"} with one row per test (\code{LM},
 and \code{LR} when requested): \code{statistic}, \code{df}, \code{p.value}, and the
-log-likelihoods of the two models on the LR row.
+log-likelihoods of the two models on the LR row; the \code{information}
+attribute records the LM variant and \code{note} any caveat.
 }
 \description{
 Tests the restriction that the inflation (split) equation is the same for
@@ -30,17 +36,28 @@ degrees of freedom (plus \code{J - 2} for the correlations when
 \code{correlated = TRUE}).
 }
 \details{
-The LM statistic is \eqn{s' [S'S]^{-1} s}, with \eqn{S} the
-per-observation score matrix of the category-specific model evaluated at
-the common-split estimates (every split equation set equal to the common
-one) and \eqn{s} its column sums; the outer-product-of-gradients
-information is the one Brown, Harris and Spencer use. It needs no refit.
-The LR test refits the category-specific model, which is nested in the
-restricted one as an interior restriction, so the classical reference
-applies (unlike the ordered-versus-inflated comparison of
-\code{\link[=inflation_test]{inflation_test()}}). The two statistics agree closely in well-behaved
-samples; a large gap between them is itself a warning about the
-category-specific fit's identification.
+The LM statistic is \eqn{s' I^{-1} s}, with \eqn{s} the score of
+the category-specific model evaluated at the common-split estimates
+(every split equation set equal to the common one) and \eqn{I} an
+estimate of the information matrix at that point. It needs no refit.
+\code{information = "opg"} (default) uses the outer product of the
+per-observation scores, as Brown, Harris and Spencer (2020) do;
+\code{"hessian"} uses the observed information (the negative Hessian of the
+category-specific log-likelihood at the restricted estimates). Under the
+null both are correctly sized (in a 120-replication simulation at
+n = 1500 both reject 4.2 percent of the time at the 5 percent level, as
+does the LR) and the Hessian form tracks the LR more closely. But the LM
+is a \emph{local} test: it evaluates the information where the restriction
+holds, and when the restriction is strongly violated neither estimate is
+representative there -- on the \code{bp} application the OPG statistic is 267
+where the LR is 57 (outer-product information is known to over-reject;
+Davidson and MacKinnon 1983), and the observed information is not even
+positive definite at the restricted estimates (the Hessian-form
+statistic is then reported as \code{NA} with a note). The LR test refits the
+category-specific model, which is nested in the restricted one as an
+interior restriction, so the classical reference applies (unlike the
+ordered-versus-inflated comparison of \code{\link[=inflation_test]{inflation_test()}}). Treat the LM
+as a screening statistic and report the LR.
 }
 \examples{
 set.seed(8)
@@ -55,6 +72,10 @@ split_test(iop(y ~ x1 + x2 | z1, d2, inflate = "bottom"))
 }
 }
 \references{
+Davidson, R. and MacKinnon, J.G. (1983). Small sample
+properties of alternative forms of the Lagrange multiplier test.
+\emph{Economics Letters}, 12, 269-275.
+
 Brown, S., Harris, M.N. and Spencer, C. (2020). Modelling
 category inflation with multiple inflation processes: Estimation,
 specification, and testing. \emph{Oxford Bulletin of Economics and

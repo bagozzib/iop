@@ -140,7 +140,9 @@ head(piord("repression", object = m))                # P(y <= repression)
 qiord(0.5, object = m, newdata = bp[1:5, ])          # median category at five profiles
 }
 \seealso{
-\code{\link[=riop]{riop()}} (a full data-generating simulator), \code{\link[=predict.iord]{predict.iord()}},
+\code{\link[=riop]{riop()}} -- not the low-level sampler: it simulates whole data
+sets (covariates included) from a chosen data-generating process, whereas
+\code{riord()} draws the response given linear predictors; \code{\link[=predict.iord]{predict.iord()}},
 \code{\link[=simulate.iord]{simulate.iord()}}
 
 Other simulation and diagnostics:

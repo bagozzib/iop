@@ -75,7 +75,9 @@ d2 <- riop(500, beta = c(0.8, -0.5), tau = c(-0.8, 0.8), gamma = c(0.2, 1),
 table(d2$y)
 }
 \seealso{
-\code{\link[=iop]{iop()}}, \code{\link[=iol]{iol()}}, \code{\link[=simulate.iord]{simulate.iord()}}
+\code{\link[=iop]{iop()}}, \code{\link[=iol]{iol()}}, \code{\link[=simulate.iord]{simulate.iord()}}; \code{\link[=riord]{riord()}} is the low-level
+response sampler given linear predictors (the d/p/q/r family), whereas
+\code{riop()} draws whole data sets including the covariates.
 
 Other simulation and diagnostics:
 \code{\link{iord-distribution}},

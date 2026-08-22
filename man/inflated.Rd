@@ -60,7 +60,11 @@ iol(
 \arguments{
 \item{formula}{A model formula \code{y ~ x1 + x2}. The response may be an
 ordered factor, a factor (level order taken as the ordinal order), or a
-numeric/integer vector (sorted unique values define the order).}
+numeric/integer vector (sorted unique values define the order). The
+outcome equation has no intercept (the cutpoints absorb it), so an
+explicit \verb{0 +} / \code{- 1} is ignored with a message and factors are coded as
+with an intercept; a set of columns that sums to a constant is rejected as
+rank deficient.}
 
 \item{data}{A data frame.}
 
@@ -107,10 +111,20 @@ is +26 / +11 / +5 / +2.5 percent at T = 4 / 8 / 16 / 32 with unit
 dummies, +21 / +11 / +6 / +3 percent with a random intercept, +12 percent
 throughout when pooled, and within 0.3 percent at every T with the
 \code{\link[=mundlak]{mundlak()}} device -- the recommended route for short panels; reserve
-\verb{fe =} for long ones.}
+\verb{fe =} for long ones. Computationally the dummies enter the parameter
+vector one per unit, and the exact-Hessian Newton polish and the
+covariance cost grow roughly with the square of the number of parameters
+(about 0.5 s at 20 units, 3 s at 100, 18 s at 300 for a plain ordered
+probit on 4,000 rows; the multistart of an inflated model multiplies
+this); for panels with many hundreds of units prefer \verb{re =} or
+\code{\link[=mundlak]{mundlak()}}.}
 
 \item{fe_inflation}{Logical: with \code{fe}, also give the inflation equation unit
-dummies; units never or always in the inflated category are then dropped.}
+dummies; units never or always in the inflated category are then dropped.
+A unit whose inflated-category observations are all absorbed by the ordered
+stage still has an inflation dummy at the boundary (regime probability 1);
+the fit flags it (\verb{$boundary}, \verb{$se_na}) and reports its standard error as
+\code{NA}.}
 
 \item{fe_correction}{With \code{fe}, \code{"jackknife"} applies the split-panel
 jackknife of Dhaene and Jochmans (2015): the model is refit on the two
@@ -120,8 +134,13 @@ parameters are bias-corrected as \code{2 * full - (half1 + half2) / 2},
 removing the leading incidental-parameters bias; the uncorrected
 estimates are kept in \code{object$coefficients_uncorrected}, the half-panel
 estimates and log-likelihoods in \code{object$jackknife}, and the
-full-sample covariance is reported. Units with a single observation do
-not enter the half-panels. The correction is only as good as the
+full-sample covariance is reported: Dhaene and Jochmans (2015, Section
+2) show that the split-panel jackknife removes the leading bias without
+changing the first-order asymptotic variance, so the full-sample
+covariance is the asymptotically valid one for the corrected estimator
+(its finite-sample variance is somewhat larger, which \code{se = "bootstrap"}
+cannot assess under \code{fe}; treat the intervals as approximate). Units with
+a single observation do not enter the half-panels. The correction is only as good as the
 half-panel fits: when a covariate is identified mainly by a within-unit
 trend, or the half-panels are very short, the half-panel estimates are
 noisy and the corrected estimate inherits that noise -- inspect
@@ -160,7 +179,9 @@ resampling blocks). With a random intercept, clusters must nest the
 units.}
 
 \item{nboot}{Number of bootstrap refits for \code{se = "bootstrap"} (default
-200).}
+200). Each refit costs about one fit of the model (roughly a third of a
+second per refit for the bundled \code{bp} ZiOP), so budget a minute or two
+at the default on data of that size, and use \code{cores}.}
 
 \item{cores}{Number of parallel workers for the bootstrap refits (a PSOCK
 cluster via the \pkg{parallel} package; default 1).}
@@ -168,8 +189,11 @@ cluster via the \pkg{parallel} package; default 1).}
 \item{start}{Optional starting values on the internal parameter scale (see
 \code{object$theta}); rarely needed.}
 
-\item{maxit, reltol}{Optimizer controls passed to \code{\link[stats:optim]{stats::optim()}} (BFGS with
-the analytic gradient, followed by an exact-Hessian Newton polish).}
+\item{maxit, reltol}{Controls for the BFGS stage of the optimizer, passed to
+\code{\link[stats:optim]{stats::optim()}}; the exact-Hessian Newton polish that follows runs up to
+25 further iterations regardless of \code{maxit} (so \code{maxit} bounds the
+quasi-Newton phase, not the total). Results are insensitive to \code{maxit}
+above a few hundred; \code{maxit = 0} is reported as non-converged.}
 }
 \value{
 An object of class \code{c("iop", "iord")} or \code{c("iol", "iord")}, as for
@@ -250,6 +274,42 @@ Random intercepts (\code{re}) enter the outcome equation; with
 \code{re_inflation = TRUE} an independent random intercept also enters the
 inflation equation, integrated by two-dimensional adaptive Gauss--Hermite
 quadrature (\code{nAGQ^2} nodes per unit).
+}
+\section{Diagnostics and fixed thresholds}{
+
+Every fit carries programmatic diagnostics that \code{summary()} and \code{print()}
+also report. \code{object$boundary} (with \code{object$boundary_messages}) is \code{TRUE}
+when (i) a split equation is degenerate -- every fitted regime probability
+within 1e-6 of 0 or 1 (collapse to the plain ordered model, or a perfect
+split); (ii) a split equation is quasi-separated: a standardized split
+slope (coefficient times the covariate's SD) above 10 or a split intercept
+above 40 in absolute value, i.e. the split acts as a step function and its
+maximum-likelihood estimate is not finite (legitimately sharp splits in the
+package's applications stay below 6 and 21), or a split standard error
+above 50 or below 1e-6 times its coefficient; (iii) \code{rho} beyond 0.985 in
+absolute value; (iv) a random-intercept SD below 1e-3; (v) the ordered
+stage supplies less than 1e-6 of the inflated category's fitted
+probability mass -- the inflation process absorbs every observation in
+that category (a hurdle-type split), so the adjacent cutpoint is at
+\eqn{-\infty} (bottom) or \eqn{+\infty} (top), or the two cutpoints
+bracketing a middle category coincide; the finite value the optimizer
+stops at is an artifact and that cutpoint's standard error is reported
+as \code{NA}. \code{object$converged}
+is \code{FALSE} when the Newton decrement at the optimum exceeds 1e-6 and the
+gradient (per observation) exceeds 1e-6 or the Hessian is indefinite;
+\code{object$flat_hessian} marks a converged optimum with a near-flat direction
+(relative eigenvalue of the final scaled Hessian below 1e-10, weak
+identification; every ill-conditioned fit is flat, a flat fit whose
+information matrix still inverts has computable but large standard errors);
+\code{object$ill_conditioned} marks an information matrix with reciprocal
+condition number below 1e-12 (near-collinear covariates or a near-flat
+split), computed in the optimizer's scaled parameterization -- every
+covariate column standardized -- so that the units of the covariates do not
+affect it; \code{object$se_na} lists parameters whose delta-method variance is not
+positive (reported as \code{NA}, never as 0). These thresholds are fixed by
+design (they are not tuning parameters) and were chosen from the package's
+applications and stress tests so that every legitimate fit in them passes
+and every constructed boundary case is caught; see \code{vignette("model")}.
 
 \strong{Category-specific split equations.} With \code{split = "category"}
 every non-inflated category \eqn{j} gets its own split equation
@@ -272,6 +332,7 @@ and the regime quantities (\code{predict(type = "regime")}, \verb{$regime}) beco
 column per non-inflated category. Not available with random intercepts or
 \code{fe_inflation}.
 }
+
 \examples{
 set.seed(2)
 d <- riop(n = 800, beta = c(0.8, -0.5), gamma = c(0.4, 1), tau = c(-0.6, 0.7),

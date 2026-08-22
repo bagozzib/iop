@@ -45,10 +45,13 @@
 ## the quantities a first difference / marginal effect is reported for: category
 ## probabilities, the regime probability (one per split equation under a
 ## category-specific split), and optionally the two components of P(y = k)
-.qoi_vec <- function(object, pr, decompose = FALSE) {
-  out <- colMeans(pr$prob)
-  if (object$inflated) out <- c(out, colMeans(as.matrix(pr$q)))
-  if (decompose && object$inflated) { z <- .iord_zeros(object, pr); out <- c(out, colMeans(z)) }
+## `w` are the prior weights of the rows being averaged (the fit's weights when
+## averaging over the estimation data; NULL for a single profile)
+.qoi_vec <- function(object, pr, decompose = FALSE, w = NULL) {
+  wm <- function(M) { M <- as.matrix(M); if (is.null(w)) colMeans(M) else as.numeric(crossprod(w, M)) / sum(w) }
+  out <- wm(pr$prob)
+  if (object$inflated) out <- c(out, wm(pr$q))
+  if (decompose && object$inflated) { z <- .iord_zeros(object, pr); out <- c(out, wm(z)) }
   out
 }
 .qoi_components <- function(object, decompose = FALSE) {
@@ -62,10 +65,10 @@
 
 ## category + regime probabilities (averaged over rows) at parameter theta, with
 ## the outcome design from `d_out` and the inflation design from `d_inf`
-.fd_quantities <- function(object, theta, d_out, d_inf, decompose = FALSE) {
+.fd_quantities <- function(object, theta, d_out, d_inf, decompose = FALSE, w = NULL) {
   Do <- .iord_newdesign(object, d_out); Di <- .iord_newdesign(object, d_inf)
   pr <- .iord_probs_design(object, theta, list(Xp = Do$Xp, Xnp = Do$Xnp, Z = Di$Z, offx = Do$offx, offz = Di$offz))
-  .qoi_vec(object, pr, decompose)
+  .qoi_vec(object, pr, decompose, w)
 }
 
 #' First differences in predicted probabilities
@@ -145,12 +148,15 @@ first_difference <- function(object, var, from, to, newdata = NULL, average = FA
     newdata
   }
   d_from <- .set_var(base, var, from); d_to <- .set_var(base, var, to)
-  out_from <- if (stage == "inflation") d_from else d_from; inf_from <- d_from
+  ## "from" uses d_from in both equations; "to" moves the covariate in the
+  ## outcome design, the inflation design, or both, according to `stage`
+  out_from <- d_from; inf_from <- d_from
   out_to  <- if (stage == "inflation") d_from else d_to
   inf_to  <- if (stage == "outcome")   d_from else d_to
-  qfun <- function(th) .fd_quantities(object, th, out_to, inf_to, decompose) - .fd_quantities(object, th, out_from, inf_from, decompose)
-  pf <- .fd_quantities(object, object$theta, out_from, inf_from, decompose)
-  pt <- .fd_quantities(object, object$theta, out_to, inf_to, decompose)
+  w <- if (average) object$weights else NULL                # averages over the data honour the fit's weights
+  qfun <- function(th) .fd_quantities(object, th, out_to, inf_to, decompose, w) - .fd_quantities(object, th, out_from, inf_from, decompose, w)
+  pf <- .fd_quantities(object, object$theta, out_from, inf_from, decompose, w)
+  pt <- .fd_quantities(object, object$theta, out_to, inf_to, decompose, w)
   comp <- .qoi_components(object, decompose)
   lower <- upper <- rep(NA_real_, length(comp)); method <- "none"
   if (ci != "none" && !is.null(object$vcov_raw)) {

@@ -149,11 +149,28 @@
        unit = object$unit_index, G = object$n_units, gh = object$gh)
 }
 
+## Hessian of the objective as the Jacobian of the ANALYTIC gradient by central
+## differences: 2p gradient evaluations (numDeriv's Richardson default needs
+## about 8p and was the dominant cost of fits with many unit dummies). The
+## analytic gradient is exact, so central differences with a relative step of
+## 1e-5 give the Hessian to roughly 1e-8 relative accuracy, which is what the
+## Newton polish and the delta-method covariances need.
+.hess_fd <- function(grad, th, h = 1e-5) {
+  p <- length(th); H <- matrix(0, p, p)
+  step <- h * pmax(1, abs(th))
+  for (j in seq_len(p)) {
+    e <- numeric(p); e[j] <- step[j]
+    H[, j] <- (grad(th + e) - grad(th - e)) / (2 * step[j])
+  }
+  (H + t(H)) / 2
+}
+
 ## one optimization run from a start: BFGS with the analytic gradient, then a
-## Newton polish using the exact Hessian (numerical Jacobian of the analytic
-## gradient) with step halving, so the optimum is located to machine precision
-## even when quasi-Newton progress along a flat ridge has stalled. Convergence
-## is declared from the Newton decrement g' H^{-1} g (the scaled gradient).
+## Newton polish using the exact Hessian (central-difference Jacobian of the
+## analytic gradient) with step halving, so the optimum is located to machine
+## precision even when quasi-Newton progress along a flat ridge has stalled.
+## Convergence is declared from the Newton decrement g' H^{-1} g (the scaled
+## gradient), with a gradient + positive-semidefiniteness fallback.
 .iord_optim <- function(fn, start, maxit, reltol, nd_tol = 1e-6, polish = TRUE, n = NULL) {
   o <- tryCatch(stats::optim(start, fn$nll, fn$grad, method = "BFGS",
                              control = list(maxit = maxit, reltol = reltol)),
@@ -163,9 +180,9 @@
   if (!polish) { o$newton_decrement <- NA_real_; o$max_grad <- NA_real_; o$flat <- FALSE; return(o) }
   for (it in seq_len(25L)) {
     g <- fn$grad(th)
-    H <- tryCatch(numDeriv::jacobian(fn$grad, th), error = function(e) NULL)
-    if (is.null(H)) break
-    H <- (H + t(H)) / 2; H_last <- H
+    H <- tryCatch(.hess_fd(fn$grad, th), error = function(e) NULL)
+    if (is.null(H) || !all(is.finite(H))) break
+    H_last <- H
     step <- tryCatch(solve(H, g), error = function(e) NULL)
     if (is.null(step) || !all(is.finite(step))) break
     nd <- sum(g * step)
@@ -187,12 +204,13 @@
   ## identification -- makes it singular while the gradient is already zero;
   ## that is convergence, not failure. Fall back to the gradient, scaled by
   ## the number of observations, together with a positive-semidefiniteness check.
-  if (conv != 0L && !is.null(H_last)) {
-    gtol <- 1e-6 * max(1, if (is.null(n)) 1 else n)
+  if (!is.null(H_last)) {
     ev <- tryCatch(eigen(H_last, symmetric = TRUE, only.values = TRUE)$values, error = function(e) NULL)
-    if (!is.null(ev) && o$max_grad <= gtol && min(ev) >= -1e-8 * max(abs(ev))) {
-      conv <- 0L
-      o$flat <- (min(ev) / max(abs(ev))) < 1e-10
+    ## near-flat direction of the final (scaled-design) Hessian: weak identification
+    if (!is.null(ev)) o$flat <- (min(ev) / max(abs(ev))) < 1e-10
+    if (conv != 0L && !is.null(ev)) {
+      gtol <- 1e-6 * max(1, if (is.null(n)) 1 else n)
+      if (o$max_grad <= gtol && min(ev) >= -1e-8 * max(abs(ev))) conv <- 0L
     }
   }
   o$convergence <- conv
@@ -366,20 +384,33 @@
 ## covariance on the RAW scale: analytic (inverse observed information), robust
 ## (HC sandwich over observations, or over units for random-intercept fits), or
 ## cluster-robust; NULL on failure
-.iord_vcov_raw <- function(theta, fn, type, cluster = NULL) {
-  H <- tryCatch(numDeriv::jacobian(fn$grad, theta), error = function(e) NULL)
-  if (is.null(H)) return(NULL)
-  H <- (H + t(H)) / 2
-  bread <- tryCatch(solve(H), error = function(e) MASS::ginv(H))
-  if (type == "analytic") return(bread)
-  S <- fn$scores(theta)
-  if (anyNA(S)) return(NULL)
-  meat <- if (type == "cluster") {
-    if (is.null(cluster)) stop("se = \"cluster\" requires 'cluster'.")
-    if (length(cluster) != nrow(S)) stop("cluster length does not match the score rows.")
-    crossprod(as.matrix(rowsum(S, group = cluster)))
-  } else crossprod(S)
-  bread %*% meat %*% bread
+.iord_vcov_raw <- function(theta, fn, type, cluster = NULL, scale = NULL) {
+  H <- tryCatch(.hess_fd(fn$grad, theta), error = function(e) NULL)
+  if (is.null(H) || !all(is.finite(H))) return(NULL)
+  ## the condition number and the inverse are taken in the optimizer's scaled
+  ## parameterization (theta_s = theta / scale, every covariate column
+  ## standardized): the raw information matrix reflects the units of the
+  ## covariates, and a well-identified fit with a covariate in dollars next to
+  ## a dummy would otherwise look near-singular. H_s = S H S, H^{-1} = S H_s^{-1} S.
+  Hs <- if (is.null(scale)) H else H * tcrossprod(scale)
+  rc <- tryCatch(rcond(Hs), error = function(e) NA_real_)
+  used_ginv <- FALSE
+  bread <- tryCatch(solve(Hs), error = function(e) { used_ginv <<- TRUE; MASS::ginv(Hs) })
+  if (!is.null(scale)) bread <- bread * tcrossprod(scale)
+  V <- if (type == "analytic") bread else {
+    S <- fn$scores(theta)
+    if (anyNA(S)) return(NULL)
+    meat <- if (type == "cluster") {
+      if (is.null(cluster)) stop("se = \"cluster\" requires 'cluster'.")
+      if (length(cluster) != nrow(S)) stop("cluster length does not match the score rows.")
+      crossprod(as.matrix(rowsum(S, group = cluster)))
+    } else crossprod(S)
+    bread %*% meat %*% bread
+  }
+  ## the reciprocal condition number of the information matrix and whether a
+  ## generalized inverse had to be used are diagnostics of identification
+  attr(V, "rcond") <- rc; attr(V, "ginv") <- used_ginv
+  V
 }
 
 ## ---------------------------------------------------------------------------
@@ -430,6 +461,9 @@
   inflated <- !is.null(inflate)
   if (parts$has_bar && !inflated)
     stop("A `| z` inflation part in the formula is only used by iop() and iol().")
+  ## defensive only: iol() exposes no `correlated` argument and iop() fixes the
+  ## probit link, so this cannot be reached through the exported estimators; it
+  ## guards the internal refit paths (.iord_refit, bootstrap, jackknife)
   if (correlated && link != "probit")
     stop("correlated = TRUE is only available for the probit link (iop()); there is no canonical ",
          "bivariate-logistic counterpart.")
@@ -528,6 +562,14 @@
 
   ## outcome design: no intercept (absorbed by the cutpoints); split parallel / non-parallel
   tx <- attr(mfx, "terms")
+  if (attr(tx, "intercept") == 0L) {
+    ## `0 +` / `- 1` is meaningless here and would give factors a full set of
+    ## dummies that sums to the constant the cutpoints absorb
+    message("The ordered model has no intercept (the cutpoints absorb it): `0 +` / `- 1` in the outcome ",
+            "formula is ignored and factors are coded as with an intercept.")
+    attr(tx, "intercept") <- 1L
+    attr(mfx, "terms") <- tx
+  }
   Xfull <- stats::model.matrix(tx, mfx)
   if (nrow(Xfull) != n) stop("internal: outcome design rows do not match the response.")
   asg <- attr(Xfull, "assign"); tl <- attr(tx, "term.labels")
@@ -555,9 +597,17 @@
            "fixed effects. Drop them from the outcome equation, or keep them with re = \"", fe,
            "\" or mundlak() instead of fe =.")
   }
-  if (qr(Xfull)$rank < ncol(Xfull))
-    stop("The outcome design matrix is rank deficient (collinear covariates): ",
-         paste(colnames(Xfull)[-qr(Xfull)$pivot[seq_len(qr(Xfull)$rank)]], collapse = ", "), ".")
+  ## rank check WITH a constant column: the cutpoints absorb the intercept, so a
+  ## set of columns that sums to a constant (a full set of factor dummies from
+  ## `0 + g` or from an interaction without its main effect, poly(x, 2)1 next
+  ## to x, ...) is collinear with the thresholds even though X alone has full
+  ## column rank; the constant is first, so qr() never pivots it out
+  qx <- qr(cbind(1, Xfull))
+  if (qx$rank < ncol(Xfull) + 1L) {
+    bad <- setdiff(seq_len(ncol(Xfull) + 1L), qx$pivot[seq_len(qx$rank)]) - 1L
+    stop("The outcome design matrix is rank deficient (collinear covariates, or columns that sum to a constant, ",
+         "which the cutpoints absorb): ", paste(colnames(Xfull)[bad[bad > 0L]], collapse = ", "), ".")
+  }
   np_terms <- character(0)
   if (isFALSE(parallel)) np_terms <- tl
   else if (inherits(parallel, "formula")) {
@@ -733,9 +783,17 @@
     warning(sprintf("%s: the category-specific split fit (logLik %.3f) is below its common-split counterpart (logLik %.3f), which it nests; the optimizer stalled. Treat the category-specific split as unidentified in these data.",
                     model_label, -best$value, common$loglik))
   theta <- best$theta
-  ## boundary diagnostics: a degenerate inflation stage puts every unit's regime
-  ## probability at 0 or 1 (the fit has collapsed to the plain ordered model, or
-  ## the split is quasi-separated); rho at +-1; a random-intercept SD at zero
+  ## boundary diagnostics. (1) A degenerate split puts every unit's regime
+  ## probability at 0 or 1: the fit has collapsed to the plain ordered model
+  ## (all at 1) or the split is perfectly separated (some at 0, the rest at 1).
+  ## (2) A quasi-separated / step-function split: the standardized split
+  ## coefficients are implausibly large (a one-SD move of a covariate shifts the
+  ## split index by more than 10, or the intercept exceeds 40 -- legitimately
+  ## sharp splits in the package's applications stay below 6 and 21), or the
+  ## split's standard errors are degenerate (above 50, or below 1e-6 times the
+  ## coefficient); the MLE is then not finite or numerically unbounded. (3) rho
+  ## at +-1; (4) a random-intercept SD at zero. The thresholds are fixed by
+  ## design and documented in ?iop.
   boundary <- FALSE; boundary_msg <- character(0)
   if (inflated) {
     G_hat <- matrix(theta[idx$gamma], pz, nsplit, byrow = TRUE)
@@ -756,6 +814,22 @@
                                                 if (sum(degenerate) > 1L) "those categories" else "that category"))
       }
     }
+    ## graded quasi-separation signature on the standardized split coefficients
+    sz <- .col_scales(D$Z, D$w)
+    is_int <- colnames(D$Z) == "(Intercept)"
+    scaled <- abs(G_hat) * ifelse(is_int, 1, sz)               # pz x nsplit
+    big_slope <- apply(scaled[!is_int, , drop = FALSE], 2L, function(v) if (length(v)) max(v) else 0) > 10
+    big_int <- if (any(is_int)) abs(G_hat[is_int, ]) > 40 else rep(FALSE, nsplit)
+    sep_c <- (big_slope | big_int) & !degenerate
+    if (any(sep_c)) {
+      boundary <- TRUE
+      boundary_msg <- c(boundary_msg, if (nsplit == 1L)
+        sprintf("the inflation equation is quasi-separated: its standardized coefficients are implausibly large (max slope %.1f, intercept %.1f on the probit/logit index scale), i.e. the split acts as a step function and its maximum-likelihood estimate is not finite (or numerically unbounded); the reported split coefficients and their standard errors are not interpretable -- simplify the inflation equation or drop the near-deterministic covariate",
+                max(scaled[!is_int, 1L], 0), abs(G_hat[is_int, 1L]))
+        else sprintf("the split equation%s for categor%s %s %s quasi-separated (standardized coefficients implausibly large; the split acts as a step function and its estimate is not finite) -- consider split = \"common\"",
+                     if (sum(sep_c) > 1L) "s" else "", if (sum(sep_c) > 1L) "ies" else "y",
+                     paste(split_levels[sep_c], collapse = ", "), if (sum(sep_c) > 1L) "are" else "is"))
+    }
   }
   if (correlated && any(abs(tanh(theta[idx$rho])) > 0.985)) {
     boundary <- TRUE
@@ -764,6 +838,25 @@
   if (has_re && any(theta[idx$lsig] < log(1e-3))) {
     boundary <- TRUE
     boundary_msg <- c(boundary_msg, "a random-intercept standard deviation is at zero: the data show no unit-level heterogeneity in that equation")
+  }
+  ## the ordered stage can empty the inflated category: every y = k is then
+  ## attributed to the inflation process (a hurdle-type split), the adjacent
+  ## cutpoint runs to -Inf (bottom) / +Inf (top) or the bracketing cutpoints
+  ## merge (middle), and that cutpoint carries no information; the finite value
+  ## the optimizer stops at is an artifact and its standard error is undefined
+  pr <- fn$probs(theta)
+  se_na_cut <- character(0)
+  if (inflated) {
+    pk_tot <- pr$prob[, k + 1L]; pk_ord <- as.numeric(pr$pk_ord)
+    ord_share <- sum(w * pk_ord) / sum(w * pk_tot)
+    if (is.finite(ord_share) && ord_share < 1e-6) {
+      boundary <- TRUE
+      where <- if (k == 0L) { se_na_cut <- cutlab[1L]; sprintf("the first cutpoint %s is not identified (at -Inf) and its standard error is reported as NA", cutlab[1L]) }
+               else if (k == J - 1L) { se_na_cut <- cutlab[J - 1L]; sprintf("the last cutpoint %s is not identified (at +Inf) and its standard error is reported as NA", cutlab[J - 1L]) }
+               else sprintf("the cutpoints %s and %s coincide (a zero-width ordered-stage category)", cutlab[k], cutlab[k + 1L])
+      boundary_msg <- c(boundary_msg, sprintf("the ordered stage assigns essentially no probability to the inflated category '%s' (%.1e of its fitted probability mass): every '%s' observation is attributed to the inflation process, the fit is a hurdle-type split, and %s",
+                                              lev[k + 1L], ord_share, lev[k + 1L], where))
+    }
   }
   if (boundary) warning(model_label, ": ", paste(boundary_msg, collapse = "; "), ".")
   gmax <- max(abs(fn$grad(theta)))
@@ -781,20 +874,44 @@
   natural <- .iord_natural(theta, sp)
 
   ## covariances (robust/cluster sandwiches use per-observation scores, or
-  ## per-unit scores under random intercepts); the bootstrap is attached below
-  vr <- NULL; vn <- NULL
+  ## per-unit scores under random intercepts); the bootstrap is attached below.
+  ## Identification diagnostics from the information matrix: its reciprocal
+  ## condition number (< 1e-12: near-collinear covariates or a near-flat split
+  ## direction), a generalized inverse having been needed, and non-positive
+  ## variances (a non-PSD delta-method covariance at a flat optimum), which are
+  ## reported as NA standard errors rather than as zeros.
+  vr <- NULL; vn <- NULL; h_rcond <- NA_real_; ill_cond <- FALSE; se_na <- character(0)
   if (!se %in% c("none", "bootstrap")) {
     cl_use <- clid
     if (has_re && se == "cluster") cl_use <- as.vector(tapply(clid, unit_f, function(v) v[1L]))
-    vr <- tryCatch(.iord_vcov_raw(theta, fn, se, cl_use), error = function(e) NULL)
+    par_scale <- .scale_mult(sp, .col_scales(D$Xp, D$w), .col_scales(D$Xnp, D$w), .col_scales(D$Z, D$w))
+    vr <- tryCatch(.iord_vcov_raw(theta, fn, se, cl_use, scale = par_scale), error = function(e) NULL)
     if (is.null(vr)) warning("Covariance matrix could not be computed; standard errors are NA.")
     else {
+      h_rcond <- attr(vr, "rcond"); ill_cond <- isTRUE(attr(vr, "ginv")) || (is.finite(h_rcond) && h_rcond < 1e-12)
+      attr(vr, "rcond") <- NULL; attr(vr, "ginv") <- NULL
       Jm <- .iord_jacobian(theta, sp)
       vn <- Jm %*% vr %*% t(Jm)
       dimnames(vn) <- list(par_names, par_names); dimnames(vr) <- list(par_names, par_names)
+      dv <- diag(vn); se_na <- union(par_names[!is.finite(dv) | dv <= 0], se_na_cut)
+      if (ill_cond)
+        warning(sprintf("%s: the information matrix is nearly singular (reciprocal condition number %.1e%s): some parameters are not separately identified (near-collinear covariates, a near-flat split direction, or a cutpoint at the boundary); their standard errors are unreliable.",
+                        model_label, h_rcond, if (isTRUE(attr(vr, "ginv"))) ", generalized inverse used" else ""))
+      if (length(se_na))
+        warning(sprintf("%s: the covariance matrix is not positive definite at the optimum for %s; those standard errors are reported as NA.", model_label, paste(se_na, collapse = ", ")))
     }
   }
-  pr <- fn$probs(theta)
+  ## split-equation standard errors that are themselves degenerate are a further
+  ## signature of quasi-separation (a fit whose split index is a step function)
+  if (inflated && !is.null(vn)) {
+    gse <- sqrt(pmax(diag(vn)[idx$gamma], 0)); gco <- abs(theta[idx$gamma])
+    degenerate_se <- any(gse > 50) || any(gse > 0 & gse < 1e-6 * pmax(gco, 1))
+    if (degenerate_se && !boundary) {
+      boundary <- TRUE
+      boundary_msg <- c(boundary_msg, "the inflation equation's standard errors are degenerate (above 50, or vanishing relative to coefficients in the hundreds): the split is quasi-separated and its coefficients are not interpretable -- simplify the inflation equation")
+      warning(model_label, ": ", boundary_msg[length(boundary_msg)], ".")
+    }
+  }
   probs <- pr$prob; colnames(probs) <- lev
   ranef <- NULL
   if (has_re) {
@@ -835,6 +952,7 @@
     n_clusters = if (!is.null(clid)) length(unique(clid)) else NA_integer_,
     converged = best$convergence == 0, iterations = unname(best$counts[1L]), max_grad = gmax,
     newton_decrement = best$newton_decrement, flat_hessian = isTRUE(best$flat), boundary = boundary,
+    boundary_messages = boundary_msg, hessian_rcond = h_rcond, ill_conditioned = ill_cond, se_na = se_na,
     start_logliks = best$start_values,
     loglik_uninflated = if (inflated) -base$fit$value else NULL,
     theta_uninflated = if (inflated) base$fit$theta else NULL,

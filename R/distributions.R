@@ -11,11 +11,11 @@
 ## inflated category index k (0-based), and rho (scalar or length J-1)
 .iord_pmf <- function(eta, tau, a = NULL, k = NULL, link = c("probit", "logit"), rho = 0) {
   link <- match.arg(link)
-  F <- if (link == "probit") stats::pnorm else stats::plogis
+  Fcdf <- if (link == "probit") stats::pnorm else stats::plogis
   eta <- as.numeric(eta); n <- length(eta); J <- length(tau) + 1L
   if (any(diff(tau) <= 0)) stop("'tau' must be strictly increasing.")
   B <- outer(eta, tau, function(e, t) t - e)                       # n x (J-1): b_ij = tau_j - eta_i
-  cum <- cbind(0, F(B), 1)                                          # n x (J+1)
+  cum <- cbind(0, Fcdf(B), 1)                                       # n x (J+1)
   pi <- cum[, -1L, drop = FALSE] - cum[, -(J + 1L), drop = FALSE]   # n x J
   if (is.null(a) || is.null(k)) return(pi)
   k <- as.integer(k); if (k < 0L || k > J - 1L) stop("'k' must be a 0-based category index.")
@@ -31,7 +31,7 @@
   for (j in seq_len(J) - 1L) {
     if (nsplit > 1L && j == k) next
     c <- split_of(j); ac <- A[, c]; r <- rho[c]
-    if (r == 0) { R[, j + 1L] <- F(ac) * pi[, j + 1L] } else {
+    if (r == 0) { R[, j + 1L] <- Fcdf(ac) * pi[, j + 1L] } else {
       lo <- if (j > 0L) B[, j] else rep(-Inf, n); hi <- if (j < J - 1L) B[, j + 1L] else rep(Inf, n)
       Ghi <- ifelse(is.finite(hi), pbvn_cpp(ac, hi, -r), stats::pnorm(ac))
       Glo <- ifelse(is.finite(lo), pbvn_cpp(ac, lo, -r), 0)
@@ -39,7 +39,7 @@
     }
   }
   P <- R
-  if (nsplit == 1L) P[, k + 1L] <- R[, k + 1L] + (1 - F(A[, 1L]))
+  if (nsplit == 1L) P[, k + 1L] <- R[, k + 1L] + (1 - Fcdf(A[, 1L]))
   else P[, k + 1L] <- 1 - rowSums(R[, -(k + 1L), drop = FALSE])
   P
 }
@@ -123,7 +123,9 @@
 #' head(diord("none", object = m))                      # P(y = none) for each observation
 #' head(piord("repression", object = m))                # P(y <= repression)
 #' qiord(0.5, object = m, newdata = bp[1:5, ])          # median category at five profiles
-#' @seealso [riop()] (a full data-generating simulator), [predict.iord()],
+#' @seealso [riop()] -- not the low-level sampler: it simulates whole data
+#'   sets (covariates included) from a chosen data-generating process, whereas
+#'   `riord()` draws the response given linear predictors; [predict.iord()],
 #'   [simulate.iord()]
 #' @family simulation and diagnostics
 #' @name iord-distribution

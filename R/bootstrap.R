@@ -24,22 +24,22 @@
   bl <- as.character(blocks); ub <- unique(bl)
   draw <- sample(ub, length(ub), replace = TRUE)
   rows_of <- split(seq_len(n), bl)
-  idx <- integer(0); lab <- character(0)
+  idx <- integer(0); copy_no <- integer(0)
   seen <- integer(0); names(seen) <- character(0)
   for (b in draw) {
     cnt <- if (b %in% names(seen)) seen[[b]] + 1L else 1L
     seen[b] <- cnt
     r <- rows_of[[b]]
     idx <- c(idx, r)
-    lab <- c(lab, rep(if (cnt == 1L) b else paste0(b, ".", cnt), length(r)))
+    copy_no <- c(copy_no, rep(cnt, length(r)))
   }
   d_b <- d[idx, , drop = FALSE]
-  ## relabel the random-intercept units so duplicated blocks are distinct units
+  ## relabel the random-intercept units so duplicated blocks are distinct units,
+  ## with a suffix chosen to be absent from the original unit labels
   if (!is.null(args$re)) {
     ru <- as.character(d[[args$re]])[idx]
-    dup_tag <- sub("^.*\\.([0-9]+)$", "\\1", lab)
-    is_copy <- lab != sub("\\.[0-9]+$", "", lab)
-    d_b[[args$re]] <- ifelse(is_copy, paste0(ru, ".", dup_tag), ru)
+    sep <- "#copy"; while (any(grepl(sep, unique(ru), fixed = TRUE))) sep <- paste0(sep, "_")
+    d_b[[args$re]] <- ifelse(copy_no > 1L, paste0(ru, sep, copy_no), ru)
   }
   list(data = d_b, idx = idx, re = args$re)
 }

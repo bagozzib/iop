@@ -67,6 +67,8 @@ print.iord <- function(x, digits = 4, ...) {
                           if (isTRUE(x$re_inflation)) paste0(" (inflation equation: ", round(x$sigma_v, digits), ")"),
                           " over", x$n_units, "units\n")
   cat("\nlogLik:", round(x$loglik, 2), "  N:", x$n, "\n")
+  if (isTRUE(x$boundary)) cat("WARNING: boundary fit -- ", paste(x$boundary_messages, collapse = "; "), ".\n", sep = "")
+  if (!isTRUE(x$converged)) cat("WARNING: the optimizer did not report convergence.\n")
   invisible(x)
 }
 
@@ -189,7 +191,12 @@ residuals.iord <- function(object, type = c("response", "pearson"), ...) {
 #' @export
 summary.iord <- function(object, ...) {
   est <- object$coefficients
-  se  <- if (is.null(object$vcov)) rep(NA_real_, length(est)) else sqrt(pmax(diag(object$vcov), 0))
+  ## a non-positive variance (non-PSD covariance at a flat optimum) is reported
+  ## as an NA standard error, never as zero
+  se  <- if (is.null(object$vcov)) rep(NA_real_, length(est)) else { v <- diag(object$vcov); ifelse(is.finite(v) & v > 0, sqrt(pmax(v, 0)), NA_real_) }
+  ## parameters the fit itself declared undefined (a cutpoint at +/-Inf behind an
+  ## emptied inflated category) are NA as well, whatever the generalized inverse says
+  if (length(object$se_na)) se[names(est) %in% object$se_na] <- NA_real_
   z <- est / se
   ctab <- cbind(Estimate = est, `Std. Error` = se, `z value` = z, `Pr(>|z|)` = 2 * stats::pnorm(-abs(z)))
   rownames(ctab) <- names(est)
@@ -212,7 +219,9 @@ summary.iord <- function(object, ...) {
                  loglik = object$loglik, df = object$df, n = object$n, nobs_weighted = object$nobs_weighted,
                  aic = -2 * object$loglik + 2 * object$df, bic = -2 * object$loglik + log(object$n) * object$df,
                  se.type = object$se.type, n_clusters = object$n_clusters, converged = object$converged,
-                 flat_hessian = isTRUE(object$flat_hessian),
+                 flat_hessian = isTRUE(object$flat_hessian), boundary = isTRUE(object$boundary),
+                 boundary_messages = object$boundary_messages, ill_conditioned = isTRUE(object$ill_conditioned),
+                 hessian_rcond = object$hessian_rcond, se_na = object$se_na, fe_correction = object$fe_correction,
                  boot = if (!is.null(object$boot)) object$boot[c("R", "n_ok", "n_boundary", "n_nonconverged", "resample")] else NULL,
                  iterations = object$iterations),
             class = "summary.iord")
@@ -265,8 +274,16 @@ print.summary.iord <- function(x, digits = max(3L, getOption("digits") - 3L), ..
   cat("---\nSignif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1\n")
   cat(sprintf("logLik = %.2f   AIC = %.2f   BIC = %.2f   df = %d\n", x$loglik, x$aic, x$bic, x$df))
   if (!x$converged) cat("WARNING: the optimizer did not report convergence.\n")
+  if (isTRUE(x$boundary))
+    cat("WARNING: boundary fit -- ", paste(x$boundary_messages, collapse = "; "), ".\n", sep = "")
+  if (isTRUE(x$ill_conditioned))
+    cat(sprintf("WARNING: the information matrix is nearly singular (reciprocal condition number %.1e): some parameters are not separately identified; their standard errors are unreliable.\n", x$hessian_rcond))
+  if (length(x$se_na))
+    cat("Note: standard errors reported as NA (", paste(x$se_na, collapse = ", "), ") have a non-positive delta-method variance at the optimum or belong to a parameter at the boundary.\n", sep = "")
   if (isTRUE(x$flat_hessian))
     cat("Note: the log-likelihood is nearly flat in at least one direction at the optimum (weak identification, typically an inflation equation without an exclusion restriction); the affected standard errors are large.\n")
+  if (identical(x$fe_correction, "jackknife"))
+    cat("Note: coefficients are split-panel-jackknife bias-corrected; the covariance is the full-sample one, which is asymptotically valid for the corrected estimator (Dhaene and Jochmans 2015).\n")
   big <- is.finite(x$coefficients[, 2L]) & x$coefficients[, 2L] > 50
   if (any(big))
     cat("Note: very large standard error(s) for ", paste(rownames(x$coefficients)[big], collapse = ", "),
@@ -319,6 +336,7 @@ confint.iord <- function(object, parm, level = 0.95, type = c("wald", "percentil
     if (is.null(object$vcov)) stop("No covariance available; refit with se != \"none\".")
     zq <- stats::qnorm(1 - a)
     se <- sqrt(pmax(diag(object$vcov), 0))
+    if (length(object$se_na)) se[names(se) %in% object$se_na] <- NA_real_
     ci <- cbind(est - zq * se, est + zq * se)
     if (object$correlated && !is.null(object$vcov_raw)) {
       for (i in object$idx$rho) {
@@ -426,7 +444,10 @@ confint.iord <- function(object, parm, level = 0.95, type = c("wald", "percentil
 #'
 #' @param object An `"iord"` object.
 #' @param newdata Optional data frame of covariate profiles; if omitted, the
-#'   estimation data are used.
+#'   estimation data are used. Every covariate of both equations must be
+#'   present (a missing one is an error); extra columns are ignored; a factor
+#'   level not seen at estimation is an error; rows with missing covariate
+#'   values give `NA` predictions.
 #' @param type What to return:
 #'   * `"prob"` (default): the n x J matrix of category probabilities
 #'     \eqn{P(y = j)} (for random-intercept fits: marginal over the random
@@ -552,4 +573,63 @@ predict.iord <- function(object, newdata = NULL,
     },
     link = if (ncol(object$Xnp)) pr$eta else as.numeric(pr$eta[, 1L]),
     link_inflation = if (general) pr$a else as.numeric(pr$a))
+}
+
+#' Update and refit an iord model
+#'
+#' `update()` modifies the stored call and refits. For the two-part formulas
+#' of [iop()] and [iol()] the `formula.` argument may itself be two-part:
+#' `. ~ . + x3 | .` adds `x3` to the outcome equation and keeps the inflation
+#' equation, `. ~ . | . + z2` changes only the inflation equation, and a
+#' one-part `. ~ . + x3` changes the outcome equation and keeps the inflation
+#' equation ([stats::update.formula()] alone would fold the `|` into the
+#' outcome part). Other arguments replace or add to the stored call as in
+#' [stats::update()].
+#'
+#' @param object a fitted `"iord"` model.
+#' @param formula. changes to the formula, as in [stats::update.formula()],
+#'   optionally two-part (see Description).
+#' @param ... further arguments to the estimator, replacing those in the
+#'   stored call (`data = `, `se = `, `inflate = `, ...).
+#' @param evaluate if `FALSE`, return the modified call unevaluated.
+#' @return the refitted model (or the modified call).
+#' @examples
+#' data(bp)
+#' m <- oprobit(violence ~ loggdppc + parliament, data = bp)
+#' m2 <- update(m, . ~ . + disaster)
+#' m3 <- update(m, se = "robust")
+#' ## two-part formulas: change one equation at a time
+#' mi <- iop(violence ~ loggdppc | parliament, data = bp, inflate = "bottom")
+#' mi2 <- update(mi, . ~ . + disaster | .)     # outcome equation only
+#' update(mi, . ~ . | . + disaster, evaluate = FALSE)   # the call that would refit
+#' @method update iord
+#' @export
+update.iord <- function(object, formula., ..., evaluate = TRUE) {
+  call <- object$call
+  if (is.null(call)) stop("'object' has no stored call to update.")
+  extras <- match.call(expand.dots = FALSE)$...
+  if (!missing(formula.)) {
+    old <- object$formula
+    op <- .split_bar(old)
+    if (op$has_bar) {
+      np <- .split_bar(formula.)
+      out_new <- stats::update.formula(op$outcome, np$outcome)
+      inf_new <- if (np$has_bar) stats::update.formula(op$inflation, np$inflation) else op$inflation
+      new <- out_new
+      new[[3L]] <- call("|", out_new[[3L]], inf_new[[2L]])
+      environment(new) <- environment(old)
+      call$formula <- new
+    } else {
+      call$formula <- stats::update.formula(old, formula.)
+    }
+  }
+  if (length(extras)) {
+    existing <- !is.na(match(names(extras), names(call)))
+    for (a in names(extras)[existing]) call[[a]] <- extras[[a]]
+    if (any(!existing)) {
+      call <- c(as.list(call), extras[!existing])
+      call <- as.call(call)
+    }
+  }
+  if (evaluate) eval(call, parent.frame()) else call
 }

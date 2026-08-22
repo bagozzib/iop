@@ -130,7 +130,8 @@ first_difference(m, "loggdppc", from = 7, to = 9, stage = "inflation")
 ```
 
 Averaging over the estimation data instead of fixing a profile
-(`average = TRUE`) lets every observation keep its own other covariates, and
+(`average = TRUE`) lets every observation keep its own other covariates (the
+average honours the fit's `weights`, as does `ame()`), and
 `ci = "sim"` replaces the delta method by simulation from the asymptotic
 distribution of the parameters (Krinsky and Robb 1986; King, Tomz and
 Wittenberg 2000):

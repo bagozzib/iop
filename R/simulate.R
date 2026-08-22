@@ -48,7 +48,9 @@
 #' d2 <- riop(500, beta = c(0.8, -0.5), tau = c(-0.8, 0.8), gamma = c(0.2, 1),
 #'            inflate = "middle", link = "logit", labels = c("disagree", "neutral", "agree"))
 #' table(d2$y)
-#' @seealso [iop()], [iol()], [simulate.iord()]
+#' @seealso [iop()], [iol()], [simulate.iord()]; [riord()] is the low-level
+#'   response sampler given linear predictors (the d/p/q/r family), whereas
+#'   `riop()` draws whole data sets including the covariates.
 #' @family simulation and diagnostics
 #' @export
 riop <- function(n, beta, tau, gamma = NULL, inflate = NULL, rho = 0, link = c("probit", "logit"),

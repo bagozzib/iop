@@ -62,8 +62,12 @@ test_that("fixed effects work in inflated models, including the inflation equati
   expect_equal(unname(coef(m)[c("x1", "x2")]), c(0.8, -0.5), tolerance = 0.2)
   expect_equal(unname(coef(m)[["infl_z1"]]), 1, tolerance = 0.3)
   expect_false(any(startsWith(names(coef(m))[m$idx$gamma], "infl_unit")))
-  m2 <- suppressMessages(iop(y ~ x1 + x2 | z1, d, inflate = "bottom", fe = "unit", fe_inflation = TRUE))
+  ## one unit's inflation dummy goes to the boundary (its zeros are all absorbed by
+  ## the ordered stage): the fit must say so rather than report a finite SE
+  m2 <- suppressWarnings(suppressMessages(iop(y ~ x1 + x2 | z1, d, inflate = "bottom", fe = "unit", fe_inflation = TRUE)))
   expect_true(any(startsWith(names(coef(m2))[m2$idx$gamma], "infl_unit")))
+  expect_true(isTRUE(m2$boundary) || isTRUE(m2$ill_conditioned) || isTRUE(m2$se_na))
+  expect_true(any(is.na(summary(m2)$coefficients[m2$idx$gamma, 2])) || isTRUE(m2$boundary))
   expect_error(iop(y ~ x1 + x2 | z1, d, inflate = "bottom", fe_inflation = TRUE), "requires 'fe'")
   expect_error(suppressMessages(oprobit(y ~ x1 + x2, d, fe = "unit", parallel = ~ x1)), NA)   # dummies stay parallel
   m3 <- suppressWarnings(suppressMessages(oprobit(y ~ x1 + x2, d, fe = "unit", parallel = FALSE)))

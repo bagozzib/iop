@@ -43,7 +43,15 @@ test_that("formulas with transformed terms fit and predict correctly", {
   set.seed(41)
   d <- riop(700, beta = c(0.8, -0.5), tau = c(-0.6, 0.4, 1.3), gamma = c(0.4, 1), inflate = "bottom")
   d$g <- factor(sample(c("a", "b", "c"), nrow(d), TRUE))
-  m <- iop(y ~ poly(x1, 2) + I(x2^2) + g + x1:g | poly(z1, 2) + g, d, inflate = "bottom")
+  m <- iop(y ~ poly(x1, 2) + I(x2^2) + g + x2:g | poly(z1, 2) + g, d, inflate = "bottom")
+  expect_false(m$ill_conditioned)
+  ## x1:g without an x1 main effect is fully dummy-coded (ga:x1 + gb:x1 + gc:x1 = x1),
+  ## an affine function of poly(x1, 2)1 -- collinear through the constant the cutpoints absorb
+  expect_error(iop(y ~ poly(x1, 2) + g + x1:g | z1, d, inflate = "bottom"), "rank deficient")
+  ## `0 +` in the outcome formula is ignored with a message (full dummies would sum to the constant)
+  expect_message(m0 <- oprobit(y ~ 0 + g + x1, d), "no intercept")
+  expect_equal(coef(m0), coef(oprobit(y ~ g + x1, d)), tolerance = 1e-6)
+  expect_equal(unname(predict(m0, newdata = d[1:5, ])), unname(predict(oprobit(y ~ g + x1, d), newdata = d[1:5, ])), tolerance = 1e-6)
   expect_equal(max(abs(predict(m, newdata = d) - fitted(m))), 0, tolerance = 1e-10)
   m2 <- oprobit(y ~ scale(x1) + splines::ns(x2, 3), d)
   expect_equal(max(abs(predict(m2, newdata = d[1:50, ]) - fitted(m2)[1:50, ])), 0, tolerance = 1e-10)

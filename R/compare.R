@@ -38,8 +38,8 @@
 #' @export
 vuong <- function(m1, m2) {
   if (!inherits(m1, "iord") || !inherits(m2, "iord")) stop("'m1' and 'm2' must be fitted iop-package models.")
-  if (m1$n != m2$n || !identical(m1$y, m2$y))
-    stop("The two models must be fit to the same observations (same response rows).")
+  if (m1$n != m2$n || !identical(m1$y, m2$y) || !identical(rownames(m1$data), rownames(m2$data)))
+    stop("The two models must be fit to the same observations (same data rows and response).")
   l1 <- .iord_lli(m1); l2 <- .iord_lli(m2); n <- m1$n
   m <- l1 - l2
   adj <- c(raw = 0, AIC = (m1$df - m2$df), BIC = (m1$df - m2$df) * log(n) / 2)
@@ -85,7 +85,8 @@ print.vuong <- function(x, digits = 3, ...) {
 #' @export
 lr_test <- function(restricted, full) {
   if (!inherits(restricted, "iord") || !inherits(full, "iord")) stop("Both arguments must be fitted iop-package models.")
-  if (restricted$n != full$n || !identical(restricted$y, full$y)) stop("The two models must be fit to the same observations.")
+  if (restricted$n != full$n || !identical(restricted$y, full$y) || !identical(rownames(restricted$data), rownames(full$data)))
+    stop("The two models must be fit to the same observations (same data rows and response).")
   df <- full$df - restricted$df
   if (df <= 0) stop("'full' must have more parameters than 'restricted'.")
   if (restricted$inflated != full$inflated)
@@ -245,6 +246,8 @@ print.inflation_test <- function(x, digits = 3, ...) {
   if (!is.null(x$lr))
     cat(sprintf("\nParametric-bootstrap likelihood-ratio test (null: the plain ordered model; %d of %d replications):\n  LR = %.*f, bootstrap p = %s\n",
                 x$lr$n_ok, x$lr$R, digits, x$lr$statistic, format.pval(x$lr$p.value, digits = digits)))
+  else
+    cat("(The plain model is nested at the boundary of the inflated one, so the Vuong test is contested for this comparison; for a reported test add the parametric-bootstrap LR with boot = 199 or more.)\n")
   invisible(x)
 }
 
@@ -291,25 +294,44 @@ compare_models <- function(...) {
 #' degrees of freedom (plus `J - 2` for the correlations when
 #' `correlated = TRUE`).
 #'
-#' @details The LM statistic is \eqn{s' [S'S]^{-1} s}, with \eqn{S} the
-#'   per-observation score matrix of the category-specific model evaluated at
-#'   the common-split estimates (every split equation set equal to the common
-#'   one) and \eqn{s} its column sums; the outer-product-of-gradients
-#'   information is the one Brown, Harris and Spencer use. It needs no refit.
-#'   The LR test refits the category-specific model, which is nested in the
-#'   restricted one as an interior restriction, so the classical reference
-#'   applies (unlike the ordered-versus-inflated comparison of
-#'   [inflation_test()]). The two statistics agree closely in well-behaved
-#'   samples; a large gap between them is itself a warning about the
-#'   category-specific fit's identification.
+#' @details The LM statistic is \eqn{s' I^{-1} s}, with \eqn{s} the score of
+#'   the category-specific model evaluated at the common-split estimates
+#'   (every split equation set equal to the common one) and \eqn{I} an
+#'   estimate of the information matrix at that point. It needs no refit.
+#'   `information = "opg"` (default) uses the outer product of the
+#'   per-observation scores, as Brown, Harris and Spencer (2020) do;
+#'   `"hessian"` uses the observed information (the negative Hessian of the
+#'   category-specific log-likelihood at the restricted estimates). Under the
+#'   null both are correctly sized (in a 120-replication simulation at
+#'   n = 1500 both reject 4.2 percent of the time at the 5 percent level, as
+#'   does the LR) and the Hessian form tracks the LR more closely. But the LM
+#'   is a *local* test: it evaluates the information where the restriction
+#'   holds, and when the restriction is strongly violated neither estimate is
+#'   representative there -- on the `bp` application the OPG statistic is 267
+#'   where the LR is 57 (outer-product information is known to over-reject;
+#'   Davidson and MacKinnon 1983), and the observed information is not even
+#'   positive definite at the restricted estimates (the Hessian-form
+#'   statistic is then reported as `NA` with a note). The LR test refits the
+#'   category-specific model, which is nested in the restricted one as an
+#'   interior restriction, so the classical reference applies (unlike the
+#'   ordered-versus-inflated comparison of [inflation_test()]). Treat the LM
+#'   as a screening statistic and report the LR.
 #'
 #' @param object An `"iop"` or `"iol"` fit with `split = "common"` (the
 #'   default) or `split = "category"`.
 #' @param lr Also compute the likelihood-ratio test (refits the
 #'   category-specific model when `object` has a common split).
+#' @param information Information-matrix estimate for the LM statistic:
+#'   `"opg"` (outer product of gradients, as in Brown, Harris and Spencer;
+#'   default) or `"hessian"` (observed information; `NA` when it is not
+#'   positive definite at the restricted estimates).
 #' @return A data frame of class `"split_test"` with one row per test (`LM`,
 #'   and `LR` when requested): `statistic`, `df`, `p.value`, and the
-#'   log-likelihoods of the two models on the LR row.
+#'   log-likelihoods of the two models on the LR row; the `information`
+#'   attribute records the LM variant and `note` any caveat.
+#' @references Davidson, R. and MacKinnon, J.G. (1983). Small sample
+#'   properties of alternative forms of the Lagrange multiplier test.
+#'   \emph{Economics Letters}, 12, 269-275.
 #' @references Brown, S., Harris, M.N. and Spencer, C. (2020). Modelling
 #'   category inflation with multiple inflation processes: Estimation,
 #'   specification, and testing. \emph{Oxford Bulletin of Economics and
@@ -328,9 +350,10 @@ compare_models <- function(...) {
 #' @seealso [iop()] (`split`), [inflation_test()], [lr_test()]
 #' @family model comparison
 #' @export
-split_test <- function(object, lr = TRUE) {
+split_test <- function(object, lr = TRUE, information = c("opg", "hessian")) {
   if (!inherits(object, "iord") || !object$inflated) stop("'object' must be an iop() or iol() fit.")
   if (!is.null(object$re)) stop("split_test() is not available for random-intercept fits.")
+  information <- match.arg(information)
   general <- isTRUE(object$nsplit > 1L)
   J <- object$J; pz <- ncol(object$Z); nsplit <- J - 1L
   ## the common-split fit and the category-specific spec
@@ -356,8 +379,16 @@ split_test <- function(object, lr = TRUE) {
   S <- fn_g$scores(th_g0)
   if (anyNA(S)) stop("The score of the category-specific model could not be evaluated at the common-split estimates.")
   s <- colSums(S)
-  I <- crossprod(S)
-  lm_stat <- tryCatch(as.numeric(t(s) %*% solve(I, s)), error = function(e) as.numeric(t(s) %*% MASS::ginv(I) %*% s))
+  I <- if (information == "opg") crossprod(S) else .hess_fd(fn_g$grad, th_g0)   # observed information = Hessian of the NLL
+  if (!all(is.finite(I))) stop("The information matrix of the category-specific model could not be evaluated at the common-split estimates.")
+  lm_note <- NULL
+  ## the observed information at the RESTRICTED estimates is only guaranteed
+  ## positive definite near the null; under a strong alternative it can be
+  ## indefinite (the LM statistic would be negative) or unrepresentative -- the
+  ## LM is a local test, and the LR is the one to report in that case
+  pd <- if (information == "hessian") { ev <- eigen(I, symmetric = TRUE, only.values = TRUE)$values; all(ev > 1e-10 * max(abs(ev))) } else TRUE
+  lm_stat <- if (!pd) NA_real_ else tryCatch(as.numeric(t(s) %*% solve(I, s)), error = function(e) as.numeric(t(s) %*% MASS::ginv(I) %*% s))
+  if (!pd) lm_note <- "observed information not positive definite at the common-split estimates (the restriction is strongly violated there); the Hessian-form LM is undefined -- use information = \"opg\" or, better, the LR"
   df <- (pz + as.integer(object$correlated)) * (nsplit - 1L)
   out <- data.frame(test = "LM", statistic = lm_stat, df = df, p.value = stats::pchisq(lm_stat, df, lower.tail = FALSE),
                     logLik_common = ll_c, logLik_category = NA_real_, stringsAsFactors = FALSE)
@@ -372,6 +403,7 @@ split_test <- function(object, lr = TRUE) {
                                  logLik_common = ll_c, logLik_category = ll_g, stringsAsFactors = FALSE))
   }
   rownames(out) <- NULL
+  attr(out, "information") <- information; attr(out, "note") <- lm_note
   class(out) <- c("split_test", "data.frame")
   out
 }
@@ -379,6 +411,9 @@ split_test <- function(object, lr = TRUE) {
 #' @export
 print.split_test <- function(x, digits = 3, ...) {
   cat("Test of a common split equation against category-specific split equations (Brown, Harris and Spencer 2020)\n")
+  if (!is.null(attr(x, "information")))
+    cat("LM information: ", if (attr(x, "information") == "opg") "outer product of gradients (Brown, Harris and Spencer); a local screening statistic -- report the LR when they disagree" else "observed (Hessian)", "\n", sep = "")
+  if (!is.null(attr(x, "note"))) cat("Note: ", attr(x, "note"), ".\n", sep = "")
   y <- as.data.frame(x); y$statistic <- round(y$statistic, digits); y$p.value <- signif(y$p.value, digits)
   y$logLik_common <- round(y$logLik_common, 2); y$logLik_category <- round(y$logLik_category, 2)
   print.data.frame(y, row.names = FALSE, na.print = "")

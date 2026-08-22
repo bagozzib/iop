@@ -49,7 +49,11 @@ ologit(
 \arguments{
 \item{formula}{A model formula \code{y ~ x1 + x2}. The response may be an
 ordered factor, a factor (level order taken as the ordinal order), or a
-numeric/integer vector (sorted unique values define the order).}
+numeric/integer vector (sorted unique values define the order). The
+outcome equation has no intercept (the cutpoints absorb it), so an
+explicit \verb{0 +} / \code{- 1} is ignored with a message and factors are coded as
+with an intercept; a set of columns that sums to a constant is rejected as
+rank deficient.}
 
 \item{data}{A data frame.}
 
@@ -81,7 +85,13 @@ is +26 / +11 / +5 / +2.5 percent at T = 4 / 8 / 16 / 32 with unit
 dummies, +21 / +11 / +6 / +3 percent with a random intercept, +12 percent
 throughout when pooled, and within 0.3 percent at every T with the
 \code{\link[=mundlak]{mundlak()}} device -- the recommended route for short panels; reserve
-\verb{fe =} for long ones.}
+\verb{fe =} for long ones. Computationally the dummies enter the parameter
+vector one per unit, and the exact-Hessian Newton polish and the
+covariance cost grow roughly with the square of the number of parameters
+(about 0.5 s at 20 units, 3 s at 100, 18 s at 300 for a plain ordered
+probit on 4,000 rows; the multistart of an inflated model multiplies
+this); for panels with many hundreds of units prefer \verb{re =} or
+\code{\link[=mundlak]{mundlak()}}.}
 
 \item{fe_correction}{With \code{fe}, \code{"jackknife"} applies the split-panel
 jackknife of Dhaene and Jochmans (2015): the model is refit on the two
@@ -91,8 +101,13 @@ parameters are bias-corrected as \code{2 * full - (half1 + half2) / 2},
 removing the leading incidental-parameters bias; the uncorrected
 estimates are kept in \code{object$coefficients_uncorrected}, the half-panel
 estimates and log-likelihoods in \code{object$jackknife}, and the
-full-sample covariance is reported. Units with a single observation do
-not enter the half-panels. The correction is only as good as the
+full-sample covariance is reported: Dhaene and Jochmans (2015, Section
+2) show that the split-panel jackknife removes the leading bias without
+changing the first-order asymptotic variance, so the full-sample
+covariance is the asymptotically valid one for the corrected estimator
+(its finite-sample variance is somewhat larger, which \code{se = "bootstrap"}
+cannot assess under \code{fe}; treat the intervals as approximate). Units with
+a single observation do not enter the half-panels. The correction is only as good as the
 half-panel fits: when a covariate is identified mainly by a within-unit
 trend, or the half-panels are very short, the half-panel estimates are
 noisy and the corrected estimate inherits that noise -- inspect
@@ -128,7 +143,9 @@ resampling blocks). With a random intercept, clusters must nest the
 units.}
 
 \item{nboot}{Number of bootstrap refits for \code{se = "bootstrap"} (default
-200).}
+200). Each refit costs about one fit of the model (roughly a third of a
+second per refit for the bundled \code{bp} ZiOP), so budget a minute or two
+at the default on data of that size, and use \code{cores}.}
 
 \item{cores}{Number of parallel workers for the bootstrap refits (a PSOCK
 cluster via the \pkg{parallel} package; default 1).}
@@ -136,8 +153,11 @@ cluster via the \pkg{parallel} package; default 1).}
 \item{start}{Optional starting values on the internal parameter scale (see
 \code{object$theta}); rarely needed.}
 
-\item{maxit, reltol}{Optimizer controls passed to \code{\link[stats:optim]{stats::optim()}} (BFGS with
-the analytic gradient, followed by an exact-Hessian Newton polish).}
+\item{maxit, reltol}{Controls for the BFGS stage of the optimizer, passed to
+\code{\link[stats:optim]{stats::optim()}}; the exact-Hessian Newton polish that follows runs up to
+25 further iterations regardless of \code{maxit} (so \code{maxit} bounds the
+quasi-Newton phase, not the total). Results are insensitive to \code{maxit}
+above a few hundred; \code{maxit = 0} is reported as non-converged.}
 }
 \value{
 An object of class \code{c("oprobit", "iord")} or \code{c("ologit", "iord")}:
@@ -187,6 +207,22 @@ available through \code{\link[=predict.iord]{predict.iord()}} and \code{\link[=r
 For panels, \code{\link[=mundlak]{mundlak()}} adds unit means of the covariates (correlated random
 effects), which pairs naturally with \verb{re =} or with \verb{cluster =}.
 }
+\section{Missing values, refits, and new data}{
+
+Rows with a missing value in any variable of either equation (or in
+\code{weights}, offsets, \code{cluster}, \code{re}, \code{fe}) are dropped before fitting --
+there is no \code{na.action} argument -- and \code{object$data}, \code{fitted()},
+\code{residuals()}, and \code{predict()} without \code{newdata} refer to the retained
+rows (so they are not padded to the original row positions as with
+\code{na.exclude}). The stored call makes \code{\link[=update.iord]{update.iord()}} work as usual
+(\code{update(fit, . ~ . + x3)}, \code{update(fit, data = subset)}; for the
+two-part formulas \code{update(fit, . ~ . + x3 | .)} changes the outcome
+equation and \code{update(fit, . ~ . | . + z2)} the inflation equation). In
+\code{\link[=predict.iord]{predict.iord()}}, \code{newdata} must contain every covariate of both
+equations; extra columns are ignored, unseen factor levels are an error,
+and rows with missing covariates give \code{NA} predictions.
+}
+
 \examples{
 set.seed(1)
 n <- 500; x <- rnorm(n); z <- rbinom(n, 1, 0.5)
