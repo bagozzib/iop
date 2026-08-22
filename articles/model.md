@@ -121,7 +121,7 @@ m_tiopc <- iop(f, data = pta, inflate = "top", correlated = TRUE)
 #> The inflation equation contains no covariate that is excluded from the outcome equation; the split is then identified by functional form alone. An exclusion restriction is advisable.
 c(rho = coef(m_tiopc)["rho"], confint(m_tiopc, parm = "rho"))
 #>     rho.rho                         
-#> -0.01486501 -0.92973333  0.92558840
+#> -0.01486497 -0.92973338  0.92558847
 lr_test(m_tiop, m_tiopc)
 #> Likelihood-ratio test
 #>   LR = 0.0003 on 1 df, p = 0.9861
@@ -297,7 +297,7 @@ m_ziop <- iop(violence ~ loggdppc + parliament + disaster + major_oil + major_pr
               data = bp, inflate = "bottom")
 sort(round(m_ziop$start_logliks, 2), decreasing = TRUE)
 #> [1] -1384.26 -1384.26 -1390.35 -1390.35 -1390.35 -1390.38 -1390.39 -1401.75
-#> [9] -1412.92
+#> [9] -1412.93
 ```
 
 Several starts reach a local optimum near -1390; the reported fit is the

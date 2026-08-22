@@ -222,8 +222,9 @@ this); for panels with many hundreds of units prefer <code>re =</code> or
 dummies; units never or always in the inflated category are then dropped.
 A unit whose inflated-category observations are all absorbed by the ordered
 stage still has an inflation dummy at the boundary (regime probability 1);
-the fit flags it (<code>$boundary</code>, <code>$se_na</code>) and reports its standard error as
-<code>NA</code>.</p></dd>
+the fit reports that dummy's standard error as <code>NA</code> (<code>$se_na</code>) and flags
+the conditioning (<code>$ill_conditioned</code>); like the outcome-equation dummies,
+the inflation dummies are exempt from the quasi-separation signatures.</p></dd>
 
 
 <dt id="arg-fe-correction">fe_correction<a class="anchor" aria-label="anchor" href="#arg-fe-correction"></a></dt>

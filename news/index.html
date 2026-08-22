@@ -60,6 +60,7 @@
 <code>glance()</code> gains <code>converged</code>, <code>boundary</code>, and <code>ill_conditioned</code>, and the <code>texreg</code> GOF block gains “Converged” and “Boundary/ill-conditioned” rows, so tables built from a saved fit carry the fit-quality flags.</li>
 <li>Column scales treat a covariate as constant only when its SD is negligible relative to its magnitude (1e-10), so covariates measured in billionths are standardized like any other (the absolute 1e-8 floor left them unscaled); the column scales are computed once per fit.</li>
 <li>Documentation notes why degenerate split/outcome standard errors stay visible while a cutpoint at +/-Inf is reported <code>NA</code>.</li>
+<li>The inflation-equation unit dummies (<code>fe_inflation = TRUE</code>) are exempt from the split-equation quasi-separation signatures, as the outcome-equation dummies already were; a short panel with many inflation dummies no longer gets a “simplify the inflation equation” message when the cause is the dummies (the incidental-parameters warning, the conditioning flag, and the <code>NA</code> standard errors already say so).</li>
 </ul></div>
 <div class="section level3">
 <h3 id="referee-round-0-1-0-1">Referee round 2 (2026-08-22)<a class="anchor" aria-label="anchor" href="#referee-round-0-1-0-1"></a></h3>

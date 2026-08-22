@@ -47,6 +47,13 @@ models, on one engine with one set of methods.
   left them unscaled); the column scales are computed once per fit.
 - Documentation notes why degenerate split/outcome standard errors stay
   visible while a cutpoint at +/-Inf is reported `NA`.
+- The inflation-equation unit dummies (`fe_inflation = TRUE`) are exempt
+  from the split-equation quasi-separation signatures, as the
+  outcome-equation dummies already were; a short panel with many
+  inflation dummies no longer gets a “simplify the inflation equation”
+  message when the cause is the dummies (the incidental-parameters
+  warning, the conditioning flag, and the `NA` standard errors already
+  say so).
 
 ### Referee round 2 (2026-08-22)
 

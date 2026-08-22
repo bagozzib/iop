@@ -209,10 +209,10 @@ first_difference(m, "loggdppc", from = 7, to = 9, average = TRUE)
 first_difference(m, "major_oil", from = 0, to = 1, ci = "sim", R = 500)
 #> First differences: major_oil from 0 to 1 [at the typical profile]
 #>          component  from    to   diff  lower upper             method
-#>        P(y = none) 0.654 0.985  0.332 -0.786 0.382 simulation (R=500)
-#>  P(y = repression) 0.248 0.003 -0.245 -0.272 0.130 simulation (R=500)
-#>   P(y = civil war) 0.099 0.012 -0.087 -0.117 0.827 simulation (R=500)
-#>  P(ordered regime) 0.995 0.016 -0.980 -1.000 0.570 simulation (R=500)
+#>        P(y = none) 0.654 0.985  0.332 -0.801 0.381 simulation (R=500)
+#>  P(y = repression) 0.248 0.003 -0.245 -0.272 0.116 simulation (R=500)
+#>   P(y = civil war) 0.099 0.012 -0.087 -0.117 0.830 simulation (R=500)
+#>  P(ordered regime) 0.995 0.016 -0.980 -1.000 0.568 simulation (R=500)
 ```
 
 A one-row `newdata` sets the profile explicitly, and the result has a
@@ -323,7 +323,7 @@ broom::tidy(m, conf.int = TRUE)[1:4, ]
 #>         term     estimate  std.error   statistic      p.value component
 #> 1   loggdppc  0.001604483 0.05769493  0.02780978 9.778139e-01   outcome
 #> 2 parliament -0.095933570 0.16898335 -0.56771018 5.702318e-01   outcome
-#> 3   disaster  0.273731556 0.03281743  8.34104274 7.363828e-17   outcome
+#> 3   disaster  0.273731556 0.03281743  8.34104273 7.363828e-17   outcome
 #> 4  major_oil  1.900762272 0.45019319  4.22210354 2.420329e-05   outcome
 #>     conf.low conf.high
 #> 1 -0.1114755 0.1146845
