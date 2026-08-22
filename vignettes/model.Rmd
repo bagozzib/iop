@@ -1,0 +1,281 @@
+---
+title: "The model, identification, and estimation"
+author: "Benjamin E. Bagozzi"
+output:
+  rmarkdown::html_vignette:
+    toc: true
+vignette: >
+  %\VignetteIndexEntry{The model, identification, and estimation}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 6, fig.height = 4)
+```
+
+This vignette is the reference for what `iop` estimates and how: the
+likelihood and its sign conventions, what identifies the split, how the
+optimizer guards against the pitfalls of mixture likelihoods, what the
+boundary warnings mean, which test to use for which comparison, and how the
+implementation was validated.
+
+## The ordered stage
+
+For an outcome with categories \(j = 0, \ldots, J-1\) and covariates \(x_i\),
+the latent equation is \(y_i^* = x_i'\beta + \epsilon_i\), with \(y_i = j\) when
+\(\tau_{j-1} < y_i^* \le \tau_j\) (\(\tau_{-1} = -\infty\), \(\tau_{J-1} =
+\infty\)). With \(F\) the standard normal (probit) or logistic (logit)
+distribution function, the cell probabilities are
+
+\[
+\pi_{ij} = F(\tau_j - x_i'\beta) - F(\tau_{j-1} - x_i'\beta).
+\]
+
+The outcome equation has no intercept -- the cutpoints absorb it -- matching
+`MASS::polr()` and `ordinal::clm()`. Internally the cutpoints are
+parameterized as \(\tau_0\) and the logs of their increments whenever every
+term is parallel, so they stay ordered during optimization; the reported
+cutpoints and their covariance are on the natural scale.
+
+### Partial proportional odds
+
+`parallel = FALSE`, or a one-sided formula naming the terms held parallel
+(`parallel = ~ . - x2` relaxes only `x2`), gives the relaxed terms a separate
+coefficient per cutpoint,
+\(P(y_i \le j) = F(\tau_j - x_i'\beta - \tilde x_i'\beta_j)\): the partial
+proportional-odds / generalized ordered model of Peterson and Harrell (1990)
+and Williams (2006). `parallel_test()` reports the likelihood-ratio test of
+each term's parallel restriction (the likelihood counterpart of the Brant
+test) and the omnibus test, and `parallel = "auto"` relaxes terms one at a
+time while the smallest p-value is below 0.05 (a forward version of Stata's
+`gologit2, autofit`), storing the steps in `$autofit`:
+
+```{r parallel}
+library(iop)
+data(pta)
+m_pl <- ologit(flexibility ~ depth + democracy + gdp + gdppc + trade, data = pta)
+parallel_test(m_pl)
+m_auto <- ologit(flexibility ~ depth + democracy + gdp + gdppc + trade, data = pta, parallel = "auto")
+m_auto$autofit$relaxed
+lr_test(m_pl, m_auto)
+```
+
+Non-parallel fits can imply negative cell probabilities where the
+category-specific curves cross; the fit warns when that happens at the
+optimum, and the remedy is to hold more terms parallel.
+
+## The inflation stage
+
+A second latent equation, \(s_i^* = z_i'\gamma + u_i\), assigns unit \(i\) to
+the ordered regime (\(s_i = 1\) when \(s_i^* > 0\), with probability
+\(P(s_i = 1) = F(z_i'\gamma)\)) or to the inflated regime (\(s_i = 0\)), in
+which the outcome is the inflated category \(k\) with certainty. Hence
+
+\[
+P(y_i = j) = F(z_i'\gamma)\,\pi_{ij} + 1\{j = k\}\,[1 - F(z_i'\gamma)],
+\]
+
+the zero-inflated ordered probit of Harris and Zhao (2007) for \(k = 0\), the
+middle-inflated model of Bagozzi and Mukherjee (2012), the top-inflated model
+of Bagozzi, Joo and Mukherjee (2024), and in general the inflated ordered
+outcome of Brooks, Harris and Spencer (2012). **Sign convention:** following
+Harris and Zhao (2007) and the political-science literature, positive
+inflation coefficients raise the probability of the *ordered* (non-inflated)
+regime; `predict(type = "inflated")` returns \(1 - F(z_i'\gamma)\).
+
+The inflated category is observed from two sources, so the posterior
+probability that an observation in category \(k\) is an inflated case is
+\(P(s_i = 0 \mid y_i = k) = [1 - F(z_i'\gamma)] / P(y_i = k)\)
+(`predict(type = "posterior")`).
+
+### Correlated errors
+
+With `correlated = TRUE` (probit only), \((u_i, \epsilon_i)\) are bivariate
+standard normal with correlation \(\rho\), and the regime-1 cell
+probabilities become rectangle probabilities of the bivariate normal,
+\(P(s_i = 1, y_i \le j) = \Phi_2(z_i'\gamma, \tau_j - x_i'\beta; -\rho)\),
+evaluated by a deterministic Gauss--Legendre algorithm (Drezner and Wesolowsky
+1990; Genz 2004) so that the likelihood is smooth for the optimizer. \(\rho\)
+is estimated on the \(\tanh^{-1}\) scale and reported on the natural scale;
+`confint()` transforms the interval back so it respects \((-1, 1)\). The
+correlated fit starts from the uncorrelated solution and nests it, so
+`lr_test()` of \(\rho = 0\) is a standard one-degree-of-freedom test:
+
+```{r tiopc}
+f <- flexibility ~ depth * democracy + gdp + gdppc + trade + gattwto + members + democratization |
+  gdp + gdppc + democracy + democratization
+m_tiop  <- iop(f, data = pta, inflate = "top")
+m_tiopc <- iop(f, data = pta, inflate = "top", correlated = TRUE)
+c(rho = coef(m_tiopc)["rho"], confint(m_tiopc, parm = "rho"))
+lr_test(m_tiop, m_tiopc)
+```
+
+There is no canonical bivariate logistic distribution, so `iol()` has no
+correlated option.
+
+## Identification
+
+The split is identified by the shape of the two link functions and, far more
+credibly, by an **exclusion restriction**: a covariate in one equation but not
+the other. Two advisory messages guard this. If the formula has no `|` part,
+the inflation equation reuses the outcome covariates; if the `|` part contains
+no covariate absent from the outcome equation, the split rests on functional
+form alone. Both cases fit, but say so:
+
+```{r exclusion, message = TRUE}
+data(bp)
+m_same <- iop(violence ~ loggdppc + disaster | loggdppc + disaster, data = bp, inflate = "bottom")
+```
+
+The published zero-inflated ordered probit of political violence uses the same
+covariates in both equations, so `vignette("iop")` triggers this message
+deliberately; when the design offers a genuine exclusion, use it.
+
+## Estimation
+
+The log-likelihood, its analytic gradient, and the per-observation scores are
+implemented in C++ for every combination of link, inflation, correlation,
+parallel / non-parallel terms, and random intercepts. Every fit column-scales
+the design, runs BFGS with the analytic gradient, and finishes with
+exact-Hessian Newton steps (numerical Jacobian of the analytic gradient) with
+step halving; convergence is declared from the Newton decrement
+\(g'H^{-1}g\), so the optimum is located to machine precision even when
+quasi-Newton progress along a flat ridge has stalled.
+
+### Multi-start and the ordered baseline
+
+The likelihood of an inflated mixture can have several local maxima: a "soft"
+split with modest inflation coefficients and a "sharp" split with steep ones
+can both be stationary points. Every inflated fit is therefore a multi-start.
+The inflation equation is started from a binary model of membership in the
+non-inflated category at several slope scales and signs, from flat high-regime
+values, and from the plain ordered baseline; each start gets a short
+quasi-Newton run, the two best are run to convergence and polished, and the
+best optimum is kept. `$start_logliks` records the log-likelihood reached from
+every start (short-run values for the non-finalists). The Besley--Persson
+zero-inflated ordered probit with the full published specification is a real
+example of two modes:
+
+```{r multistart, message = FALSE}
+m_ziop <- iop(violence ~ loggdppc + parliament + disaster + major_oil + major_primary |
+                loggdppc + parliament + disaster + major_oil + major_primary,
+              data = bp, inflate = "bottom")
+sort(round(m_ziop$start_logliks, 2), decreasing = TRUE)
+```
+
+Several starts reach a local optimum near -1390; the reported fit is the mode
+at -1384.26 (Table 1 of Bagozzi et al. 2015). A spread of several units across
+starts is the signature of multimodality; `start =` lets you add starts of your
+own.
+
+Every inflated fit also fits its plain ordered counterpart first (whose
+log-likelihood is concave) and checks that the inflated fit is not below it:
+the plain model is the limit of the inflated one as the inflation intercept
+tends to infinity, so the inflated log-likelihood can never be lower at a true
+optimum. The baseline is kept in `$loglik_uninflated` and is what
+`inflation_test()` compares against.
+
+### Boundary cases
+
+Some data contain no identifiable inflation process. The fit then drifts
+toward the no-inflation limit -- every regime probability at 1, the inflated
+log-likelihood equal to the ordered baseline -- and is flagged:
+
+```{r boundary, warning = TRUE}
+set.seed(1)
+d0 <- riop(500, beta = c(0.8, -0.5), tau = c(-0.5, 0.7), gamma = c(3.5, 0.1), inflate = "bottom")
+mean(attr(d0, "regime") == 0)                 # no inflated-regime units were drawn
+m0 <- iop(y ~ x1 + x2 | z1, data = d0, inflate = "bottom")
+m0$boundary
+c(inflated = m0$loglik, ordered = m0$loglik_uninflated)
+```
+
+A second boundary has the opposite look: a few observations in the inflated
+category are predicted to be inflated *with certainty* (regime probability
+0) and the rest to be ordered with certainty, so the split is quasi-separated
+and its coefficients run off to infinity (standard errors in the hundreds).
+The flag names that case too, and the remedy is a simpler inflation equation.
+The same `$boundary` flag marks a correlation estimate at \(|\rho| > 0.985\)
+-- report the uncorrelated fit -- and a random-intercept standard deviation at
+zero -- there is no unit heterogeneity in that equation. Very large standard
+errors in the inflation equation without a flag, which `summary()` notes,
+point to near-separation in the split rather than to a boundary.
+
+## Which test for which comparison
+
+| Comparison                                    | Tool                                  | Why                                                                 |
+|-----------------------------------------------|---------------------------------------|---------------------------------------------------------------------|
+| inflated vs plain ordered                     | `inflation_test()`, `vuong()`         | the restriction sits at infinity; no standard LR distribution        |
+| correlated vs uncorrelated inflated probit    | `lr_test()`                           | \(\rho = 0\) is interior; one degree of freedom                      |
+| non-parallel vs parallel terms                | `parallel_test()`, `lr_test()`        | interior restriction                                                |
+| different inflated categories, probit vs logit| `vuong()`, `compare_models()`         | non-nested                                                          |
+
+`vuong()` reports the raw Vuong (1989) statistic and the AIC- and
+BIC-corrected versions, as `pscl::vuong()` does; `lr_test()` refuses pairs
+that differ in link, inflated category, or random-intercept structure.
+
+## Weights, offsets, standard errors
+
+`weights` are prior (survey or frequency) weights entering the log-likelihood
+multiplicatively, `offset` and `offset_inflation` enter the two latent
+equations, and `se` selects analytic (inverse observed information), robust
+(sandwich over observations, or over units for random-intercept fits), or
+cluster-robust standard errors (`cluster =` implies `se = "cluster"`). The
+covariance is formed on the internal scale and mapped to the natural scale by
+the delta method; `vcov(scale = "internal")` returns the former, which the
+delta-method quantities of interest use.
+
+## Validation
+
+The test suite checks the bivariate-normal routine against `pbivnorm` and
+`mvtnorm`, every analytic gradient against numerical differentiation,
+`oprobit()`/`ologit()` against `MASS::polr`, `ordinal::clm`, and
+`VGAM::vglm` (including robust and cluster-robust standard errors via
+`sandwich`), the random-intercept models against `ordinal::clmm`, parameter
+recovery on simulated inflated data, and -- on the bundled data -- the
+published results: Table 1 of Bagozzi, Hill, Moore and Mukherjee (2015) on
+`bp` (ordered probit, ZiOP, ZiOPC, and the second-mode ZiOPC2 log-likelihoods
+and error correlations) and the TiOP/TiOPC log-likelihoods of Bagozzi, Joo and
+Mukherjee (2024) on `pta` and `repression`. Beyond the suite, `iop()`
+reproduces Table 1 and the marginal-effects figures of Bagozzi and Mukherjee
+(2012) on the (non-redistributable) Eurobarometer data, and the original
+likelihood code of each article evaluated at `iop`'s estimates returns `iop`'s
+log-likelihood to machine precision; the scripts are in `data-raw/oracles/`
+in the source repository.
+
+## References
+
+Bagozzi, B.E. and Mukherjee, B. (2012). A mixture model for middle category
+inflation in ordered survey responses. *Political Analysis*, 20, 369-386.
+
+Bagozzi, B.E., Hill, D.W., Moore, W.H. and Mukherjee, B. (2015). Modeling two
+types of peace: The zero-inflated ordered probit (ZiOP) model in conflict
+research. *Journal of Conflict Resolution*, 59, 728-752.
+
+Bagozzi, B.E., Joo, M.M. and Mukherjee, B. (2024). Top-category inflation in
+ordered international relations outcomes. *Foreign Policy Analysis*, 20,
+orae006.
+
+Brooks, R., Harris, M.N. and Spencer, C. (2012). Inflated ordered outcomes.
+*Economics Letters*, 117, 683-686.
+
+Drezner, Z. and Wesolowsky, G.O. (1990). On the computation of the bivariate
+normal integral. *Journal of Statistical Computation and Simulation*, 35,
+101-107.
+
+Genz, A. (2004). Numerical computation of rectangular bivariate and trivariate
+normal and t probabilities. *Statistics and Computing*, 14, 251-260.
+
+Harris, M.N. and Zhao, X. (2007). A zero-inflated ordered probit model, with an
+application to modelling tobacco consumption. *Journal of Econometrics*, 141,
+1073-1099.
+
+Peterson, B. and Harrell, F.E. (1990). Partial proportional odds models for
+ordinal response variables. *Applied Statistics*, 39, 205-217.
+
+Vuong, Q.H. (1989). Likelihood ratio tests for model selection and non-nested
+hypotheses. *Econometrica*, 57, 307-333.
+
+Williams, R. (2006). Generalized ordered logit/partial proportional odds
+models for ordinal dependent variables. *Stata Journal*, 6, 58-82.

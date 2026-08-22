@@ -1,0 +1,94 @@
+url: https://bagozzib.github.io/iop/
+
+template:
+  bootstrap: 5
+  bslib:
+    primary: "#2C3E50"
+
+home:
+  title: "iop: Inflated Ordered Probit and Logit Models"
+  description: >
+    Ordered probit and logit regression for outcomes with an inflated category,
+    with the zero-, middle-, and top-inflated ordered probit, correlated errors,
+    the inflated ordered logit, partial proportional odds, random and fixed
+    effects, and one set of quantities of interest for every model.
+
+navbar:
+  structure:
+    left: [intro, reference, articles, news]
+    right: [search, github]
+  components:
+    intro:
+      text: Get started
+      href: articles/iop.html
+    articles:
+      text: Articles
+      menu:
+        - text: Getting started with iop
+          href: articles/iop.html
+        - text: Predicted probabilities, first differences, and marginal effects
+          href: articles/quantities.html
+        - text: "Panel data: random intercepts, fixed effects, and the Mundlak device"
+          href: articles/panels.html
+        - text: The model, identification, and estimation
+          href: articles/model.html
+
+reference:
+  - title: Package overview
+    contents:
+      - iop-package
+  - title: Estimators
+    desc: >
+      One formula interface (`y ~ x | z`), one class, one set of methods.
+    contents:
+      - ordered
+      - inflated
+  - title: Inference and summaries
+    contents:
+      - summary.iord
+      - vcov.iord
+      - confint.iord
+      - ranef
+  - title: Quantities of interest
+    contents:
+      - predict.iord
+      - first_difference
+      - ame
+      - plot.iop_fd
+  - title: Model comparison
+    contents:
+      - vuong
+      - inflation_test
+      - lr_test
+      - compare_models
+      - parallel_test
+  - title: Panel tools
+    contents:
+      - mundlak
+  - title: Simulation and diagnostics
+    contents:
+      - riop
+      - simulate.iord
+      - residuals.iord
+  - title: broom methods
+    contents:
+      - tidy.iord
+      - glance.iord
+      - augment.iord
+  - title: Data
+    contents:
+      - bp
+      - pta
+      - repression
+
+articles:
+  - title: Using iop
+    navbar: ~
+    contents:
+      - iop
+      - quantities
+      - panels
+      - model
+
+news:
+  one_page: true

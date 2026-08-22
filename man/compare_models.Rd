@@ -23,5 +23,12 @@ d <- riop(500, beta = c(0.8, -0.5), tau = c(-0.6, 0.7), gamma = c(0.3, 1), infla
 compare_models(op = oprobit(y ~ x1 + x2, d), ziop = iop(y ~ x1 + x2 | z1, d, inflate = "bottom"))
 }
 \seealso{
-\code{\link[=vuong]{vuong()}}, \code{\link[=lr_test]{lr_test()}}
+\code{\link[=vuong]{vuong()}}, \code{\link[=lr_test]{lr_test()}}, \code{\link[=glance.iord]{glance.iord()}}
+
+Other model comparison:
+\code{\link[=inflation_test]{inflation_test()}},
+\code{\link[=lr_test]{lr_test()}},
+\code{\link[=parallel_test]{parallel_test()}},
+\code{\link[=vuong]{vuong()}}
 }
+\concept{model comparison}

@@ -28,3 +28,12 @@ m <- iop(y ~ x1 + x2 | z1, d, inflate = "bottom")
 plot(first_difference(m, "x1", -1, 1))
 plot(ame(m))
 }
+\seealso{
+\code{\link[=first_difference]{first_difference()}}, \code{\link[=ame]{ame()}}
+
+Other quantities of interest:
+\code{\link[=ame]{ame()}},
+\code{\link[=first_difference]{first_difference()}},
+\code{\link[=predict.iord]{predict.iord()}}
+}
+\concept{quantities of interest}

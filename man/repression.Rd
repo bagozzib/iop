@@ -45,4 +45,12 @@ m <- iop(repression ~ negxpol * oilrent | dom_media + civil_war,
          data = repression, inflate = "top")
 summary(m)
 }
+\seealso{
+\code{\link[=iop]{iop()}}; \code{vignette("iop")} analyzes these data.
+
+Other datasets:
+\code{\link{bp}},
+\code{\link{pta}}
+}
+\concept{datasets}
 \keyword{datasets}

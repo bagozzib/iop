@@ -5,3 +5,5 @@ src/*.so
 .Rproj.user/
 .Rhistory
 .RData
+docs/
+inst/doc

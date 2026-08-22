@@ -24,3 +24,21 @@ fitted standard deviation of the index. For model checking prefer the
 simulation route: \code{simulate()} feeds \code{DHARMa::createDHARMa()}; see
 \code{\link[=simulate.iord]{simulate.iord()}}.
 }
+\examples{
+data(bp)
+m <- oprobit(violence ~ loggdppc + parliament + disaster, data = bp)
+r <- residuals(m, type = "pearson")
+summary(r)
+## the simulation route, preferred for model checking
+s <- simulate(m, nsim = 5)
+dim(s)
+}
+\seealso{
+\code{\link[=simulate.iord]{simulate.iord()}} for simulated-residual diagnostics with
+\pkg{DHARMa}; \code{\link[=fitted]{fitted()}} for the fitted category probabilities.
+
+Other simulation and diagnostics:
+\code{\link[=riop]{riop()}},
+\code{\link[=simulate.iord]{simulate.iord()}}
+}
+\concept{simulation and diagnostics}

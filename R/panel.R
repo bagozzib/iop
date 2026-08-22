@@ -36,7 +36,10 @@
 #' m <- mundlak(y ~ x1 + x2 | z1, d, unit = "unit")
 #' m$formula
 #' fit <- iop(m$formula, m$data, inflate = "bottom", cluster = "unit")
-#' @seealso [iop()], [oprobit()]
+#' coef(fit)[m$added]                         # unit-mean coefficients
+#' @seealso [iop()], [oprobit()]; the `re`, `fe`, and `cluster` arguments of
+#'   the estimators; [ranef()].
+#' @family panel tools
 #' @export
 mundlak <- function(formula, data, unit, suffix = "_mean") {
   if (!unit %in% names(data)) stop("'unit' must be a column in 'data'.")

@@ -24,3 +24,21 @@ A data frame with one row per parameter: \code{term}, \code{estimate},
 \description{
 Tidy an ordered / inflated ordered fit (broom method)
 }
+\examples{
+if (requireNamespace("broom", quietly = TRUE)) {
+  data(bp)
+  m <- iop(violence ~ loggdppc + disaster | loggdppc + disaster, data = bp, inflate = "bottom")
+  broom::tidy(m, conf.int = TRUE)
+  broom::glance(m)
+  head(broom::augment(m))
+}
+}
+\seealso{
+\code{\link[=summary.iord]{summary.iord()}}; \code{modelsummary::modelsummary()} consumes these
+methods, and \code{texreg::screenreg()} uses the package's \code{extract()} method.
+
+Other broom methods:
+\code{\link[=augment.iord]{augment.iord()}},
+\code{\link[=glance.iord]{glance.iord()}}
+}
+\concept{broom methods}

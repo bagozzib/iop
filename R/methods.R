@@ -27,6 +27,11 @@
 #' d$unit <- rep(1:15, each = 20)
 #' m <- oprobit(y ~ x1 + x2, d, re = "unit", nAGQ = 7)
 #' head(ranef(m))
+#' ## marginal (population-averaged) vs conditional (u = 0) probabilities
+#' head(cbind(predict(m)[, 1], predict(m, type = "prob_conditional")[, 1]), 3)
+#' @seealso The `re`, `re_inflation`, and `nAGQ` arguments of [oprobit()] and
+#'   [iop()]; [predict.iord()] for marginal and conditional probabilities.
+#' @family panel tools
 #' @export
 ranef <- function(object, ...) UseMethod("ranef")
 
@@ -74,6 +79,17 @@ coef.iord <- function(object, ...) object$coefficients
 #'   interest use.
 #' @param ... Unused.
 #' @return A symmetric matrix with dimnames.
+#' @examples
+#' set.seed(1)
+#' d <- riop(500, beta = c(0.8, -0.5), tau = c(-0.6, 0.7), gamma = c(0.3, 1), inflate = "bottom")
+#' m <- iop(y ~ x1 + x2 | z1, d, inflate = "bottom")
+#' round(sqrt(diag(vcov(m))), 3)                   # standard errors on the natural scale
+#' colnames(vcov(m, scale = "internal"))          # the optimizer's parameterization
+#' m_cl <- iop(y ~ x1 + x2 | z1, d, inflate = "bottom", se = "robust")
+#' round(sqrt(diag(vcov(m_cl))), 3)                # sandwich standard errors
+#' @seealso [confint.iord()], [summary.iord()], the `se` and `cluster`
+#'   arguments of [oprobit()] and [iop()].
+#' @family inference methods
 #' @method vcov iord
 #' @export
 vcov.iord <- function(object, scale = c("natural", "internal"), ...) {
@@ -109,6 +125,17 @@ fitted.iord <- function(object, ...) object$fitted.values
 #' @param type `"response"` or `"pearson"`.
 #' @param ... Unused.
 #' @return A numeric vector.
+#' @examples
+#' data(bp)
+#' m <- oprobit(violence ~ loggdppc + parliament + disaster, data = bp)
+#' r <- residuals(m, type = "pearson")
+#' summary(r)
+#' ## the simulation route, preferred for model checking
+#' s <- simulate(m, nsim = 5)
+#' dim(s)
+#' @seealso [simulate.iord()] for simulated-residual diagnostics with
+#'   \pkg{DHARMa}; [fitted()] for the fitted category probabilities.
+#' @family simulation and diagnostics
 #' @method residuals iord
 #' @export
 residuals.iord <- function(object, type = c("response", "pearson"), ...) {
@@ -129,11 +156,30 @@ residuals.iord <- function(object, type = c("response", "pearson"), ...) {
 
 #' Summarize an ordered / inflated ordered fit
 #'
+#' The printed summary shows the outcome equation, the cutpoints, and -- for
+#' inflated models -- the inflation equation (with the observed share of the
+#' inflated category and the mean fitted probability of the ordered regime)
+#' and the error correlation, followed by the random-intercept and
+#' fixed-effect summaries where relevant and the fit statistics. Unit
+#' fixed-effect dummies are counted but not printed (see `coef()`).
+#'
 #' @param object An `"iord"` object.
 #' @param ... Unused.
 #' @return An object of class `"summary.iord"` holding the coefficient table
-#'   (estimate, standard error, z, p) with a `block` attribute separating the
-#'   outcome, cutpoint, inflation, and correlation rows, plus fit statistics.
+#'   (`coefficients`: estimate, standard error, z, p) with a parallel `block`
+#'   vector naming each row's block (`"outcome"`, `"cutpoint"`,
+#'   `"inflation"`, `"rho"`, `"random"`, `"fixed effect"`), plus the fit
+#'   statistics (`loglik`, `aic`, `bic`, `df`, `n`, `se.type`, `converged`).
+#' @examples
+#' data(bp)
+#' m <- iop(violence ~ loggdppc + parliament + disaster | loggdppc + parliament + disaster,
+#'          data = bp, inflate = "bottom")
+#' s <- summary(m)
+#' s
+#' s$coefficients[s$block == "inflation", ]
+#' @seealso [confint.iord()], [vcov.iord()], [tidy.iord()] for a data-frame
+#'   version of the table, [compare_models()].
+#' @family inference methods
 #' @method summary iord
 #' @export
 summary.iord <- function(object, ...) {
@@ -225,6 +271,18 @@ print.summary.iord <- function(x, digits = max(3L, getOption("digits") - 3L), ..
 #' @param level Confidence level (default 0.95).
 #' @param ... Unused.
 #' @return A matrix of lower/upper bounds.
+#' @examples
+#' data(pta)
+#' m <- iop(flexibility ~ depth + democracy + gdp | gdp + democracy, data = pta, inflate = "top")
+#' confint(m)
+#' confint(m, parm = c("depth", "infl_democracy"), level = 0.9)
+#' \donttest{
+#' mc <- iop(flexibility ~ depth + democracy + gdp | gdp + democracy, data = pta,
+#'           inflate = "top", correlated = TRUE)
+#' confint(mc, parm = "rho")                      # formed on the atanh scale
+#' }
+#' @seealso [vcov.iord()], [summary.iord()], [tidy.iord()] (`conf.int = TRUE`).
+#' @family inference methods
 #' @method confint iord
 #' @export
 confint.iord <- function(object, parm, level = 0.95, ...) {
@@ -349,6 +407,24 @@ confint.iord <- function(object, parm, level = 0.95, ...) {
 #' @param ... Unused.
 #' @return A numeric vector, matrix, or factor as described under `type`; with
 #'   `se.fit = TRUE`, a list `fit` / `se.fit`.
+#' @examples
+#' data(bp)
+#' m <- iop(violence ~ loggdppc + parliament + disaster | loggdppc + parliament + disaster,
+#'          data = bp, inflate = "bottom")
+#' head(predict(m), 3)                                  # P(y = j)
+#' head(predict(m, type = "class"), 3)                  # modal category
+#' head(predict(m, type = "prob_outcome"), 3)           # P(y = j | ordered regime)
+#' summary(predict(m, type = "inflated"))               # P(structurally peaceful)
+#' ## posterior probability that an observed "none" is a structural zero
+#' summary(predict(m, type = "posterior")[bp$violence == "none"])
+#' ## covariate profiles, with delta-method standard errors
+#' nd <- data.frame(loggdppc = c(7, 9), parliament = 0, disaster = 0)
+#' predict(m, newdata = nd, se.fit = TRUE)
+#' predict(m, newdata = nd, type = "regime")
+#' @seealso [first_difference()] and [ame()] for changes in these
+#'   probabilities; [fitted()] (the `"prob"` matrix at the estimation data);
+#'   [ranef()] for random-intercept fits.
+#' @family quantities of interest
 #' @method predict iord
 #' @export
 predict.iord <- function(object, newdata = NULL,

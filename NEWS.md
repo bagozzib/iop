@@ -1,4 +1,4 @@
-# iop 0.1.0 (development)
+# iop 0.1.0
 
 First release. `iop` estimates ordered probit and ordered logit models whose
 outcome has an inflated category, together with the plain ordered models, on
@@ -71,7 +71,33 @@ one engine with one set of methods.
   Bagozzi, Joo and Mukherjee 2024), `repression` (Girod, Stewart and Walters
   2018 repression-of-campaigns data, as in the same article's appendix).
 
+## Documentation
+
+* Four vignettes: `vignette("iop")` (getting started), `vignette("quantities")`
+  (predicted probabilities, first differences, average marginal effects,
+  tables, diagnostics), `vignette("panels")` (random intercepts, fixed effects
+  and the jackknife, the Mundlak device, the Monte Carlo), and
+  `vignette("model")` (likelihood, identification, estimation, boundary cases,
+  tests, validation).
+* A package overview page (`?"iop-package"`) indexing every function; examples
+  on every method page; `@family` cross-references between related pages; a
+  pkgdown site configuration (`_pkgdown.yml`) and GitHub Actions workflows for
+  `R CMD check` and the site.
+
 ## Robustness (adversarial pass)
+
+* With `fe =`, a covariate that does not vary within units is refused with a
+  message that names it (it is an exact linear combination of the unit
+  dummies); previously the generic rank check blamed an arbitrary dummy
+  column. The same check applies to the inflation equation with
+  `fe_inflation = TRUE`.
+* The boundary flag distinguishes its two inflation cases in the warning: a
+  split that collapses to the plain ordered model (every regime probability
+  at 1) and a quasi-separated split (a few units at regime probability 0, the
+  rest at 1, coefficients not finite).
+* `fe_correction = "jackknife"` stores the two half-panel coefficient vectors,
+  log-likelihoods, sizes, and dropped-unit counts in `object$jackknife`, so
+  the correction can be inspected before it is reported.
 
 * Formulas with transformed terms (`poly()`, `ns()`, `scale()`, `I()`,
   interactions, expression responses) are built from per-equation model frames

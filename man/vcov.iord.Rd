@@ -23,3 +23,21 @@ A symmetric matrix with dimnames.
 \description{
 Covariance matrix of an ordered / inflated ordered fit
 }
+\examples{
+set.seed(1)
+d <- riop(500, beta = c(0.8, -0.5), tau = c(-0.6, 0.7), gamma = c(0.3, 1), inflate = "bottom")
+m <- iop(y ~ x1 + x2 | z1, d, inflate = "bottom")
+round(sqrt(diag(vcov(m))), 3)                   # standard errors on the natural scale
+colnames(vcov(m, scale = "internal"))          # the optimizer's parameterization
+m_cl <- iop(y ~ x1 + x2 | z1, d, inflate = "bottom", se = "robust")
+round(sqrt(diag(vcov(m_cl))), 3)                # sandwich standard errors
+}
+\seealso{
+\code{\link[=confint.iord]{confint.iord()}}, \code{\link[=summary.iord]{summary.iord()}}, the \code{se} and \code{cluster}
+arguments of \code{\link[=oprobit]{oprobit()}} and \code{\link[=iop]{iop()}}.
+
+Other inference methods:
+\code{\link[=confint.iord]{confint.iord()}},
+\code{\link[=summary.iord]{summary.iord()}}
+}
+\concept{inference methods}

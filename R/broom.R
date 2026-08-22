@@ -13,6 +13,17 @@
 #'   `std.error`, `statistic`, `p.value`, and `component` (one of `"outcome"`,
 #'   `"cutpoint"`, `"inflation"`, `"rho"`); inflation terms keep their
 #'   `infl_` prefix so both equations' terms stay distinct in tables.
+#' @examples
+#' if (requireNamespace("broom", quietly = TRUE)) {
+#'   data(bp)
+#'   m <- iop(violence ~ loggdppc + disaster | loggdppc + disaster, data = bp, inflate = "bottom")
+#'   broom::tidy(m, conf.int = TRUE)
+#'   broom::glance(m)
+#'   head(broom::augment(m))
+#' }
+#' @seealso [summary.iord()]; `modelsummary::modelsummary()` consumes these
+#'   methods, and `texreg::screenreg()` uses the package's `extract()` method.
+#' @family broom methods
 #' @exportS3Method broom::tidy
 tidy.iord <- function(x, conf.int = FALSE, conf.level = 0.95, ...) {
   s <- summary(x)
@@ -33,6 +44,8 @@ tidy.iord <- function(x, conf.int = FALSE, conf.level = 0.95, ...) {
 #' @return A one-row data frame: `logLik`, `AIC`, `BIC`, `df`, `nobs`, and for
 #'   inflated models `inflate` (the category) and `share_inflated` (its
 #'   observed share).
+#' @seealso [compare_models()] for several fits side by side.
+#' @family broom methods
 #' @exportS3Method broom::glance
 glance.iord <- function(x, ...) {
   out <- data.frame(logLik = x$loglik, AIC = -2 * x$loglik + 2 * x$df, BIC = -2 * x$loglik + log(x$n) * x$df,
@@ -48,6 +61,8 @@ glance.iord <- function(x, ...) {
 #' @param ... Unused.
 #' @return The estimation data with `.fitted` (the modal category), `.prob_<level>`
 #'   columns, and for inflated models `.regime` (fitted \eqn{P(s = 1)}).
+#' @seealso [predict.iord()] for the full set of prediction types.
+#' @family broom methods
 #' @exportS3Method broom::augment
 augment.iord <- function(x, ...) {
   d <- x$data

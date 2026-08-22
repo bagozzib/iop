@@ -40,3 +40,12 @@ m <- iop(y ~ x1 + x2 | z1, data = d, inflate = "bottom")
 s <- simulate(m, nsim = 3)
 table(s$sim_1)
 }
+\seealso{
+\code{\link[=residuals.iord]{residuals.iord()}}, \code{\link[=riop]{riop()}} for drawing from a chosen
+data-generating process, \code{\link[=predict.iord]{predict.iord()}}.
+
+Other simulation and diagnostics:
+\code{\link[=residuals.iord]{residuals.iord()}},
+\code{\link[=riop]{riop()}}
+}
+\concept{simulation and diagnostics}

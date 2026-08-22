@@ -26,7 +26,17 @@ inflation equation is unchanged.
 set.seed(1)
 d <- riop(700, beta = c(0.8, -0.5), tau = c(-0.6, 0.4, 1.3))
 parallel_test(ologit(y ~ x1 + x2, d))
+## automatic relaxation: the steps are stored on the fit
+m_auto <- ologit(y ~ x1 + x2, d, parallel = "auto")
+m_auto$autofit$relaxed
 }
 \seealso{
 \code{\link[=lr_test]{lr_test()}}, the \code{parallel} argument of \code{\link[=oprobit]{oprobit()}}
+
+Other model comparison:
+\code{\link[=compare_models]{compare_models()}},
+\code{\link[=inflation_test]{inflation_test()}},
+\code{\link[=lr_test]{lr_test()}},
+\code{\link[=vuong]{vuong()}}
 }
+\concept{model comparison}

@@ -28,4 +28,14 @@ d <- riop(300, beta = c(0.8, -0.5), tau = c(-0.5, 0.7))
 d$unit <- rep(1:15, each = 20)
 m <- oprobit(y ~ x1 + x2, d, re = "unit", nAGQ = 7)
 head(ranef(m))
+## marginal (population-averaged) vs conditional (u = 0) probabilities
+head(cbind(predict(m)[, 1], predict(m, type = "prob_conditional")[, 1]), 3)
 }
+\seealso{
+The \code{re}, \code{re_inflation}, and \code{nAGQ} arguments of \code{\link[=oprobit]{oprobit()}} and
+\code{\link[=iop]{iop()}}; \code{\link[=predict.iord]{predict.iord()}} for marginal and conditional probabilities.
+
+Other panel tools:
+\code{\link[=mundlak]{mundlak()}}
+}
+\concept{panel tools}

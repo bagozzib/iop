@@ -71,6 +71,7 @@ d <- riop(600, beta = c(0.8, -0.5), tau = c(-0.6, 0.7), gamma = c(0.3, 1), infla
 m <- iop(y ~ x1 + x2 | z1, d, inflate = "bottom")
 first_difference(m, "x1", from = -1, to = 1)
 first_difference(m, "z1", from = -1, to = 1, stage = "inflation", average = TRUE)
+plot(first_difference(m, "x1", from = -1, to = 1))
 }
 \references{
 King, G., Tomz, M. and Wittenberg, J. (2000). Making the most of
@@ -78,5 +79,12 @@ statistical analyses: improving interpretation and presentation.
 \emph{American Journal of Political Science}, 44, 347-361.
 }
 \seealso{
+\code{\link[=predict.iord]{predict.iord()}}, \code{\link[=ame]{ame()}} for average marginal effects of every
+covariate, \code{\link[=plot.iop_fd]{plot.iop_fd()}}.
+
+Other quantities of interest:
+\code{\link[=ame]{ame()}},
+\code{\link[=plot.iop_fd]{plot.iop_fd()}},
 \code{\link[=predict.iord]{predict.iord()}}
 }
+\concept{quantities of interest}

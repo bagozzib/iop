@@ -1,15 +1,18 @@
 ---
-title: "Inflated ordered probit and logit models with iop"
+title: "Getting started with iop"
 author: "Benjamin E. Bagozzi"
-output: rmarkdown::html_vignette
+output:
+  rmarkdown::html_vignette:
+    toc: true
 vignette: >
-  %\VignetteIndexEntry{Inflated ordered probit and logit models with iop}
+  %\VignetteIndexEntry{Getting started with iop}
   %\VignetteEngine{knitr::rmarkdown}
   %\VignetteEncoding{UTF-8}
 ---
 
 ```{r setup, include = FALSE}
-knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 6, fig.height = 4)
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 6, fig.height = 4,
+                      message = FALSE)
 ```
 
 ## The problem
@@ -33,36 +36,61 @@ logit (`iol()`) links, optional correlated errors, random intercepts, and the
 same methods as the plain ordered models (`oprobit()`, `ologit()`) it also
 provides.
 
+## Four estimators, one interface
+
+| Function    | Model                                   | Extras                                   |
+|-------------|-----------------------------------------|------------------------------------------|
+| `oprobit()` | ordered probit                          | `parallel =` (partial proportional odds) |
+| `ologit()`  | ordered logit                           | `parallel =`                             |
+| `iop()`     | inflated ordered probit (any category)  | `correlated = TRUE` (ZiOPC/MiOPC/TiOPC)  |
+| `iol()`     | inflated ordered logit (any category)   |                                          |
+
+All four accept the same formula, `y ~ x1 + x2 | z1 + z2`, where the part after
+the `|` is the inflation equation (it always has an intercept), plus `weights`,
+`offset`, `re =` (random intercepts), `fe =` (unit fixed effects), and
+`se = "analytic" | "robust" | "cluster"`. They return one class, `"iord"`, so
+every method below works identically on every model.
+
 ## Zero inflation: political violence
+
+The `bp` data (Besley and Persson 2009, as analyzed by Bagozzi, Hill, Moore and
+Mukherjee 2015) record whether a country-year saw no political violence,
+repression, or civil war.
 
 ```{r bp}
 library(iop)
 data(bp)
-table(bp$violence)
+round(prop.table(table(bp$violence)), 3)
 ```
 
 The bottom category holds 72 percent of country-years. Fit the plain ordered
-probit and the zero-inflated ordered probit; the inflation equation goes after
-the `|`:
+probit and the zero-inflated ordered probit (the published specification uses
+the same covariates in both equations):
 
 ```{r bp-fit}
-f <- violence ~ loggdppc + parliament + disaster + major_oil + major_primary |
+f_op   <- violence ~ loggdppc + parliament + disaster + major_oil + major_primary
+f_ziop <- violence ~ loggdppc + parliament + disaster + major_oil + major_primary |
   loggdppc + parliament + disaster + major_oil + major_primary
-m_op   <- oprobit(violence ~ loggdppc + parliament + disaster + major_oil + major_primary, data = bp)
-m_ziop <- iop(f, data = bp, inflate = "bottom")
+m_op   <- oprobit(f_op, data = bp)
+m_ziop <- iop(f_ziop, data = bp, inflate = "bottom")
 summary(m_ziop)
 ```
 
 The inflation coefficients predict the probability of the **ordered regime**
-(positive = more likely to be a country at risk of violence, less likely to be
-structurally peaceful); `predict(type = "inflated")` returns the complementary
-probability.
+-- positive means more likely to be a country at risk of violence, less likely
+to be structurally peaceful -- and `predict(type = "inflated")` returns the
+complementary probability. The split sharpens the outcome equation: GDP per
+capita, a strong predictor in the plain model, now works through the split
+(richer countries are more likely to be structurally peaceful) rather than
+through the ordered stage.
 
-Is the inflation stage needed? The plain model is the limit of the inflated one
-as the inflation intercept goes to infinity -- a point outside the parameter
-space -- so the usual likelihood-ratio test does not apply. `inflation_test()`
-refits the plain model internally and reports the Vuong test with its AIC and
-BIC corrections, together with the information criteria:
+### Is the inflation stage needed?
+
+The plain model is the limit of the inflated one as the inflation intercept
+goes to infinity -- a point outside the parameter space -- so the usual
+likelihood-ratio test does not apply. `inflation_test()` refits the plain
+model internally and reports the Vuong test with its AIC and BIC corrections,
+together with the information criteria:
 
 ```{r bp-test}
 inflation_test(m_ziop)
@@ -90,19 +118,44 @@ first_difference(m_ziop, "loggdppc", from = 7, to = 9)
 first_difference(m_ziop, "loggdppc", from = 7, to = 9, stage = "inflation")
 ```
 
+`vignette("quantities")` covers predictions on covariate profiles, standard
+errors for predicted probabilities, average marginal effects, plots, and
+regression tables.
+
 ### Correlated errors
 
-`correlated = TRUE` estimates the correlation between the two latent equations'
-errors (the ZiOPC model). The correlated fit starts from the uncorrelated
-solution and nests it, so a likelihood-ratio test of `rho = 0` is standard:
+`correlated = TRUE` estimates the correlation between the two latent
+equations' errors (the ZiOPC model). The correlated fit starts from the
+uncorrelated solution and nests it, so a likelihood-ratio test of `rho = 0` is
+standard:
 
 ```{r bp-corr}
-m_ziopc <- iop(f, data = bp, inflate = "bottom", correlated = TRUE)
+m_ziopc <- iop(f_ziop, data = bp, inflate = "bottom", correlated = TRUE)
 coef(m_ziopc)["rho"]
+confint(m_ziopc, parm = "rho")
 lr_test(m_ziop, m_ziopc)
 ```
 
+## The logit versions
+
+`ologit()` and `iol()` are the logit counterparts, with the same formula and
+methods (there is no correlated-errors option for the logit link, which has no
+canonical bivariate form). Because all four models share one engine, their
+fit statistics are directly comparable:
+
+```{r bp-logit}
+m_ol   <- ologit(f_op, data = bp)
+m_ziol <- iol(f_ziop, data = bp, inflate = "bottom")
+compare_models(op = m_op, ziop = m_ziop, ol = m_ol, ziol = m_ziol)
+```
+
 ## Top inflation: escape-flexibility provisions
+
+Any category can be inflated. The `pta` data (Baccini, Dur and Elsig 2015, as
+analyzed by Bagozzi, Joo and Mukherjee 2024) count the escape-flexibility
+provisions in 559 preferential trade agreements; the top category -- all four
+provisions -- holds 46 percent of agreements and mixes step-by-step
+insurance-seekers with members that adopt maximum flexibility at once:
 
 ```{r pta}
 data(pta)
@@ -113,45 +166,60 @@ m_tiop <- iop(flexibility ~ depth * democracy + gdp + gdppc + trade + gattwto + 
 summary(m_tiop)
 ```
 
-Any category can be inflated: `inflate` takes `"bottom"`, `"middle"` (odd
-number of categories), `"top"`, or a category label.
+Here the inflation equation contains covariates that are also in the outcome
+equation, but the outcome equation has covariates the inflation equation lacks,
+so the split is not identified by functional form alone. The `repression` data
+(Girod, Stewart and Walters 2018, the appendix application of the same article)
+are a second top-inflated example:
 
-## Diagnostics and tables
-
-`simulate()` draws replicate responses from the fitted model, which feeds
-DHARMa's simulated-residual diagnostics:
-
-```{r dharma, eval = requireNamespace("DHARMa", quietly = TRUE)}
-sims <- simulate(m_ziop, nsim = 200)
-res <- DHARMa::createDHARMa(simulatedResponse = as.matrix(sims), observedResponse = m_ziop$y,
-                            fittedPredictedResponse = as.numeric(fitted(m_ziop) %*% (0:2)),
-                            integerResponse = TRUE)
-plot(res)
+```{r repression}
+data(repression)
+m_rep <- iop(repression ~ negxpol * oilrent | dom_media + civil_war,
+             data = repression, inflate = "top")
+inflation_test(m_rep)$vuong
 ```
 
-broom and texreg methods are registered, so `modelsummary::modelsummary()`
-and `texreg::screenreg()` work out of the box:
+## Middle inflation: a survey example
 
-```{r tables, eval = requireNamespace("broom", quietly = TRUE)}
-head(broom::tidy(m_ziop))
-```
+The middle-inflated model of Bagozzi and Mukherjee (2012) treats the middle
+category of an attitude scale as a mixture of genuine neutrals and
+non-responders. The Eurobarometer data of that article cannot be redistributed,
+so here is a simulated version with `riop()`, which draws from the package's own
+data-generating process:
 
-## Panels: random intercepts, fixed effects, Mundlak
-
-`re = "unit"` adds a unit random intercept (adaptive Gauss--Hermite
-quadrature) to any of the four models; `fe = "unit"` adds unit dummies (with a
-warning about incidental-parameters bias in short panels); `mundlak()` adds
-unit means of the covariates (correlated random effects). Cluster-robust
-standard errors are available throughout via `cluster =`.
-
-```{r panel}
+```{r middle}
 set.seed(1)
-d <- riop(1500, beta = c(0.8, -0.5), tau = c(-0.5, 0.7), gamma = c(0.4, 1), inflate = "bottom")
-d$unit <- rep(1:50, each = 30)
-m_re <- iop(y ~ x1 + x2 | z1, d, inflate = "bottom", re = "unit", nAGQ = 9)
-coef(m_re)[c("x1", "x2", "sigma_u")]
-head(ranef(m_re), 3)
+d <- riop(1000, beta = c(0.8, -0.5), tau = c(-0.8, 0.8), gamma = c(0.2, 1),
+          inflate = "middle", labels = c("disagree", "neutral", "agree"))
+table(d$y)
+m_miop <- iop(y ~ x1 + x2 | z1, data = d, inflate = "middle")
+m_miop
 ```
+
+The true values are `beta = (0.8, -0.5)`, cutpoints `(-0.8, 0.8)`, and
+inflation coefficients `(0.2, 1)`. The posterior probability that an observed
+"neutral" is a non-response rather than a genuine neutral is
+`predict(type = "posterior")`:
+
+```{r middle-post}
+summary(predict(m_miop, type = "posterior")[d$y == "neutral"])
+```
+
+`inflate` takes `"bottom"`, `"middle"` (odd number of categories), `"top"`, or
+a category label (`inflate = "neutral"` here), so any single category can be
+inflated.
+
+## Where next
+
+* `vignette("quantities")` -- predicted probabilities with standard errors,
+  first differences, average marginal effects, plots, regression tables
+  (broom, modelsummary, texreg), and simulated-residual diagnostics.
+* `vignette("panels")` -- random intercepts, unit fixed effects and the
+  split-panel jackknife, the Mundlak device, cluster-robust standard errors,
+  and the package's Monte Carlo on short panels.
+* `vignette("model")` -- the likelihood, the sign conventions, identification
+  and exclusion restrictions, multi-start estimation and boundary cases, the
+  Vuong test, partial proportional odds, and how the package was validated.
 
 ## References
 
@@ -165,6 +233,17 @@ research. *Journal of Conflict Resolution*, 59, 728-752.
 Bagozzi, B.E., Joo, M.M. and Mukherjee, B. (2024). Top-category inflation in
 ordered international relations outcomes. *Foreign Policy Analysis*, 20,
 orae006.
+
+Baccini, L., Dur, A. and Elsig, M. (2015). The politics of trade agreement
+design: Revisiting the depth-flexibility nexus. *International Studies
+Quarterly*, 59, 765-775.
+
+Besley, T. and Persson, T. (2009). Repression or civil war? *American Economic
+Review: Papers and Proceedings*, 99, 292-297.
+
+Girod, D.M., Stewart, M.A. and Walters, M.R. (2018). Mass protests and the
+resource curse: The politics of demobilization in rentier autocracies.
+*Conflict Management and Peace Science*, 35, 503-522.
 
 Harris, M.N. and Zhao, X. (2007). A zero-inflated ordered probit model, with an
 application to modelling tobacco consumption. *Journal of Econometrics*, 141,

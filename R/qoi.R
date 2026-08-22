@@ -93,7 +93,10 @@
 #' m <- iop(y ~ x1 + x2 | z1, d, inflate = "bottom")
 #' first_difference(m, "x1", from = -1, to = 1)
 #' first_difference(m, "z1", from = -1, to = 1, stage = "inflation", average = TRUE)
-#' @seealso [predict.iord()]
+#' plot(first_difference(m, "x1", from = -1, to = 1))
+#' @seealso [predict.iord()], [ame()] for average marginal effects of every
+#'   covariate, [plot.iop_fd()].
+#' @family quantities of interest
 #' @export
 first_difference <- function(object, var, from, to, newdata = NULL, average = FALSE,
                              stage = c("both", "outcome", "inflation"), ci = c("delta", "sim", "none"),

@@ -18,3 +18,11 @@ columns, and for inflated models \code{.regime} (fitted \eqn{P(s = 1)}).
 \description{
 Augment data with fitted classes and regime probabilities (broom method)
 }
+\seealso{
+\code{\link[=predict.iord]{predict.iord()}} for the full set of prediction types.
+
+Other broom methods:
+\code{\link[=glance.iord]{glance.iord()}},
+\code{\link[=tidy.iord]{tidy.iord()}}
+}
+\concept{broom methods}

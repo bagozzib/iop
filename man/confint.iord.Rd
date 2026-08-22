@@ -23,3 +23,22 @@ Wald intervals from the fitted covariance matrix. The interval for \code{rho}
 is formed on the \eqn{\tanh^{-1}} scale and transformed back, so it
 respects the (-1, 1) bounds.
 }
+\examples{
+data(pta)
+m <- iop(flexibility ~ depth + democracy + gdp | gdp + democracy, data = pta, inflate = "top")
+confint(m)
+confint(m, parm = c("depth", "infl_democracy"), level = 0.9)
+\donttest{
+mc <- iop(flexibility ~ depth + democracy + gdp | gdp + democracy, data = pta,
+          inflate = "top", correlated = TRUE)
+confint(mc, parm = "rho")                      # formed on the atanh scale
+}
+}
+\seealso{
+\code{\link[=vcov.iord]{vcov.iord()}}, \code{\link[=summary.iord]{summary.iord()}}, \code{\link[=tidy.iord]{tidy.iord()}} (\code{conf.int = TRUE}).
+
+Other inference methods:
+\code{\link[=summary.iord]{summary.iord()}},
+\code{\link[=vcov.iord]{vcov.iord()}}
+}
+\concept{inference methods}

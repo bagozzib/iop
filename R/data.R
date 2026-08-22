@@ -29,6 +29,9 @@
 #' @name bp
 #' @usage data(bp)
 #' @keywords datasets
+#' @seealso [iop()]; `vignette("iop")` and `vignette("quantities")` analyze
+#'   these data.
+#' @family datasets
 #' @examples
 #' data(bp)
 #' table(bp$violence)
@@ -77,6 +80,9 @@ NULL
 #' @name pta
 #' @usage data(pta)
 #' @keywords datasets
+#' @seealso [iop()]; `vignette("iop")` and `vignette("model")` analyze these
+#'   data.
+#' @family datasets
 #' @examples
 #' data(pta)
 #' table(pta$flexibility)
@@ -118,6 +124,8 @@ NULL
 #' @name repression
 #' @usage data(repression)
 #' @keywords datasets
+#' @seealso [iop()]; `vignette("iop")` analyzes these data.
+#' @family datasets
 #' @examples
 #' data(repression)
 #' table(repression$repression)

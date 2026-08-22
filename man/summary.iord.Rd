@@ -13,9 +13,33 @@
 }
 \value{
 An object of class \code{"summary.iord"} holding the coefficient table
-(estimate, standard error, z, p) with a \code{block} attribute separating the
-outcome, cutpoint, inflation, and correlation rows, plus fit statistics.
+(\code{coefficients}: estimate, standard error, z, p) with a parallel \code{block}
+vector naming each row's block (\code{"outcome"}, \code{"cutpoint"},
+\code{"inflation"}, \code{"rho"}, \code{"random"}, \code{"fixed effect"}), plus the fit
+statistics (\code{loglik}, \code{aic}, \code{bic}, \code{df}, \code{n}, \code{se.type}, \code{converged}).
 }
 \description{
-Summarize an ordered / inflated ordered fit
+The printed summary shows the outcome equation, the cutpoints, and -- for
+inflated models -- the inflation equation (with the observed share of the
+inflated category and the mean fitted probability of the ordered regime)
+and the error correlation, followed by the random-intercept and
+fixed-effect summaries where relevant and the fit statistics. Unit
+fixed-effect dummies are counted but not printed (see \code{coef()}).
 }
+\examples{
+data(bp)
+m <- iop(violence ~ loggdppc + parliament + disaster | loggdppc + parliament + disaster,
+         data = bp, inflate = "bottom")
+s <- summary(m)
+s
+s$coefficients[s$block == "inflation", ]
+}
+\seealso{
+\code{\link[=confint.iord]{confint.iord()}}, \code{\link[=vcov.iord]{vcov.iord()}}, \code{\link[=tidy.iord]{tidy.iord()}} for a data-frame
+version of the table, \code{\link[=compare_models]{compare_models()}}.
+
+Other inference methods:
+\code{\link[=confint.iord]{confint.iord()}},
+\code{\link[=vcov.iord]{vcov.iord()}}
+}
+\concept{inference methods}

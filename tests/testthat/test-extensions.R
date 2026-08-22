@@ -86,5 +86,11 @@ test_that("split-panel jackknife for fixed effects reduces the incidental-parame
   expect_lt(abs(coef(mj)[["x1"]] - 0.8), abs(coef(m0)[["x1"]] - 0.8))     # corrected closer to the truth
   expect_true(all(is.finite(sqrt(diag(vcov(mj))))))
   expect_true(all(abs(rowSums(fitted(mj)) - 1) < 1e-10))
+  ## the half-panel fits are stored for inspection and reproduce the correction
+  hc <- mj$jackknife$half_coefficients
+  expect_equal(dim(hc), c(2L, length(setdiff(names(coef(mj)), names(coef(mj))[mj$fe_index]))))
+  expect_equal(unname(coef(mj)[c("x1", "x2")]),
+               unname(2 * mj$coefficients_uncorrected[c("x1", "x2")] - colMeans(hc[, c("x1", "x2")])), tolerance = 1e-10)
+  expect_equal(length(mj$jackknife$half_logliks), 2L)
   expect_error(oprobit(y ~ x1 + x2, d, fe_correction = "jackknife"), "requires 'fe'")
 })

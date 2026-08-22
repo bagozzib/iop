@@ -41,6 +41,7 @@ d$unit <- rep(1:30, each = 20)
 m <- mundlak(y ~ x1 + x2 | z1, d, unit = "unit")
 m$formula
 fit <- iop(m$formula, m$data, inflate = "bottom", cluster = "unit")
+coef(fit)[m$added]                         # unit-mean coefficients
 }
 \references{
 Mundlak, Y. (1978). On the pooling of time series and cross
@@ -48,5 +49,10 @@ section data. \emph{Econometrica}, 46, 69-85. Wooldridge, J.M. (2010).
 \emph{Econometric Analysis of Cross Section and Panel Data}, 2nd ed.
 }
 \seealso{
-\code{\link[=iop]{iop()}}, \code{\link[=oprobit]{oprobit()}}
+\code{\link[=iop]{iop()}}, \code{\link[=oprobit]{oprobit()}}; the \code{re}, \code{fe}, and \code{cluster} arguments of
+the estimators; \code{\link[=ranef]{ranef()}}.
+
+Other panel tools:
+\code{\link[=ranef]{ranef()}}
 }
+\concept{panel tools}

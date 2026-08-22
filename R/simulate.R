@@ -39,7 +39,12 @@
 #' d <- riop(500, beta = c(1, -0.5), tau = c(-0.5, 0.8), gamma = c(0.3, 1), inflate = "bottom")
 #' table(d$y)
 #' mean(attr(d, "regime") == 0)         # share of inflated-regime units
-#' @seealso [iop()], [simulate.iord()]
+#' ## a middle-inflated logit process with labelled categories
+#' d2 <- riop(500, beta = c(0.8, -0.5), tau = c(-0.8, 0.8), gamma = c(0.2, 1),
+#'            inflate = "middle", link = "logit", labels = c("disagree", "neutral", "agree"))
+#' table(d2$y)
+#' @seealso [iop()], [iol()], [simulate.iord()]
+#' @family simulation and diagnostics
 #' @export
 riop <- function(n, beta, tau, gamma = NULL, inflate = NULL, rho = 0, link = c("probit", "logit"),
                  X = NULL, Z = NULL, labels = NULL) {
@@ -111,6 +116,9 @@ riop <- function(n, beta, tau, gamma = NULL, inflate = NULL, rho = 0, link = c("
 #' m <- iop(y ~ x1 + x2 | z1, data = d, inflate = "bottom")
 #' s <- simulate(m, nsim = 3)
 #' table(s$sim_1)
+#' @seealso [residuals.iord()], [riop()] for drawing from a chosen
+#'   data-generating process, [predict.iord()].
+#' @family simulation and diagnostics
 #' @method simulate iord
 #' @export
 simulate.iord <- function(object, nsim = 1, seed = NULL, ...) {

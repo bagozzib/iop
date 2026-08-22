@@ -64,7 +64,16 @@ first element of \code{gamma}), unless \code{X} / \code{Z} matrices are supplied
 d <- riop(500, beta = c(1, -0.5), tau = c(-0.5, 0.8), gamma = c(0.3, 1), inflate = "bottom")
 table(d$y)
 mean(attr(d, "regime") == 0)         # share of inflated-regime units
+## a middle-inflated logit process with labelled categories
+d2 <- riop(500, beta = c(0.8, -0.5), tau = c(-0.8, 0.8), gamma = c(0.2, 1),
+           inflate = "middle", link = "logit", labels = c("disagree", "neutral", "agree"))
+table(d2$y)
 }
 \seealso{
-\code{\link[=iop]{iop()}}, \code{\link[=simulate.iord]{simulate.iord()}}
+\code{\link[=iop]{iop()}}, \code{\link[=iol]{iol()}}, \code{\link[=simulate.iord]{simulate.iord()}}
+
+Other simulation and diagnostics:
+\code{\link[=residuals.iord]{residuals.iord()}},
+\code{\link[=simulate.iord]{simulate.iord()}}
 }
+\concept{simulation and diagnostics}

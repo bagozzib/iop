@@ -19,3 +19,11 @@ observed share).
 \description{
 Glance at an ordered / inflated ordered fit (broom method)
 }
+\seealso{
+\code{\link[=compare_models]{compare_models()}} for several fits side by side.
+
+Other broom methods:
+\code{\link[=augment.iord]{augment.iord()}},
+\code{\link[=tidy.iord]{tidy.iord()}}
+}
+\concept{broom methods}

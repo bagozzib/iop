@@ -62,3 +62,29 @@ A numeric vector, matrix, or factor as described under \code{type}; with
 \description{
 Predictions from an ordered / inflated ordered fit
 }
+\examples{
+data(bp)
+m <- iop(violence ~ loggdppc + parliament + disaster | loggdppc + parliament + disaster,
+         data = bp, inflate = "bottom")
+head(predict(m), 3)                                  # P(y = j)
+head(predict(m, type = "class"), 3)                  # modal category
+head(predict(m, type = "prob_outcome"), 3)           # P(y = j | ordered regime)
+summary(predict(m, type = "inflated"))               # P(structurally peaceful)
+## posterior probability that an observed "none" is a structural zero
+summary(predict(m, type = "posterior")[bp$violence == "none"])
+## covariate profiles, with delta-method standard errors
+nd <- data.frame(loggdppc = c(7, 9), parliament = 0, disaster = 0)
+predict(m, newdata = nd, se.fit = TRUE)
+predict(m, newdata = nd, type = "regime")
+}
+\seealso{
+\code{\link[=first_difference]{first_difference()}} and \code{\link[=ame]{ame()}} for changes in these
+probabilities; \code{\link[=fitted]{fitted()}} (the \code{"prob"} matrix at the estimation data);
+\code{\link[=ranef]{ranef()}} for random-intercept fits.
+
+Other quantities of interest:
+\code{\link[=ame]{ame()}},
+\code{\link[=first_difference]{first_difference()}},
+\code{\link[=plot.iop_fd]{plot.iop_fd()}}
+}
+\concept{quantities of interest}

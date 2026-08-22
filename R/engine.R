@@ -488,6 +488,20 @@
   if (any(const_col))
     stop("Constant covariate(s) in the outcome equation: ", paste(colnames(Xfull)[const_col], collapse = ", "),
          ". The ordered model has no intercept (the cutpoints absorb it), so a constant term is not identified.")
+  ## with unit fixed effects, a covariate that never varies within a unit is an
+  ## exact linear combination of the dummies; name it rather than letting the
+  ## rank check below blame an arbitrary dummy column
+  if (has_fe) {
+    fe_cols <- asg == match(fe, tl)
+    uf_est <- data_est[[fe]]
+    tiv <- vapply(which(!fe_cols), function(j)
+      all(tapply(Xfull[, j], uf_est, function(v) max(v) - min(v)) < 1e-12), logical(1))
+    if (any(tiv))
+      stop("Covariate(s) ", paste(colnames(Xfull)[!fe_cols][tiv], collapse = ", "),
+           " do not vary within the units of '", fe, "' on the estimation rows and are collinear with the unit ",
+           "fixed effects. Drop them from the outcome equation, or keep them with re = \"", fe,
+           "\" or mundlak() instead of fe =.")
+  }
   if (qr(Xfull)$rank < ncol(Xfull))
     stop("The outcome design matrix is rank deficient (collinear covariates): ",
          paste(colnames(Xfull)[-qr(Xfull)$pivot[seq_len(qr(Xfull)$rank)]], collapse = ", "), ".")
@@ -513,6 +527,17 @@
     tz <- attr(mfz, "terms")
     Z <- stats::model.matrix(tz, mfz)
     if (nrow(Z) != n) stop("internal: inflation design rows do not match the response.")
+    if (fe_inflation) {
+      asgz <- attr(Z, "assign"); tlz <- attr(tz, "term.labels")
+      fz_cols <- asgz == 0L | asgz == match(fe, tlz)
+      uf_est <- data_est[[fe]]
+      tivz <- vapply(which(!fz_cols), function(j)
+        all(tapply(Z[, j], uf_est, function(v) max(v) - min(v)) < 1e-12), logical(1))
+      if (any(tivz))
+        stop("Covariate(s) ", paste(colnames(Z)[!fz_cols][tivz], collapse = ", "),
+             " do not vary within the units of '", fe, "' on the estimation rows and are collinear with the ",
+             "inflation-equation fixed effects. Drop them from the inflation equation or do not use fe_inflation = TRUE.")
+    }
     if (ncol(Z) && qr(Z)$rank < ncol(Z))
       stop("The inflation design matrix is rank deficient (collinear or constant covariates): ",
            paste(colnames(Z)[-qr(Z)$pivot[seq_len(qr(Z)$rank)]], collapse = ", "), ".")
@@ -625,7 +650,10 @@
     q_hat <- if (link == "probit") stats::pnorm(a_hat) else stats::plogis(a_hat)
     if (all(q_hat < 1e-6 | q_hat > 1 - 1e-6)) {
       boundary <- TRUE
-      boundary_msg <- c(boundary_msg, "the inflation equation is degenerate (regime probabilities at 0/1 for every unit): the data show no separate inflation process and the fit collapses toward the plain ordered model")
+      n0 <- sum(q_hat < 1e-6)
+      boundary_msg <- c(boundary_msg, if (n0 == 0L)
+        "the inflation equation is degenerate (regime probabilities at 1 for every unit): the data show no separate inflation process and the fit collapses toward the plain ordered model"
+        else sprintf("the inflation equation separates the sample perfectly (%d unit%s at P(ordered regime) = 0, the rest at 1): the split is quasi-separated and its coefficients are not finite; simplify the inflation equation", n0, if (n0 == 1L) "" else "s"))
     }
   }
   if (correlated && abs(tanh(theta[idx$rho])) > 0.985) {

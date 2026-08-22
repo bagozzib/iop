@@ -27,5 +27,12 @@ d <- riop(500, beta = c(0.8, -0.5), tau = c(-0.6, 0.7))
 lr_test(ologit(y ~ x1 + x2, d), ologit(y ~ x1 + x2, d, parallel = FALSE))
 }
 \seealso{
-\code{\link[=vuong]{vuong()}}, \code{\link[=compare_models]{compare_models()}}
+\code{\link[=vuong]{vuong()}}, \code{\link[=compare_models]{compare_models()}}, \code{\link[=parallel_test]{parallel_test()}}
+
+Other model comparison:
+\code{\link[=compare_models]{compare_models()}},
+\code{\link[=inflation_test]{inflation_test()}},
+\code{\link[=parallel_test]{parallel_test()}},
+\code{\link[=vuong]{vuong()}}
 }
+\concept{model comparison}

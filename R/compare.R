@@ -34,6 +34,7 @@
 #' d <- riop(600, beta = c(0.8, -0.5), tau = c(-0.6, 0.7), gamma = c(0.3, 1), inflate = "bottom")
 #' vuong(iop(y ~ x1 + x2 | z1, d, inflate = "bottom"), oprobit(y ~ x1 + x2, d))
 #' @seealso [inflation_test()], [lr_test()], [compare_models()]
+#' @family model comparison
 #' @export
 vuong <- function(m1, m2) {
   if (!inherits(m1, "iord") || !inherits(m2, "iord")) stop("'m1' and 'm2' must be fitted iop-package models.")
@@ -79,7 +80,8 @@ print.vuong <- function(x, digits = 3, ...) {
 #' set.seed(4)
 #' d <- riop(500, beta = c(0.8, -0.5), tau = c(-0.6, 0.7))
 #' lr_test(ologit(y ~ x1 + x2, d), ologit(y ~ x1 + x2, d, parallel = FALSE))
-#' @seealso [vuong()], [compare_models()]
+#' @seealso [vuong()], [compare_models()], [parallel_test()]
+#' @family model comparison
 #' @export
 lr_test <- function(restricted, full) {
   if (!inherits(restricted, "iord") || !inherits(full, "iord")) stop("Both arguments must be fitted iop-package models.")
@@ -141,6 +143,7 @@ print.lr_test <- function(x, digits = 4, ...) {
 #' d <- riop(700, beta = c(0.8, -0.5), tau = c(-0.6, 0.7), gamma = c(0.3, 1), inflate = "top")
 #' inflation_test(iop(y ~ x1 + x2 | z1, d, inflate = "top"))
 #' @seealso [vuong()], [lr_test()]
+#' @family model comparison
 #' @export
 inflation_test <- function(object) {
   if (!inherits(object, "iord") || !object$inflated) stop("'object' must be an iop() or iol() fit.")
@@ -181,7 +184,8 @@ print.inflation_test <- function(x, digits = 3, ...) {
 #' set.seed(6)
 #' d <- riop(500, beta = c(0.8, -0.5), tau = c(-0.6, 0.7), gamma = c(0.3, 1), inflate = "bottom")
 #' compare_models(op = oprobit(y ~ x1 + x2, d), ziop = iop(y ~ x1 + x2 | z1, d, inflate = "bottom"))
-#' @seealso [vuong()], [lr_test()]
+#' @seealso [vuong()], [lr_test()], [glance.iord()]
+#' @family model comparison
 #' @export
 compare_models <- function(...) {
   fits <- list(...)

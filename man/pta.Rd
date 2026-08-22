@@ -53,4 +53,13 @@ m <- iop(flexibility ~ depth * democracy + gdp + gdppc + trade + gattwto + membe
          data = pta, inflate = "top")
 summary(m)
 }
+\seealso{
+\code{\link[=iop]{iop()}}; \code{vignette("iop")} and \code{vignette("model")} analyze these
+data.
+
+Other datasets:
+\code{\link{bp}},
+\code{\link{repression}}
+}
+\concept{datasets}
 \keyword{datasets}

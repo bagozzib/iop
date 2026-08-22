@@ -83,9 +83,14 @@ half-panels of every unit (first and second half of the observations
 ordered by \code{time}, or by row order if \code{time} is missing) and the common
 parameters are bias-corrected as \code{2 * full - (half1 + half2) / 2},
 removing the leading incidental-parameters bias; the uncorrected
-estimates are kept in \code{object$coefficients_uncorrected} and the
+estimates are kept in \code{object$coefficients_uncorrected}, the half-panel
+estimates and log-likelihoods in \code{object$jackknife}, and the
 full-sample covariance is reported. Units with a single observation do
-not enter the half-panels.}
+not enter the half-panels. The correction is only as good as the
+half-panel fits: when a covariate is identified mainly by a within-unit
+trend, or the half-panels are very short, the half-panel estimates are
+noisy and the corrected estimate inherits that noise -- inspect
+\code{object$jackknife$half_coefficients} before reporting it.}
 
 \item{time}{Optional column name ordering the observations within units
 (used by \code{fe_correction = "jackknife"}).}
@@ -192,5 +197,10 @@ fixed-effect models. \emph{Review of Economic Studies}, 82, 991-1030.
 }
 \seealso{
 \code{\link[=iop]{iop()}}, \code{\link[=iol]{iol()}}, \code{\link[=predict.iord]{predict.iord()}}, \code{\link[=first_difference]{first_difference()}}, \code{\link[=vuong]{vuong()}},
-\code{\link[=mundlak]{mundlak()}}, \code{\link[=ranef]{ranef()}}
+\code{\link[=parallel_test]{parallel_test()}}, \code{\link[=mundlak]{mundlak()}}, \code{\link[=ranef]{ranef()}}; \code{vignette("iop")},
+\code{vignette("panels")}.
+
+Other estimators:
+\code{\link{inflated}}
 }
+\concept{estimators}

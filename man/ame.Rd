@@ -37,7 +37,14 @@ set.seed(2)
 d <- riop(600, beta = c(0.8, -0.5), tau = c(-0.6, 0.7), gamma = c(0.3, 1), inflate = "bottom")
 m <- iop(y ~ x1 + x2 | z1, d, inflate = "bottom")
 ame(m)
+ame(m, vars = "x1")
 }
 \seealso{
-\code{\link[=first_difference]{first_difference()}}, \code{\link[=plot.iop_fd]{plot.iop_fd()}}
+\code{\link[=first_difference]{first_difference()}}, \code{\link[=plot.iop_fd]{plot.iop_fd()}}, \code{\link[=predict.iord]{predict.iord()}}
+
+Other quantities of interest:
+\code{\link[=first_difference]{first_difference()}},
+\code{\link[=plot.iop_fd]{plot.iop_fd()}},
+\code{\link[=predict.iord]{predict.iord()}}
 }
+\concept{quantities of interest}

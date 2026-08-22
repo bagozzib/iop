@@ -45,4 +45,13 @@ m <- iop(violence ~ loggdppc + parliament + disaster + major_oil + major_primary
          data = bp, inflate = "bottom")
 summary(m)
 }
+\seealso{
+\code{\link[=iop]{iop()}}; \code{vignette("iop")} and \code{vignette("quantities")} analyze
+these data.
+
+Other datasets:
+\code{\link{pta}},
+\code{\link{repression}}
+}
+\concept{datasets}
 \keyword{datasets}

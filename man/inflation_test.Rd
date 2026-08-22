@@ -29,4 +29,11 @@ inflation_test(iop(y ~ x1 + x2 | z1, d, inflate = "top"))
 }
 \seealso{
 \code{\link[=vuong]{vuong()}}, \code{\link[=lr_test]{lr_test()}}
+
+Other model comparison:
+\code{\link[=compare_models]{compare_models()}},
+\code{\link[=lr_test]{lr_test()}},
+\code{\link[=parallel_test]{parallel_test()}},
+\code{\link[=vuong]{vuong()}}
 }
+\concept{model comparison}

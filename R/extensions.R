@@ -37,7 +37,11 @@
 #' set.seed(1)
 #' d <- riop(700, beta = c(0.8, -0.5), tau = c(-0.6, 0.4, 1.3))
 #' parallel_test(ologit(y ~ x1 + x2, d))
+#' ## automatic relaxation: the steps are stored on the fit
+#' m_auto <- ologit(y ~ x1 + x2, d, parallel = "auto")
+#' m_auto$autofit$relaxed
 #' @seealso [lr_test()], the `parallel` argument of [oprobit()]
+#' @family model comparison
 #' @export
 parallel_test <- function(object) {
   if (!inherits(object, "iord")) stop("'object' must be a fitted iop-package model.")
@@ -137,7 +141,9 @@ print.parallel_test <- function(x, digits = 3, ...) {
 #' d <- riop(600, beta = c(0.8, -0.5), tau = c(-0.6, 0.7), gamma = c(0.3, 1), inflate = "bottom")
 #' m <- iop(y ~ x1 + x2 | z1, d, inflate = "bottom")
 #' ame(m)
-#' @seealso [first_difference()], [plot.iop_fd()]
+#' ame(m, vars = "x1")
+#' @seealso [first_difference()], [plot.iop_fd()], [predict.iord()]
+#' @family quantities of interest
 #' @export
 ame <- function(object, vars = NULL, level = 0.95, ci = c("delta", "none"), eps = 1e-4) {
   if (!inherits(object, "iord")) stop("'object' must be a fitted iop-package model.")
@@ -203,6 +209,8 @@ print.iop_ame <- function(x, digits = 4, ...) {
 #' m <- iop(y ~ x1 + x2 | z1, d, inflate = "bottom")
 #' plot(first_difference(m, "x1", -1, 1))
 #' plot(ame(m))
+#' @seealso [first_difference()], [ame()]
+#' @family quantities of interest
 #' @rdname plot.iop_fd
 #' @export
 plot.iop_fd <- function(x, ...) {
@@ -259,5 +267,8 @@ plot.iop_ame <- function(x, ...) {
   common <- intersect(common, intersect(names(f1$coefficients), names(f2$coefficients)))
   nat <- full$coefficients
   nat[common] <- 2 * full$coefficients[common] - (f1$coefficients[common] + f2$coefficients[common]) / 2
-  list(coefficients = nat, half_logliks = c(f1$loglik, f2$loglik), n_half = c(f1$n, f2$n))
+  list(coefficients = nat,
+       half_coefficients = rbind(half1 = f1$coefficients[common], half2 = f2$coefficients[common]),
+       half_logliks = c(f1$loglik, f2$loglik), n_half = c(f1$n, f2$n),
+       units_dropped_half = c(f1$fe_dropped, f2$fe_dropped))
 }

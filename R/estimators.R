@@ -80,9 +80,14 @@
 #'   ordered by `time`, or by row order if `time` is missing) and the common
 #'   parameters are bias-corrected as `2 * full - (half1 + half2) / 2`,
 #'   removing the leading incidental-parameters bias; the uncorrected
-#'   estimates are kept in `object$coefficients_uncorrected` and the
+#'   estimates are kept in `object$coefficients_uncorrected`, the half-panel
+#'   estimates and log-likelihoods in `object$jackknife`, and the
 #'   full-sample covariance is reported. Units with a single observation do
-#'   not enter the half-panels.
+#'   not enter the half-panels. The correction is only as good as the
+#'   half-panel fits: when a covariate is identified mainly by a within-unit
+#'   trend, or the half-panels are very short, the half-panel estimates are
+#'   noisy and the corrected estimate inherits that noise -- inspect
+#'   `object$jackknife$half_coefficients` before reporting it.
 #' @param time Optional column name ordering the observations within units
 #'   (used by `fe_correction = "jackknife"`).
 #' @param weights Optional prior (survey/frequency) weights: a column name in
@@ -137,7 +142,9 @@
 #' compare_models(probit = m1, logit = m2)
 #' head(predict(m1, type = "prob"))
 #' @seealso [iop()], [iol()], [predict.iord()], [first_difference()], [vuong()],
-#'   [mundlak()], [ranef()]
+#'   [parallel_test()], [mundlak()], [ranef()]; `vignette("iop")`,
+#'   `vignette("panels")`.
+#' @family estimators
 #' @name ordered
 #' @export
 oprobit <- function(formula, data, parallel = TRUE, re = NULL, nAGQ = 15, fe = NULL, fe_correction = c("none", "jackknife"), time = NULL,
@@ -293,7 +300,9 @@ ologit <- function(formula, data, parallel = TRUE, re = NULL, nAGQ = 15, fe = NU
 #' summary(mc)
 #' }
 #' @seealso [oprobit()], [ologit()], [riop()], [predict.iord()],
-#'   [first_difference()], [vuong()], [inflation_test()], [ranef()]
+#'   [first_difference()], [ame()], [vuong()], [inflation_test()], [ranef()];
+#'   `vignette("iop")`, `vignette("quantities")`, `vignette("model")`.
+#' @family estimators
 #' @name inflated
 #' @export
 iop <- function(formula, data, inflate, correlated = FALSE, parallel = TRUE, re = NULL, re_inflation = FALSE,

@@ -76,3 +76,15 @@ test_that("fixed effects work in inflated models, including the inflation equati
   p2 <- predict(m, nd)
   expect_true(all(is.na(p2[1, ])) && !anyNA(p2[-1, ]))
 })
+
+test_that("covariates that do not vary within units are refused by name under fixed effects", {
+  d <- make_fe_panel(G = 30, T = 20, seed = 5, gamma = c(0.5, 1))
+  d$tiv <- rep(rnorm(30), each = 20)                     # unit-level covariate
+  expect_error(suppressMessages(oprobit(y ~ x1 + x2 + tiv, d, fe = "unit")),
+               "Covariate\\(s\\) tiv do not vary within the units of 'unit'")
+  expect_error(suppressMessages(iop(y ~ x1 + x2 | z1 + tiv, d, inflate = "bottom", fe = "unit", fe_inflation = TRUE)),
+               "Covariate\\(s\\) tiv do not vary within the units of 'unit'.*inflation-equation")
+  ## the same covariate is fine without fe, with re, or in the inflation equation without fe_inflation
+  expect_error(oprobit(y ~ x1 + x2 + tiv, d), NA)
+  expect_error(suppressMessages(iop(y ~ x1 + x2 | z1 + tiv, d, inflate = "bottom", fe = "unit")), NA)
+})
