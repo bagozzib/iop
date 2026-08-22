@@ -1,0 +1,12 @@
+pandoc: 3.8.3
+pkgdown: 2.2.1
+pkgdown_sha: ~
+articles:
+  iop: iop.html
+  model: model.html
+  panels: panels.html
+  quantities: quantities.html
+last_built: 2026-08-22T14:00Z
+urls:
+  reference: https://bagozzib.github.io/iop/reference
+  article: https://bagozzib.github.io/iop/articles
