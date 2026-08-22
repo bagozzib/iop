@@ -34,9 +34,11 @@ m_auto$autofit$relaxed
 \code{\link[=lr_test]{lr_test()}}, the \code{parallel} argument of \code{\link[=oprobit]{oprobit()}}
 
 Other model comparison:
+\code{\link[=classification]{classification()}},
 \code{\link[=compare_models]{compare_models()}},
 \code{\link[=inflation_test]{inflation_test()}},
 \code{\link[=lr_test]{lr_test()}},
+\code{\link[=split_test]{split_test()}},
 \code{\link[=vuong]{vuong()}}
 }
 \concept{model comparison}

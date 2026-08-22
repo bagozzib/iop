@@ -42,12 +42,30 @@
   d
 }
 
+## the quantities a first difference / marginal effect is reported for: category
+## probabilities, the regime probability (one per split equation under a
+## category-specific split), and optionally the two components of P(y = k)
+.qoi_vec <- function(object, pr, decompose = FALSE) {
+  out <- colMeans(pr$prob)
+  if (object$inflated) out <- c(out, colMeans(as.matrix(pr$q)))
+  if (decompose && object$inflated) { z <- .iord_zeros(object, pr); out <- c(out, colMeans(z)) }
+  out
+}
+.qoi_components <- function(object, decompose = FALSE) {
+  comp <- paste0("P(y = ", object$levels, ")")
+  if (object$inflated)
+    comp <- c(comp, if (isTRUE(object$nsplit > 1L)) paste0("P(ordered regime | ", object$split_levels, ")") else "P(ordered regime)")
+  if (decompose && object$inflated)
+    comp <- c(comp, paste0("P(y = ", object$inflate, ": inflation)"), paste0("P(y = ", object$inflate, ": ordered)"))
+  comp
+}
+
 ## category + regime probabilities (averaged over rows) at parameter theta, with
 ## the outcome design from `d_out` and the inflation design from `d_inf`
-.fd_quantities <- function(object, theta, d_out, d_inf) {
+.fd_quantities <- function(object, theta, d_out, d_inf, decompose = FALSE) {
   Do <- .iord_newdesign(object, d_out); Di <- .iord_newdesign(object, d_inf)
   pr <- .iord_probs_design(object, theta, list(Xp = Do$Xp, Xnp = Do$Xnp, Z = Di$Z, offx = Do$offx, offz = Di$offz))
-  c(colMeans(pr$prob), if (object$inflated) mean(pr$q))
+  .qoi_vec(object, pr, decompose)
 }
 
 #' First differences in predicted probabilities
@@ -80,19 +98,30 @@
 #' @param ci `"delta"` (default), `"sim"`, or `"none"`.
 #' @param level Confidence level.
 #' @param R Number of simulation draws when `ci = "sim"`.
+#' @param decompose For inflated models, also report the change in the two
+#'   components of the inflated-category probability -- through the inflation
+#'   process and through the ordered stage (see `predict(type = "zeros")`),
+#'   the decomposition of Harris and Zhao (2007).
 #' @param ... Unused; unknown arguments are an error.
 #' @return A data frame of class `c("iop_fd", "data.frame")` with one row per
-#'   category (and one for `P(ordered regime)` in inflated models): `component`,
-#'   `from`, `to`, `diff`, `lower`, `upper`, `method`.
+#'   category (and one for `P(ordered regime)` in inflated models -- one per
+#'   non-inflated category under a category-specific split -- plus the two
+#'   components of the inflated-category probability when
+#'   `decompose = TRUE`): `component`, `from`, `to`, `diff`, `lower`, `upper`,
+#'   `method`.
 #' @references King, G., Tomz, M. and Wittenberg, J. (2000). Making the most of
 #'   statistical analyses: improving interpretation and presentation.
-#'   \emph{American Journal of Political Science}, 44, 347-361.
+#'   \emph{American Journal of Political Science}, 44, 347-361. Harris, M.N.
+#'   and Zhao, X. (2007). A zero-inflated ordered probit model, with an
+#'   application to modelling tobacco consumption. \emph{Journal of
+#'   Econometrics}, 141, 1073-1099.
 #' @examples
 #' set.seed(7)
 #' d <- riop(600, beta = c(0.8, -0.5), tau = c(-0.6, 0.7), gamma = c(0.3, 1), inflate = "bottom")
 #' m <- iop(y ~ x1 + x2 | z1, d, inflate = "bottom")
 #' first_difference(m, "x1", from = -1, to = 1)
 #' first_difference(m, "z1", from = -1, to = 1, stage = "inflation", average = TRUE)
+#' first_difference(m, "z1", from = -1, to = 1, decompose = TRUE)     # the two types of zeros
 #' plot(first_difference(m, "x1", from = -1, to = 1))
 #' @seealso [predict.iord()], [ame()] for average marginal effects of every
 #'   covariate, [plot.iop_fd()].
@@ -100,11 +129,12 @@
 #' @export
 first_difference <- function(object, var, from, to, newdata = NULL, average = FALSE,
                              stage = c("both", "outcome", "inflation"), ci = c("delta", "sim", "none"),
-                             level = 0.95, R = 1000, ...) {
+                             level = 0.95, R = 1000, decompose = FALSE, ...) {
   .fd_dots(...)
   if (!inherits(object, "iord")) stop("'object' must be a fitted iop-package model.")
   stage <- match.arg(stage); ci <- match.arg(ci)
   if (!object$inflated && stage != "both") stop("'stage' applies only to inflated models.")
+  if (!object$inflated && isTRUE(decompose)) stop("'decompose' applies only to inflated models.")
   if (!var %in% names(object$data)) stop("'", var, "' is not a variable in the model.")
   base <- if (average) object$data else if (is.null(newdata)) .iord_profile(object) else {
     if (!is.data.frame(newdata) || nrow(newdata) != 1L) stop("'newdata' must be a one-row data frame.")
@@ -114,10 +144,10 @@ first_difference <- function(object, var, from, to, newdata = NULL, average = FA
   out_from <- if (stage == "inflation") d_from else d_from; inf_from <- d_from
   out_to  <- if (stage == "inflation") d_from else d_to
   inf_to  <- if (stage == "outcome")   d_from else d_to
-  qfun <- function(th) .fd_quantities(object, th, out_to, inf_to) - .fd_quantities(object, th, out_from, inf_from)
-  pf <- .fd_quantities(object, object$theta, out_from, inf_from)
-  pt <- .fd_quantities(object, object$theta, out_to, inf_to)
-  comp <- c(paste0("P(y = ", object$levels, ")"), if (object$inflated) "P(ordered regime)")
+  qfun <- function(th) .fd_quantities(object, th, out_to, inf_to, decompose) - .fd_quantities(object, th, out_from, inf_from, decompose)
+  pf <- .fd_quantities(object, object$theta, out_from, inf_from, decompose)
+  pt <- .fd_quantities(object, object$theta, out_to, inf_to, decompose)
+  comp <- .qoi_components(object, decompose)
   lower <- upper <- rep(NA_real_, length(comp)); method <- "none"
   if (ci != "none" && !is.null(object$vcov_raw)) {
     V <- object$vcov_raw; zq <- stats::qnorm(1 - (1 - level) / 2)

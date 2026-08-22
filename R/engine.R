@@ -5,10 +5,10 @@
 ## starting values, maximizes the C++ log-likelihood (iord_nll_cpp /
 ## iord_grad_cpp, or their random-intercept counterparts iord_re_*) by
 ## quasi-Newton with the analytic gradient and an exact-Hessian Newton polish,
-## forms analytic, robust, or cluster-robust covariances from the C++ scores,
-## and returns one object class ("iord") so every downstream method is written
-## once. The four exported estimators are thin wrappers that fix `link`,
-## `inflate`, and `correlated`.
+## forms analytic, robust, cluster-robust, or bootstrap covariances, and returns
+## one object class ("iord") so every downstream method is written once. The
+## four exported estimators are thin wrappers that fix `link`, `inflate`, and
+## `correlated`.
 ##
 ## Internal (raw) parameter scale: see src/iord_ll.cpp. The natural scale
 ## reported to users is (beta, beta_np, tau, gamma, rho, sigma_u, sigma_v); the
@@ -18,6 +18,12 @@
 ## x = 0 would be a substantive restriction). rho is estimated as atanh(rho)
 ## and the random-intercept SDs as log(sigma). Natural-scale covariances come
 ## from the delta method.
+##
+## Split (inflation) equations: `split = "common"` is the single split equation
+## of the ZiOP/MiOP/TiOP; `split = "category"` gives every non-inflated
+## category its own split equation (and its own rho), the generalised
+## GZiOP/GMiOP of Brown, Harris and Spencer (2020). The gamma block is then
+## variable-major (term m: split 1..J-1) and rho has J-1 entries.
 ## ---------------------------------------------------------------------------
 
 ## split `y ~ x | z` into the outcome formula (y ~ x) and the inflation RHS (~ z);
@@ -104,7 +110,7 @@
     for (r in seq_len(m)) { Jt[r, 1L] <- 1; if (r > 1L) for (l in 2:r) Jt[r, l] <- exp(t[l]) }
     Jm[sp$idx$tau, sp$idx$tau] <- Jt
   }
-  if (sp$correlated) Jm[sp$idx$rho, sp$idx$rho] <- 1 - tanh(theta[sp$idx$rho])^2
+  if (sp$correlated) for (i in sp$idx$rho) Jm[i, i] <- 1 - tanh(theta[i])^2
   for (i in sp$idx$lsig) Jm[i, i] <- exp(theta[i])
   Jm
 }
@@ -113,16 +119,17 @@
 ## With random intercepts (sp$re) the C++ random-effects routines are used and
 ## `scores` returns one row per UNIT.
 .iord_fns <- function(D, sp) {
+  ns <- if (is.null(sp$nsplit)) 1L else as.integer(sp$nsplit)
   if (!isTRUE(sp$re)) {
-    a <- list(D$Xp, D$Xnp, D$Z, D$y, D$w, D$offx, D$offz, sp$J, sp$link_code, sp$k, sp$correlated, sp$tau_incr)
+    a <- list(D$Xp, D$Xnp, D$Z, D$y, D$w, D$offx, D$offz, sp$J, sp$link_code, sp$k, sp$correlated, sp$tau_incr, ns)
     list(
       nll  = function(th) do.call(iord_nll_cpp,  c(list(th), a)),
       grad = function(th) do.call(iord_grad_cpp, c(list(th), a)),
       scores = function(th) do.call(iord_scores_cpp, c(list(th), a)),
       probs = function(th, Xp = D$Xp, Xnp = D$Xnp, Z = D$Z, offx = D$offx, offz = D$offz)
-        iord_probs_cpp(th, Xp, Xnp, Z, offx, offz, sp$J, sp$link_code, sp$k, sp$correlated, sp$tau_incr))
+        iord_probs_cpp(th, Xp, Xnp, Z, offx, offz, sp$J, sp$link_code, sp$k, sp$correlated, sp$tau_incr, ns))
   } else {
-    a <- list(D$Xp, D$Xnp, D$Z, D$y, D$w, D$offx, D$offz, sp$J, sp$link_code, sp$k, sp$correlated, sp$tau_incr,
+    a <- list(D$Xp, D$Xnp, D$Z, D$y, D$w, D$offx, D$offz, sp$J, sp$link_code, sp$k, sp$correlated, sp$tau_incr, ns,
               D$unit, D$G, sp$re_infl, D$gh$x, D$gh$w)
     list(
       nll  = function(th) do.call(iord_re_nll_cpp,  c(list(th), a)),
@@ -130,7 +137,7 @@
       scores = function(th) do.call(iord_re_scores_cpp, c(list(th), a))$scores,
       modes  = function(th) do.call(iord_re_scores_cpp, c(list(th), a))$modes,
       probs = function(th, Xp = D$Xp, Xnp = D$Xnp, Z = D$Z, offx = D$offx, offz = D$offz)
-        iord_re_probs_cpp(th, Xp, Xnp, Z, offx, offz, sp$J, sp$link_code, sp$k, sp$correlated, sp$tau_incr,
+        iord_re_probs_cpp(th, Xp, Xnp, Z, offx, offz, sp$J, sp$link_code, sp$k, sp$correlated, sp$tau_incr, ns,
                           sp$re_infl, D$gh$x, D$gh$w))
   }
 }
@@ -196,7 +203,7 @@
   m <- rep(1, length(sp$par_names))
   m[sp$idx$beta] <- 1 / sx
   if (length(sp$idx$beta_np)) m[sp$idx$beta_np] <- rep(1 / sxn, each = sp$J - 1L)
-  if (length(sp$idx$gamma)) m[sp$idx$gamma] <- 1 / sz
+  if (length(sp$idx$gamma)) m[sp$idx$gamma] <- rep(1 / sz, each = if (is.null(sp$nsplit)) 1L else sp$nsplit)
   m
 }
 
@@ -239,6 +246,20 @@
        start_values = vals)
 }
 
+## expand a raw parameter vector laid out for a common split (nsplit = 1) to the
+## category-specific layout of `sp` (gamma repeated per split, rho repeated)
+.expand_split <- function(th, sp, nsplit) {
+  if (nsplit == 1L) return(th)
+  ## th is in the COMMON layout: beta, beta_np, tau, gamma (pz), rho (1), [sigmas]
+  pz <- length(sp$idx$gamma) / nsplit
+  nfix_c <- length(sp$idx$beta) + length(sp$idx$beta_np) + length(sp$idx$tau)
+  g <- th[nfix_c + seq_len(pz)]
+  r <- if (sp$correlated) th[nfix_c + pz + 1L] else NULL
+  used <- nfix_c + pz + length(r)
+  rest <- if (length(th) > used) th[-seq_len(used)] else NULL
+  c(th[seq_len(nfix_c)], rep(g, each = nsplit), if (sp$correlated) rep(r, nsplit), rest)
+}
+
 ## starting values for a spec without random intercepts:
 ##   ordered stage: beta = 0, tau from the (weighted) cumulative response shares
 ##   inflation stage: the likelihood of an inflated mixture can have several
@@ -247,9 +268,11 @@
 ##   started from a binary fit of 1{y != k} on Z at several slope scales (x1, x2,
 ##   x4) and with the opposite sign, from flat high-regime values, and -- when
 ##   the engine has the ordered baseline -- from that baseline (.iord_fit adds
-##   those). Every start is optimized and the best optimum is kept.
+##   those). Every start is optimized and the best optimum is kept. For a
+##   category-specific split every start is expanded to the J-1 equations.
 .iord_starts <- function(D, sp) {
   J <- sp$J; p <- ncol(D$Xp); pnp <- ncol(D$Xnp); pz <- ncol(D$Z)
+  ns <- if (is.null(sp$nsplit)) 1L else sp$nsplit
   qF <- if (sp$link_code == 0L) stats::qnorm else stats::qlogis
   cum <- cumsum(tapply(D$w, factor(D$y, levels = 0:(J - 1L)), sum, default = 0)) / sum(D$w)
   cum <- pmin(pmax(cum[-J], 1e-3), 1 - 1e-3)
@@ -273,7 +296,7 @@
   rho_starts <- if (sp$correlated) c(0, 0.4, -0.4) else 0
   starts <- list()
   for (r in rho_starts) for (g in gammas)
-    starts[[length(starts) + 1L]] <- c(base, g, if (sp$correlated) atanh(r))
+    starts[[length(starts) + 1L]] <- c(base, rep(g, each = ns), if (sp$correlated) rep(atanh(r), ns))
   starts
 }
 
@@ -283,6 +306,7 @@
   s$k <- if (inflated) sp$k else -1L
   s$correlated <- correlated && inflated
   s$re <- re; s$re_infl <- re && isTRUE(sp$re_infl) && inflated
+  s$nsplit <- if (inflated) (if (is.null(sp$nsplit)) 1L else sp$nsplit) else 1L
   keep <- c(sp$idx$beta, sp$idx$beta_np, sp$idx$tau, if (inflated) sp$idx$gamma, if (s$correlated) sp$idx$rho,
             if (re) sp$idx$lsig[1L], if (s$re_infl) sp$idx$lsig[2L])
   pos <- match(seq_along(sp$par_names), keep)         # new position of each old parameter
@@ -351,9 +375,10 @@
                       parallel = TRUE, weights = NULL, offset = NULL, offset_inflation = NULL,
                       re = NULL, re_inflation = FALSE, nAGQ = 15L, fe = NULL, fe_inflation = FALSE,
                       fe_correction = c("none", "jackknife"), time = NULL,
-                      se = c("analytic", "robust", "cluster", "none"), cluster = NULL,
-                      start = NULL, maxit = 1000, reltol = 1e-10, model_label, call, se_missing = FALSE) {
-  link <- match.arg(link); se <- match.arg(se); fe_correction <- match.arg(fe_correction)
+                      se = c("analytic", "robust", "cluster", "bootstrap", "none"), cluster = NULL,
+                      start = NULL, maxit = 1000, reltol = 1e-10, model_label, call, se_missing = FALSE,
+                      split = c("common", "category"), nboot = 200L, cores = 1L) {
+  link <- match.arg(link); se <- match.arg(se); fe_correction <- match.arg(fe_correction); split <- match.arg(split)
   ## automatic relaxation of the parallel-regression assumption
   if (identical(parallel, "auto"))
     return(.iord_autofit(alpha = 0.05, se = se, cluster = cluster, se_missing = se_missing,
@@ -361,14 +386,14 @@
                          weights = weights, offset = offset, offset_inflation = offset_inflation, re = re,
                          re_inflation = re_inflation, nAGQ = nAGQ, fe = fe, fe_inflation = fe_inflation,
                          fe_correction = fe_correction, time = time, start = start, maxit = maxit, reltol = reltol,
-                         model_label = model_label, call = call))
+                         model_label = model_label, call = call, split = split, nboot = nboot, cores = cores))
   ## split-panel jackknife: fit the full panel, then the two half-panels, and
   ## bias-correct the common parameters (unit dummies are nuisance parameters)
   if (fe_correction == "jackknife") {
     if (is.null(fe)) stop("fe_correction = \"jackknife\" requires 'fe'.")
     full <- .iord_fit(formula, data, link, inflate, correlated, parallel, weights, offset, offset_inflation,
                       re, re_inflation, nAGQ, fe, fe_inflation, "none", time, se, cluster, start, maxit, reltol,
-                      model_label, call, se_missing)
+                      model_label, call, se_missing, split = split, nboot = nboot, cores = cores)
     if (!is.null(time) && !time %in% names(data)) stop("'time' must be a column in 'data'.")
     if (!is.null(time)) full$data[[time]] <- data[[time]][match(rownames(full$data), rownames(data))]
     jk <- .iord_jackknife(full, time = time)
@@ -379,13 +404,13 @@
     fn <- .iord_fns(.iord_design_of(full), full$spec)
     pr <- fn$probs(full$theta)
     probs <- pr$prob; colnames(probs) <- full$levels
-    full$fitted.values <- probs; full$regime <- as.numeric(pr$q); full$cutpoints <- setNames(pr$tau, full$spec$cutlab)
+    full$fitted.values <- probs; full$regime <- .regime_of(pr, full); full$cutpoints <- setNames(pr$tau, full$spec$cutlab)
     full$loglik_corrected_params <- -fn$nll(full$theta)
     if (full$correlated) full$rho <- unname(full$coefficients[full$idx$rho])
     return(full)
   }
   if (!is.null(cluster) && se_missing) se <- "cluster"          # uniform cluster semantics
-  if (!is.null(cluster) && se != "cluster") warning("'cluster' is ignored unless se = \"cluster\".")
+  if (!is.null(cluster) && !se %in% c("cluster", "bootstrap")) warning("'cluster' is ignored unless se = \"cluster\" (or se = \"bootstrap\", where it defines the resampling blocks).")
   if (!is.data.frame(data)) data <- as.data.frame(data)
   parts <- .split_bar(formula)
   inflated <- !is.null(inflate)
@@ -394,13 +419,23 @@
   if (correlated && link != "probit")
     stop("correlated = TRUE is only available for the probit link (iop()); there is no canonical ",
          "bivariate-logistic counterpart.")
+  if (split == "category" && !inflated) stop("'split' applies only to inflated models.")
   has_re <- !is.null(re)
   if (re_inflation && !has_re) stop("'re_inflation' requires 're' (the unit identifier).")
   if (re_inflation && !inflated) stop("'re_inflation' applies only to inflated models.")
+  if (split == "category" && has_re)
+    stop("split = \"category\" (category-specific split equations) is not available with random intercepts.")
   has_fe <- !is.null(fe)
   if (fe_inflation && !has_fe) stop("'fe_inflation' requires 'fe' (the unit identifier).")
   if (fe_inflation && !inflated) stop("'fe_inflation' applies only to inflated models.")
+  if (split == "category" && fe_inflation)
+    stop("split = \"category\" is not available together with fe_inflation = TRUE.")
   if (has_fe && has_re && identical(fe, re)) stop("'fe' and 're' cannot name the same unit identifier.")
+  if (se == "bootstrap") {
+    if (has_fe) stop("se = \"bootstrap\" is not available with unit fixed effects; use cluster-robust standard errors (cluster =).")
+    nboot <- as.integer(nboot)
+    if (!is.finite(nboot) || nboot < 2L) stop("'nboot' must be at least 2 for se = \"bootstrap\".")
+  }
   fx <- parts$outcome
   fz <- if (inflated) { if (parts$has_bar) parts$inflation else stats::update(fx[-2L], ~ .) } else NULL
   if (inflated && !parts$has_bar)
@@ -547,6 +582,8 @@
       message("The inflation equation contains no covariate that is excluded from the outcome equation; ",
               "the split is then identified by functional form alone. An exclusion restriction is advisable.")
   } else { mfz <- NULL; tz <- NULL; Z <- matrix(0, n, 0L); k <- -1L }
+  nsplit <- if (inflated && split == "category") J - 1L else 1L
+  split_levels <- if (inflated) lev[-(k + 1L)] else character(0)   # categories with a split equation (category-specific split)
 
   w    <- .aligned_vec(weights, data, mf, "weights"); if (is.null(w)) w <- rep(1, n)
   if (any(w < 0)) stop("'weights' must be non-negative.")
@@ -554,12 +591,14 @@
   offz <- .aligned_vec(offset_inflation, data, mf, "offset_inflation"); if (is.null(offz)) offz <- rep(0, n)
   if (!inflated && !is.null(offset_inflation)) stop("'offset_inflation' applies only to inflated models.")
   clid <- NULL
-  if (se == "cluster") {
+  if (se %in% c("cluster", "bootstrap") && !is.null(cluster)) {
     clid <- .aligned_vec(cluster, data, mf, "cluster")
-    if (is.null(clid)) stop("se = \"cluster\" needs 'cluster' (a column name or vector).")
-    ng <- length(unique(clid))
-    if (ng < 30L) warning(sprintf("only %d clusters; the cluster-robust SE has no small-sample correction and may be unreliable.", ng))
+    if (se == "cluster") {
+      ng <- length(unique(clid))
+      if (ng < 30L) warning(sprintf("only %d clusters; the cluster-robust SE has no small-sample correction and may be unreliable.", ng))
+    }
   }
+  if (se == "cluster" && is.null(clid)) stop("se = \"cluster\" needs 'cluster' (a column name or vector).")
   ## random-intercept unit structure
   unit_f <- NULL; unit_index <- NULL; G <- NULL; gh <- NULL
   if (has_re) {
@@ -578,18 +617,21 @@
   cutlab <- paste(lev[-J], lev[-1L], sep = "|")
   np_names <- if (ncol(Xnp)) as.vector(t(outer(colnames(Xnp), cutlab, paste, sep = ":"))) else character(0)
   p <- ncol(Xp); pnp <- ncol(Xnp); pz <- ncol(Z)
-  nfix <- p + pnp * (J - 1L) + (J - 1L) + pz + as.integer(correlated)
-  par_names <- c(colnames(Xp), np_names, cutlab,
-                 if (inflated) paste0("infl_", colnames(Z)), if (correlated) "rho",
+  g_names <- if (!inflated) character(0)
+             else if (nsplit == 1L) paste0("infl_", colnames(Z))
+             else as.vector(t(outer(paste0("infl_", colnames(Z)), split_levels, paste, sep = ":")))
+  r_names <- if (!correlated) character(0) else if (nsplit == 1L) "rho" else paste0("rho:", split_levels)
+  nfix <- p + pnp * (J - 1L) + (J - 1L) + pz * nsplit + as.integer(correlated) * nsplit
+  par_names <- c(colnames(Xp), np_names, cutlab, g_names, r_names,
                  if (has_re) "sigma_u", if (re_inflation) "sigma_v")
   idx <- list(beta = seq_len(p), beta_np = p + seq_len(pnp * (J - 1L)),
               tau = p + pnp * (J - 1L) + seq_len(J - 1L),
-              gamma = p + pnp * (J - 1L) + (J - 1L) + seq_len(pz),
-              rho = if (correlated) nfix else integer(0),
+              gamma = p + pnp * (J - 1L) + (J - 1L) + seq_len(pz * nsplit),
+              rho = if (correlated) p + pnp * (J - 1L) + (J - 1L) + pz * nsplit + seq_len(nsplit) else integer(0),
               lsig = if (has_re) nfix + seq_len(1L + as.integer(re_inflation)) else integer(0))
   sp <- list(J = J, link = link, link_code = if (link == "probit") 0L else 1L, k = k,
              correlated = correlated, tau_incr = tau_incr, idx = idx, par_names = par_names,
-             np_terms = np_terms, lev = lev, cutlab = cutlab,
+             np_terms = np_terms, lev = lev, cutlab = cutlab, nsplit = nsplit, split_levels = split_levels,
              re = has_re, re_infl = re_inflation, nAGQ = if (has_re) nAGQ else NULL)
   D <- list(Xp = Xp, Xnp = Xnp, Z = Z, y = y, w = w, offx = offx, offz = offz,
             unit = unit_index, G = G, gh = gh)
@@ -599,9 +641,10 @@
   ## fit. Inflated models first fit the plain ordered baseline (same random-
   ## intercept structure), which seeds an additional start (high regime
   ## probability) and bounds the log-likelihood from below; a correlated fit
-  ## starts from its own uncorrelated solution at rho = 0, +-0.5.
-  base <- NULL; uncorr <- NULL
-  if (inflated) {
+  ## starts from its own uncorrelated solution at rho = 0, +-0.5; a
+  ## category-specific split starts from its common-split counterpart.
+  base <- NULL; uncorr <- NULL; common <- NULL
+  if (inflated && nsplit == 1L) {
     base <- .iord_baseline(D, sp, maxit, reltol)
     if (is.null(base$fit)) stop(model_label, ": the ordered baseline fit failed.")
   }
@@ -614,6 +657,31 @@
     if (length(start) != length(par_names)) stop("'start' has length ", length(start), "; expected ", length(par_names), ".")
     starts <- list(start)
     best <- .iord_optimize(D, sp, starts, maxit, reltol)
+    if (inflated && nsplit > 1L) {
+      ## the baseline is still needed for inflation_test(); fit it directly
+      base <- .iord_baseline(D, sp, maxit, reltol)
+    }
+  } else if (inflated && nsplit > 1L) {
+    ## category-specific split: the common split is the nested special case
+    ## (all J-1 split equations equal); fit it first and expand its solution
+    cf <- suppressWarnings(suppressMessages(
+      .iord_fit(formula, data, link, inflate, correlated, parallel, weights, offset, offset_inflation,
+                re = NULL, re_inflation = FALSE, nAGQ = nAGQ, fe = fe, fe_inflation = FALSE, fe_correction = "none",
+                time = NULL, se = "none", cluster = NULL, start = NULL, maxit = maxit, reltol = reltol,
+                model_label = model_label, call = call, se_missing = FALSE, split = "common", nboot = 0L)))
+    common <- cf
+    base <- list(fit = list(theta = cf$theta_uninflated, value = -cf$loglik_uninflated))
+    th0 <- .expand_split(cf$theta, sp, nsplit)
+    ic <- match("(Intercept)", colnames(Z)); if (is.na(ic)) ic <- 1L
+    g_int <- idx$gamma[(ic - 1L) * nsplit + seq_len(nsplit)]
+    pert <- function(scale) { th <- th0; th[g_int] <- th[g_int] + scale * seq(-1, 1, length.out = nsplit); th }
+    scaled <- { th <- th0; th[idx$gamma] <- th[idx$gamma] * rep(seq(0.6, 1.4, length.out = nsplit), times = pz); th }
+    starts <- c(list(th0, pert(0.5), pert(-0.5), scaled), .iord_starts(D, sp))
+    best <- .iord_optimize(D, sp, starts, maxit, reltol)
+    if (!is.null(best) && best$value > -cf$loglik + 1e-8) {
+      more <- .iord_optimize(D, sp, list(th0), maxit * 2L, reltol)
+      if (!is.null(more) && more$value < best$value) best <- more
+    }
   } else if (correlated) {
     sp0 <- .sp_strip(sp, correlated = FALSE)
     u <- .iord_fit_spec(D, sp0, maxit, reltol, starts = c(if (!has_re) .iord_starts(D, sp0),
@@ -633,30 +701,42 @@
   if (is.null(best)) stop(model_label, ": optimization failed from every starting value.")
   ## an inflated fit can never be worse than its ordered baseline (boundary limit):
   ## if it is, the optimizer stalled at an interior stationary point -- retry from the baseline
-  if (inflated && is.null(start) && best$value > base$fit$value + 1e-8) {
+  if (inflated && is.null(start) && nsplit == 1L && best$value > base$fit$value + 1e-8) {
     more <- .iord_optimize(D, sp, lapply(c(0.9, 0.995), function(q) g_from_base(q)), maxit, reltol)
     if (!is.null(more) && more$value < best$value) best <- more
     if (best$value > base$fit$value + 1e-6)
       warning(sprintf("%s: the inflated fit (logLik %.3f) is below its plain ordered baseline (logLik %.3f); the optimizer could not climb toward the no-inflation limit. Treat the inflation stage as unidentified in these data.",
                       model_label, -best$value, -base$fit$value))
   }
+  if (inflated && nsplit > 1L && !is.null(common) && best$value > -common$loglik + 1e-6)
+    warning(sprintf("%s: the category-specific split fit (logLik %.3f) is below its common-split counterpart (logLik %.3f), which it nests; the optimizer stalled. Treat the category-specific split as unidentified in these data.",
+                    model_label, -best$value, common$loglik))
   theta <- best$theta
   ## boundary diagnostics: a degenerate inflation stage puts every unit's regime
-  ## probability at 0 or 1 (the fit has collapsed to the plain ordered model);
-  ## rho at +-1; a random-intercept SD at zero
+  ## probability at 0 or 1 (the fit has collapsed to the plain ordered model, or
+  ## the split is quasi-separated); rho at +-1; a random-intercept SD at zero
   boundary <- FALSE; boundary_msg <- character(0)
   if (inflated) {
-    a_hat <- as.numeric(D$offz + D$Z %*% theta[idx$gamma])
+    G_hat <- matrix(theta[idx$gamma], pz, nsplit, byrow = TRUE)
+    a_hat <- matrix(D$offz, n, nsplit) + D$Z %*% G_hat
     q_hat <- if (link == "probit") stats::pnorm(a_hat) else stats::plogis(a_hat)
-    if (all(q_hat < 1e-6 | q_hat > 1 - 1e-6)) {
+    degenerate <- apply(q_hat, 2L, function(q) all(q < 1e-6 | q > 1 - 1e-6))
+    if (any(degenerate)) {
       boundary <- TRUE
-      n0 <- sum(q_hat < 1e-6)
-      boundary_msg <- c(boundary_msg, if (n0 == 0L)
-        "the inflation equation is degenerate (regime probabilities at 1 for every unit): the data show no separate inflation process and the fit collapses toward the plain ordered model"
-        else sprintf("the inflation equation separates the sample perfectly (%d unit%s at P(ordered regime) = 0, the rest at 1): the split is quasi-separated and its coefficients are not finite; simplify the inflation equation", n0, if (n0 == 1L) "" else "s"))
+      if (nsplit == 1L) {
+        n0 <- sum(q_hat[, 1L] < 1e-6)
+        boundary_msg <- c(boundary_msg, if (n0 == 0L)
+          "the inflation equation is degenerate (regime probabilities at 1 for every unit): the data show no separate inflation process and the fit collapses toward the plain ordered model"
+          else sprintf("the inflation equation separates the sample perfectly (%d unit%s at P(ordered regime) = 0, the rest at 1): the split is quasi-separated and its coefficients are not finite; simplify the inflation equation", n0, if (n0 == 1L) "" else "s"))
+      } else {
+        boundary_msg <- c(boundary_msg, sprintf("the split equation%s for categor%s %s %s degenerate (split probabilities at 0/1 for every unit); the data do not identify a separate split for %s -- consider split = \"common\"",
+                                                if (sum(degenerate) > 1L) "s" else "", if (sum(degenerate) > 1L) "ies" else "y",
+                                                paste(split_levels[degenerate], collapse = ", "), if (sum(degenerate) > 1L) "are" else "is",
+                                                if (sum(degenerate) > 1L) "those categories" else "that category"))
+      }
     }
   }
-  if (correlated && abs(tanh(theta[idx$rho])) > 0.985) {
+  if (correlated && any(abs(tanh(theta[idx$rho])) > 0.985)) {
     boundary <- TRUE
     boundary_msg <- c(boundary_msg, "rho is at the boundary (|rho| > 0.985): the error correlation is not identified in these data; report the uncorrelated fit")
   }
@@ -680,9 +760,9 @@
   natural <- .iord_natural(theta, sp)
 
   ## covariances (robust/cluster sandwiches use per-observation scores, or
-  ## per-unit scores under random intercepts)
+  ## per-unit scores under random intercepts); the bootstrap is attached below
   vr <- NULL; vn <- NULL
-  if (se != "none") {
+  if (!se %in% c("none", "bootstrap")) {
     cl_use <- clid
     if (has_re && se == "cluster") cl_use <- as.vector(tapply(clid, unit_f, function(v) v[1L]))
     vr <- tryCatch(.iord_vcov_raw(theta, fn, se, cl_use), error = function(e) NULL)
@@ -701,10 +781,11 @@
     ranef <- data.frame(unit = levels(unit_f), u = md[, 1L], u_sd = md[, 3L], stringsAsFactors = FALSE)
     if (re_inflation) { ranef$v <- md[, 2L]; ranef$v_sd <- md[, 4L] }
   }
-  structure(list(
+  obj <- structure(list(
     coefficients = natural, theta = theta, vcov = vn, vcov_raw = vr,
     model = model_label, link = link, inflated = inflated, inflate = if (inflated) lev[k + 1L] else NULL,
-    k = k, correlated = correlated, rho = if (correlated) unname(natural[idx$rho]) else NULL,
+    k = k, correlated = correlated, rho = if (correlated) { r <- unname(natural[idx$rho]); if (nsplit > 1L) setNames(r, split_levels) else r } else NULL,
+    split = if (inflated) split else NULL, nsplit = nsplit, split_levels = split_levels,
     re = if (has_re) (if (is.character(re) && length(re) == 1L) re else "unit") else NULL,
     re_inflation = re_inflation, nAGQ = sp$nAGQ,
     fe = if (has_fe) fe else NULL, fe_inflation = fe_inflation, fe_units = fe_units, fe_dropped = fe_dropped,
@@ -716,7 +797,7 @@
     parallel = if (length(np_terms)) setdiff(tl, np_terms) else TRUE, nonparallel_terms = np_terms,
     tau_incr = tau_incr, spec = sp, idx = idx,
     loglik = -best$value, df = length(theta), n = n, nobs_weighted = sum(w), J = J, levels = lev,
-    y = y, yf = yf, fitted.values = probs, regime = as.numeric(pr$q),
+    y = y, yf = yf, fitted.values = probs, regime = NULL, pk_ord = as.numeric(pr$pk_ord),
     fitted_conditional = if (has_re) { cp <- pr$cprob; colnames(cp) <- lev; cp } else NULL,
     linear.predictors = if (has_re) NULL else pr$eta,
     inflation.predictors = if (has_re) NULL else pr$a, cutpoints = setNames(pr$tau, cutlab),
@@ -729,13 +810,33 @@
     data = data[match(rownames(mf), rownames(data)), intersect(unique(c(vars, if (has_re) re, if (has_fe) fe)), names(data)), drop = FALSE],
     parallel_spec = if (inherits(parallel, "formula")) parallel else parallel,
     fe_correction = "none",
-    se.type = se, cluster = clid, clustered = !is.null(clid),
+    se.type = se, cluster = clid, clustered = !is.null(clid) && se == "cluster",
     n_clusters = if (!is.null(clid)) length(unique(clid)) else NA_integer_,
     converged = best$convergence == 0, iterations = unname(best$counts[1L]), max_grad = gmax,
     newton_decrement = best$newton_decrement, boundary = boundary,
     start_logliks = best$start_values,
     loglik_uninflated = if (inflated) -base$fit$value else NULL,
     theta_uninflated = if (inflated) base$fit$theta else NULL,
-    loglik_uncorrelated = if (correlated) -uncorr$value else NULL,
+    loglik_uncorrelated = if (correlated && !is.null(uncorr)) -uncorr$value else NULL,
+    loglik_common = if (!is.null(common)) common$loglik else NULL,
+    theta_common = if (!is.null(common)) common$theta else NULL,
+    df_common = if (!is.null(common)) common$df else NULL,
     call = call), class = c(model_label, "iord"))
+  obj$regime <- .regime_of(pr, obj)
+  if (se == "bootstrap") {
+    boot_args <- list(formula = formula, data = data_est, link = link, inflate = inflate, correlated = correlated,
+                      parallel = parallel, weights = w, offset = offx, offset_inflation = if (inflated) offz else NULL,
+                      re = re, re_inflation = re_inflation, nAGQ = nAGQ, maxit = maxit, reltol = reltol,
+                      model_label = model_label, call = call, split = split, blocks = clid)
+    obj <- .iord_boot_se(obj, boot_args, nboot = nboot, cores = cores)
+  }
+  obj
+}
+
+## fitted regime probabilities from a probs list: a vector (common split) or an
+## n x (J-1) matrix with one column per non-inflated category (category split)
+.regime_of <- function(pr, object) {
+  if (!object$inflated) return(as.numeric(pr$q))
+  if (object$nsplit == 1L) return(as.numeric(pr$q))
+  q <- as.matrix(pr$q); colnames(q) <- object$split_levels; q
 }

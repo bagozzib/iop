@@ -17,8 +17,10 @@ oprobit(
   time = NULL,
   weights = NULL,
   offset = NULL,
-  se = c("analytic", "robust", "cluster", "none"),
+  se = c("analytic", "robust", "cluster", "bootstrap", "none"),
   cluster = NULL,
+  nboot = 200,
+  cores = 1,
   start = NULL,
   maxit = 1000,
   reltol = 1e-10
@@ -35,8 +37,10 @@ ologit(
   time = NULL,
   weights = NULL,
   offset = NULL,
-  se = c("analytic", "robust", "cluster", "none"),
+  se = c("analytic", "robust", "cluster", "bootstrap", "none"),
   cluster = NULL,
+  nboot = 200,
+  cores = 1,
   start = NULL,
   maxit = 1000,
   reltol = 1e-10
@@ -104,12 +108,28 @@ column name in \code{data} or a numeric vector.}
 \item{se}{Standard errors: \code{"analytic"} (inverse observed information,
 default), \code{"robust"} (heteroskedasticity-consistent sandwich over
 observations, or over units for random-intercept fits), \code{"cluster"}
-(cluster-robust; needs \code{cluster}), or \code{"none"}.}
+(cluster-robust; needs \code{cluster}), \code{"bootstrap"} (nonparametric bootstrap
+over the estimation rows -- or over the clusters when \code{cluster} is given,
+or over the units of a random-intercept fit -- with \code{nboot} refits from
+the full-sample estimate; the replicate estimates are kept in
+\code{object$boot} and \code{\link[=confint.iord]{confint.iord()}} can then report percentile intervals),
+or \code{"none"}. The bootstrap is not available with \code{fe}. Replicates whose
+split equation (or \code{rho}) runs to a boundary are counted in
+\code{object$boot$n_boundary} and trigger a warning: their estimates inflate
+the bootstrap standard errors of the affected block, for which the
+percentile intervals are the more robust summary.}
 
 \item{cluster}{Optional cluster identifier (a column name in \code{data} or a
 vector aligned to its rows); supplying it selects \code{se = "cluster"} unless
-\code{se} is given explicitly. With a random intercept, clusters must nest the
+\code{se} is given explicitly (with \code{se = "bootstrap"} it defines the
+resampling blocks). With a random intercept, clusters must nest the
 units.}
+
+\item{nboot}{Number of bootstrap refits for \code{se = "bootstrap"} (default
+200).}
+
+\item{cores}{Number of parallel workers for the bootstrap refits (a PSOCK
+cluster via the \pkg{parallel} package; default 1).}
 
 \item{start}{Optional starting values on the internal parameter scale (see
 \code{object$theta}); rarely needed.}
@@ -194,6 +214,9 @@ limited dependent variable models in the presence of fixed effects.
 
 Dhaene, G. and Jochmans, K. (2015). Split-panel jackknife estimation of
 fixed-effect models. \emph{Review of Economic Studies}, 82, 991-1030.
+
+Dale, D. and Sirchenko, A. (2021). Estimation of nested and zero-inflated
+ordered probit models. \emph{Stata Journal}, 21, 3-38.
 }
 \seealso{
 \code{\link[=iop]{iop()}}, \code{\link[=iol]{iol()}}, \code{\link[=predict.iord]{predict.iord()}}, \code{\link[=first_difference]{first_difference()}}, \code{\link[=vuong]{vuong()}},

@@ -40,9 +40,11 @@ and non-nested hypotheses. \emph{Econometrica}, 57, 307-333.
 \code{\link[=inflation_test]{inflation_test()}}, \code{\link[=lr_test]{lr_test()}}, \code{\link[=compare_models]{compare_models()}}
 
 Other model comparison:
+\code{\link[=classification]{classification()}},
 \code{\link[=compare_models]{compare_models()}},
 \code{\link[=inflation_test]{inflation_test()}},
 \code{\link[=lr_test]{lr_test()}},
-\code{\link[=parallel_test]{parallel_test()}}
+\code{\link[=parallel_test]{parallel_test()}},
+\code{\link[=split_test]{split_test()}}
 }
 \concept{model comparison}

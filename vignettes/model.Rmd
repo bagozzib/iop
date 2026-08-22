@@ -114,6 +114,65 @@ lr_test(m_tiop, m_tiopc)
 There is no canonical bivariate logistic distribution, so `iol()` has no
 correlated option.
 
+### Category-specific split equations
+
+The models above use one split equation for every unit. Brown, Harris and
+Spencer (2020) generalise this: every non-inflated category \(j\) gets its
+own split equation \(s_{ij}^* = z_i'\gamma_j + u_{ij}\), so a unit whose
+ordered outcome would be \(j\) is "tempered" into the inflated category with
+its own probability \(1 - F(z_i'\gamma_j)\),
+
+\[
+P(y_i = j) = F(z_i'\gamma_j)\,\pi_{ij} \ (j \ne k), \qquad
+P(y_i = k) = 1 - \sum_{j \ne k} F(z_i'\gamma_j)\,\pi_{ij},
+\]
+
+with a \(\rho_j\) per equation in the correlated version. This is the
+generalised zero-/middle-inflated ordered probit (GZiOP, GMiOP, and the
+correlated GZiOPC/GMiOPC); the common-split model is the special case in
+which all \(\gamma_j\) (and \(\rho_j\)) are equal. `split = "category"`
+fits it, starting from the common-split fit (kept in `$loglik_common`) and
+checking that the likelihood is not below it; `split_test()` tests the
+restriction both by a Lagrange-multiplier (score) test computed from the
+common-split fit alone and by the likelihood-ratio test, which is standard
+here because the restriction is interior. Brown, Harris and Spencer find the
+generalised model favoured over the original ZIOP on Harris and Zhao's tobacco
+data and over the MIOP on the Eurobarometer data of Bagozzi and Mukherjee
+(2012). The Besley--Persson political-violence data behave the same way. With
+the published two-covariate split (log GDP per capita and parliamentary
+democracy):
+
+```{r gziop, message = FALSE}
+f_bp <- violence ~ loggdppc + parliament + disaster + major_oil + major_primary |
+  loggdppc + parliament
+m_common   <- iop(f_bp, data = bp, inflate = "bottom")
+m_category <- iop(f_bp, data = bp, inflate = "bottom", split = "category")
+compare_models(common = m_common, category = m_category)
+split_test(m_common)
+m_category
+```
+
+Both tests reject the common split decisively, and the fitted split equations
+say why: the split that governs whether a country can experience *repression*
+is the familiar gradual one, while the split that governs whether it can
+experience *civil war* is far steeper in income -- civil war is effectively
+ruled out above a threshold of log GDP per capita, an empirical regularity the
+common split had to average over. Under a category-specific split the
+coefficients are named `infl_<term>:<category>`, and `predict(type =
+"regime")` and the regime rows of `first_difference()` / `ame()` report one
+probability per non-inflated category.
+
+Two cautions, both from Brown, Harris and Spencer. Identification now rests
+on \(J - 1\) split equations, so exclusion restrictions and the number of
+observations in the rarer categories matter more: with the full five-covariate
+split on these data the civil-war equation, fed by 176 civil-war years,
+acquires a near-cancelling pair of coefficients on the two exporter dummies
+and the optimizer reports an unclean optimum -- the signature of a split the
+data cannot pin down, which the convergence and boundary warnings surface.
+And a large gap between the LM and LR statistics is itself a warning about
+the category-specific fit. Random intercepts are not available with
+`split = "category"`.
+
 ## Identification
 
 The split is identified by the shape of the two link functions and, far more
@@ -206,25 +265,69 @@ point to near-separation in the split rather than to a boundary.
 
 | Comparison                                    | Tool                                  | Why                                                                 |
 |-----------------------------------------------|---------------------------------------|---------------------------------------------------------------------|
-| inflated vs plain ordered                     | `inflation_test()`, `vuong()`         | the restriction sits at infinity; no standard LR distribution        |
+| inflated vs plain ordered                     | `inflation_test()` (Vuong, AIC/BIC, bootstrap LR) | the restriction sits on the boundary; no standard LR distribution |
 | correlated vs uncorrelated inflated probit    | `lr_test()`                           | \(\rho = 0\) is interior; one degree of freedom                      |
+| common vs category-specific split             | `split_test()` (LM and LR)            | interior restriction (equal split coefficients)                     |
 | non-parallel vs parallel terms                | `parallel_test()`, `lr_test()`        | interior restriction                                                |
-| different inflated categories, probit vs logit| `vuong()`, `compare_models()`         | non-nested                                                          |
+| different inflated categories, probit vs logit| `vuong()`, `compare_models()`, `classification()` | non-nested                                                |
 
 `vuong()` reports the raw Vuong (1989) statistic and the AIC- and
 BIC-corrected versions, as `pscl::vuong()` does; `lr_test()` refuses pairs
 that differ in link, inflated category, or random-intercept structure.
+
+The inflated-versus-plain comparison deserves a word. The applied literature
+(Harris and Zhao 2007; Bagozzi et al. 2015) uses the Vuong test, and so does
+`inflation_test()`. Wilson (2015) and Dale and Sirchenko (2021) object that
+the plain model is *nested* in the inflated one (at the boundary), while the
+Vuong z-test is derived for non-nested or overlapping models; Stata's `ziop2`
+offers no Vuong option for this pair, and Dale and Sirchenko's Monte Carlo
+finds the information criteria the most reliable selectors. The direct
+remedy for a boundary restriction is a parametric bootstrap of the
+likelihood-ratio statistic (Andrews 2001): simulate from the fitted plain
+ordered model, refit both models, and take the share of bootstrap statistics
+at least as large as the observed one. `inflation_test(boot = 199)` does
+this; it costs 199 inflated refits (a few minutes for `bp`), so it is opt-in:
+
+```{r boot-lr, eval = FALSE}
+inflation_test(m_ziop, boot = 199)
+```
+
+Report all three -- Vuong, information criteria, bootstrap LR -- when the
+case for inflation is the point of the analysis. `classification()` adds the
+proper scoring rules (Brier, ranked probability) and the classification table
+for any pair of fits, in or out of sample.
 
 ## Weights, offsets, standard errors
 
 `weights` are prior (survey or frequency) weights entering the log-likelihood
 multiplicatively, `offset` and `offset_inflation` enter the two latent
 equations, and `se` selects analytic (inverse observed information), robust
-(sandwich over observations, or over units for random-intercept fits), or
-cluster-robust standard errors (`cluster =` implies `se = "cluster"`). The
-covariance is formed on the internal scale and mapped to the natural scale by
-the delta method; `vcov(scale = "internal")` returns the former, which the
-delta-method quantities of interest use.
+(sandwich over observations, or over units for random-intercept fits),
+cluster-robust (`cluster =` implies `se = "cluster"`), or nonparametric
+bootstrap standard errors (`se = "bootstrap"`, `nboot` refits over the
+rows, the clusters, or the random-intercept units, with percentile intervals
+from `confint(type = "percentile")`; Dale and Sirchenko 2021 find the
+bootstrap better calibrated than the asymptotic standard errors for the error
+correlation in small samples). The covariance is formed on the internal scale
+and mapped to the natural scale by the delta method; `vcov(scale =
+"internal")` returns the former, which the delta-method quantities of interest
+use.
+
+## Names in the literature
+
+The same models travel under several names, and one similarly named model is
+a different thing altogether:
+
+| In `iop`                                   | Elsewhere                                                                                                   |
+|--------------------------------------------|-------------------------------------------------------------------------------------------------------------|
+| `iop(inflate = "bottom")`                  | ZIOP / zero-inflated ordered probit (Harris and Zhao 2007); Stata `zioprobit`; `ziop2` with exogenous switching (Dale and Sirchenko 2021); "two-part" ZIOP |
+| `iop(..., correlated = TRUE)`              | ZIOPC, "ZIOP with correlated errors", **endogenous switching** (`ziop2, endoswitch`)                          |
+| `iop(inflate = "middle")` / `"top"` / label | MIOP (Bagozzi and Mukherjee 2012; Greene, Harris and Hollingsworth 2015), TIOP (Bagozzi, Joo and Mukherjee 2024), "inflated ordered outcomes" (Brooks, Harris and Spencer 2012), `ziop2, infcat()` |
+| `iol()`                                    | ZIOL, zero-inflated ordered logit; Stata `ziologit`                                                          |
+| `iop(..., split = "category")`             | GZIOP / GMIOP, "multiple inflation processes", "tempering" (Brown, Harris and Spencer 2020)                   |
+| `parallel = FALSE` / `~ . - x`             | generalized ordered logit/probit, partial proportional odds (`gologit2`); distinct from GZIOP, which neither nests nor is nested by it |
+| not implemented                            | three-part ZIOP-3 and nested ordered probit (Sirchenko 2020; `ziop3`, `nop`): a three-regime split with separate ordered equations for negative and positive outcomes |
+| not the same model                         | **zero-inflated bivariate ordered probit** (Gurmu and Dagne 2012): *two* ordered outcomes modelled jointly, with a common point mass at (0, 0) -- "bivariate" refers to two responses, not to the bivariate-normal errors of the ZIOPC |
 
 ## Validation
 
@@ -257,12 +360,30 @@ Bagozzi, B.E., Joo, M.M. and Mukherjee, B. (2024). Top-category inflation in
 ordered international relations outcomes. *Foreign Policy Analysis*, 20,
 orae006.
 
+Andrews, D.W.K. (2001). Testing when a parameter is on the boundary of the
+maintained hypothesis. *Econometrica*, 69, 683-734.
+
 Brooks, R., Harris, M.N. and Spencer, C. (2012). Inflated ordered outcomes.
 *Economics Letters*, 117, 683-686.
+
+Brown, S., Harris, M.N. and Spencer, C. (2020). Modelling category inflation
+with multiple inflation processes: Estimation, specification, and testing.
+*Oxford Bulletin of Economics and Statistics*, 82, 1342-1361.
+
+Dale, D. and Sirchenko, A. (2021). Estimation of nested and zero-inflated
+ordered probit models. *Stata Journal*, 21, 3-38.
 
 Drezner, Z. and Wesolowsky, G.O. (1990). On the computation of the bivariate
 normal integral. *Journal of Statistical Computation and Simulation*, 35,
 101-107.
+
+Greene, W.H., Harris, M.N. and Hollingsworth, B. (2015). Inflated responses
+in measures of self-assessed health. *American Journal of Health Economics*,
+1, 461-493.
+
+Gurmu, S. and Dagne, G.A. (2012). Bayesian approach to zero-inflated
+bivariate ordered probit regression model, with an application to tobacco use.
+*Journal of Probability and Statistics*, 2012, 617678.
 
 Genz, A. (2004). Numerical computation of rectangular bivariate and trivariate
 normal and t probabilities. *Statistics and Computing*, 14, 251-260.
@@ -274,8 +395,14 @@ application to modelling tobacco consumption. *Journal of Econometrics*, 141,
 Peterson, B. and Harrell, F.E. (1990). Partial proportional odds models for
 ordinal response variables. *Applied Statistics*, 39, 205-217.
 
+Sirchenko, A. (2020). A model for ordinal responses with heterogeneous status
+quo outcomes. *Studies in Nonlinear Dynamics & Econometrics*, 24(1), 20180046.
+
 Vuong, Q.H. (1989). Likelihood ratio tests for model selection and non-nested
 hypotheses. *Econometrica*, 57, 307-333.
 
 Williams, R. (2006). Generalized ordered logit/partial proportional odds
 models for ordinal dependent variables. *Stata Journal*, 6, 58-82.
+
+Wilson, P. (2015). The misuse of the Vuong test for non-nested models to test
+for zero-inflation. *Economics Letters*, 127, 51-53.

@@ -31,9 +31,14 @@ standard errors (\verb{se =}, \verb{cluster =}).
 \item{\code{\link[=oprobit]{oprobit()}}, \code{\link[=ologit]{ologit()}}}{The standard ordered probit and logit.}
 \item{\code{\link[=iop]{iop()}}}{The inflated ordered probit for any single inflated
 category (\code{inflate = "bottom"}, \code{"middle"}, \code{"top"}, or a category
-label), with \code{correlated = TRUE} for the ZiOPC / MiOPC / TiOPC models.}
+label), with \code{correlated = TRUE} for the ZiOPC / MiOPC / TiOPC models
+and \code{split = "category"} for the category-specific split equations of
+the generalised GZiOP / GMiOP (Brown, Harris and Spencer 2020).}
 \item{\code{\link[=iol]{iol()}}}{The inflated ordered logit counterpart.}
 }
+Standard errors: analytic, robust, cluster-robust, or nonparametric
+bootstrap (\code{se = "bootstrap"}, with percentile intervals from
+\code{\link[=confint.iord]{confint.iord()}}).
 }
 
 \section{Methods (one set for every model)}{
@@ -54,15 +59,20 @@ and texreg (\code{extract()}) integration so \code{modelsummary::modelsummary()}
 
 \code{\link[=first_difference]{first_difference()}} (by category and regime, by stage, at a profile or
 averaged over the data, delta-method or simulation intervals), \code{\link[=ame]{ame()}}
-(average marginal effects), and \code{\link[=plot.iop_fd]{plot.iop_fd()}} / \code{\link[=plot.iop_ame]{plot.iop_ame()}} for both.
+(average marginal effects), both with \code{decompose = TRUE} for the two
+components of the inflated-category probability (\code{predict(type = "zeros")}, Harris and Zhao's two types of zeros), and \code{\link[=plot.iop_fd]{plot.iop_fd()}} /
+\code{\link[=plot.iop_ame]{plot.iop_ame()}} for both.
 }
 
 \section{Model comparison}{
 
 \code{\link[=vuong]{vuong()}} (raw, AIC-, BIC-corrected), \code{\link[=lr_test]{lr_test()}} for nested pairs,
-\code{\link[=inflation_test]{inflation_test()}} (inflated vs plain ordered, refit internally),
-\code{\link[=compare_models]{compare_models()}}, and \code{\link[=parallel_test]{parallel_test()}} for the parallel-regression
-assumption.
+\code{\link[=inflation_test]{inflation_test()}} (inflated vs plain ordered, refit internally, with a
+parametric-bootstrap likelihood-ratio test), \code{\link[=split_test]{split_test()}} (common vs
+category-specific split equations, LM and LR), \code{\link[=compare_models]{compare_models()}},
+\code{\link[=parallel_test]{parallel_test()}} for the parallel-regression assumption, and
+\code{\link[=classification]{classification()}} (confusion table, Brier and ranked probability scores,
+precision/recall).
 }
 
 \section{Panels}{

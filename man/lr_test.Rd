@@ -30,9 +30,11 @@ lr_test(ologit(y ~ x1 + x2, d), ologit(y ~ x1 + x2, d, parallel = FALSE))
 \code{\link[=vuong]{vuong()}}, \code{\link[=compare_models]{compare_models()}}, \code{\link[=parallel_test]{parallel_test()}}
 
 Other model comparison:
+\code{\link[=classification]{classification()}},
 \code{\link[=compare_models]{compare_models()}},
 \code{\link[=inflation_test]{inflation_test()}},
 \code{\link[=parallel_test]{parallel_test()}},
+\code{\link[=split_test]{split_test()}},
 \code{\link[=vuong]{vuong()}}
 }
 \concept{model comparison}

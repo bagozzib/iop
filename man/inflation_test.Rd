@@ -4,36 +4,74 @@
 \alias{inflation_test}
 \title{Test for category inflation}
 \usage{
-inflation_test(object)
+inflation_test(object, boot = 0, cores = 1)
 }
 \arguments{
 \item{object}{An \code{"iop"} or \code{"iol"} fit.}
+
+\item{boot}{Number of parametric-bootstrap replications for the
+likelihood-ratio test (0, the default, skips it).}
+
+\item{cores}{Number of parallel workers for the bootstrap refits.}
 }
 \value{
 A list of class \code{"inflation_test"} with the Vuong table (\code{vuong}),
-the log-likelihoods and information criteria of both models (\code{fit}), and
-the inflated-category share.
+the log-likelihoods and information criteria of both models (\code{fit}), the
+inflated-category share, and -- with \code{boot > 0} -- \code{lr} (the observed
+statistic, the bootstrap p-value, the number of replications, and the
+bootstrap statistics).
 }
 \description{
 Compares an inflated ordered fit with the plain ordered model of the same
 link on the same design (refit internally), reporting the Vuong test with
-its AIC and BIC corrections and the information criteria. A likelihood-ratio
-test is deliberately not reported: the plain ordered model is the limit of
-the inflated one as the inflation intercept tends to infinity, outside the
-parameter space, so the usual chi-squared reference does not apply.
+its AIC and BIC corrections, the information criteria, and -- with
+\code{boot > 0} -- a parametric-bootstrap likelihood-ratio test.
+}
+\details{
+The plain ordered model is the limit of the inflated one as the
+inflation intercept tends to infinity, a point on the boundary of the
+parameter space, so the classical chi-squared reference for the
+likelihood-ratio statistic does not apply (Andrews 2001). The applied
+literature has used the Vuong (1989) test for this comparison (Harris and
+Zhao 2007; Bagozzi et al. 2015), which is what \code{vuong} reports; Wilson
+(2015) and Dale and Sirchenko (2021) object that the two models are
+nested (the Vuong z-test is derived for non-nested or overlapping
+models), and Dale and Sirchenko's Monte Carlo finds the information
+criteria the most reliable selectors. The parametric bootstrap sidesteps
+the boundary problem directly: \code{boot} data sets are simulated from the
+fitted plain ordered model, both models are refit on each, and the
+p-value is the share of bootstrap likelihood-ratio statistics at least as
+large as the observed one (with the +1 correction). It is exact up to
+simulation error under the null and costs \code{boot} inflated refits; 199
+is a reasonable default for a reported test. Not available for
+random-intercept fits.
 }
 \examples{
 set.seed(5)
 d <- riop(700, beta = c(0.8, -0.5), tau = c(-0.6, 0.7), gamma = c(0.3, 1), inflate = "top")
-inflation_test(iop(y ~ x1 + x2 | z1, d, inflate = "top"))
+m <- iop(y ~ x1 + x2 | z1, d, inflate = "top")
+inflation_test(m)
+\donttest{
+inflation_test(m, boot = 99)       # parametric-bootstrap likelihood-ratio test
+}
+}
+\references{
+Andrews, D.W.K. (2001). Testing when a parameter is on the
+boundary of the maintained hypothesis. \emph{Econometrica}, 69, 683-734.
+Wilson, P. (2015). The misuse of the Vuong test for non-nested models to
+test for zero-inflation. \emph{Economics Letters}, 127, 51-53. Dale, D.
+and Sirchenko, A. (2021). Estimation of nested and zero-inflated ordered
+probit models. \emph{Stata Journal}, 21, 3-38.
 }
 \seealso{
-\code{\link[=vuong]{vuong()}}, \code{\link[=lr_test]{lr_test()}}
+\code{\link[=vuong]{vuong()}}, \code{\link[=lr_test]{lr_test()}}, \code{\link[=split_test]{split_test()}}
 
 Other model comparison:
+\code{\link[=classification]{classification()}},
 \code{\link[=compare_models]{compare_models()}},
 \code{\link[=lr_test]{lr_test()}},
 \code{\link[=parallel_test]{parallel_test()}},
+\code{\link[=split_test]{split_test()}},
 \code{\link[=vuong]{vuong()}}
 }
 \concept{model comparison}

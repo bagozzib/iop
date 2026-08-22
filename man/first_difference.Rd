@@ -15,6 +15,7 @@ first_difference(
   ci = c("delta", "sim", "none"),
   level = 0.95,
   R = 1000,
+  decompose = FALSE,
   ...
 )
 }
@@ -41,12 +42,20 @@ estimation data (each observation keeps its own other covariates);
 
 \item{R}{Number of simulation draws when \code{ci = "sim"}.}
 
+\item{decompose}{For inflated models, also report the change in the two
+components of the inflated-category probability -- through the inflation
+process and through the ordered stage (see \code{predict(type = "zeros")}),
+the decomposition of Harris and Zhao (2007).}
+
 \item{...}{Unused; unknown arguments are an error.}
 }
 \value{
 A data frame of class \code{c("iop_fd", "data.frame")} with one row per
-category (and one for \verb{P(ordered regime)} in inflated models): \code{component},
-\code{from}, \code{to}, \code{diff}, \code{lower}, \code{upper}, \code{method}.
+category (and one for \verb{P(ordered regime)} in inflated models -- one per
+non-inflated category under a category-specific split -- plus the two
+components of the inflated-category probability when
+\code{decompose = TRUE}): \code{component}, \code{from}, \code{to}, \code{diff}, \code{lower}, \code{upper},
+\code{method}.
 }
 \description{
 The change in each category probability \eqn{P(y = j)} -- and, for inflated
@@ -71,12 +80,16 @@ d <- riop(600, beta = c(0.8, -0.5), tau = c(-0.6, 0.7), gamma = c(0.3, 1), infla
 m <- iop(y ~ x1 + x2 | z1, d, inflate = "bottom")
 first_difference(m, "x1", from = -1, to = 1)
 first_difference(m, "z1", from = -1, to = 1, stage = "inflation", average = TRUE)
+first_difference(m, "z1", from = -1, to = 1, decompose = TRUE)     # the two types of zeros
 plot(first_difference(m, "x1", from = -1, to = 1))
 }
 \references{
 King, G., Tomz, M. and Wittenberg, J. (2000). Making the most of
 statistical analyses: improving interpretation and presentation.
-\emph{American Journal of Political Science}, 44, 347-361.
+\emph{American Journal of Political Science}, 44, 347-361. Harris, M.N.
+and Zhao, X. (2007). A zero-inflated ordered probit model, with an
+application to modelling tobacco consumption. \emph{Journal of
+Econometrics}, 141, 1073-1099.
 }
 \seealso{
 \code{\link[=predict.iord]{predict.iord()}}, \code{\link[=ame]{ame()}} for average marginal effects of every

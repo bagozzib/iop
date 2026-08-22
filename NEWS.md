@@ -21,6 +21,40 @@ one engine with one set of methods.
   quasi-Newton optimization with an exact-Hessian Newton polish, and one S3
   class (`"iord"`) for every method.
 
+## Category-specific split equations, tests, scores, bootstrap (2026-08-22)
+
+* `split = "category"` in `iop()` / `iol()`: every non-inflated category gets
+  its own split (inflation) equation -- and its own `rho` with
+  `correlated = TRUE` -- the generalised GZiOP / GMiOP of Brown, Harris and
+  Spencer (2020), which nests the common-split ZiOP / MiOP / TiOP. The fit
+  starts from its common-split counterpart (`$loglik_common`); coefficients
+  are `infl_<term>:<category>` and `rho:<category>`; regime quantities become
+  one column per non-inflated category. `riop()` draws from the generalised
+  process when `gamma` is a matrix.
+* `split_test()`: Lagrange-multiplier (score) test of the common split from
+  the common-split fit alone, plus the likelihood-ratio test from the
+  category-specific refit.
+* `inflation_test(boot = R)`: a parametric-bootstrap likelihood-ratio test of
+  the inflated against the plain ordered model (simulated from the fitted
+  ordered model), the boundary-aware alternative to the Vuong test; the help
+  page documents the Wilson (2015) / Dale and Sirchenko (2021) objection to
+  the Vuong test for this nested comparison.
+* `predict(type = "zeros")`: the two components of the inflated-category
+  probability (through the inflation process / through the ordered stage,
+  Harris and Zhao's two types of zeros), with `se.fit`; `first_difference()`
+  and `ame()` gain `decompose = TRUE` to report effects on both components.
+  Also `predict(type = "mean")` (expected category index) and
+  `type = "cumulative"`.
+* `classification()`: confusion table, share correctly classified, Brier and
+  ranked probability scores, mean log score, and per-category precision,
+  recall, and adjusted noise-to-signal ratio (Dale and Sirchenko's
+  `ziopclassification`), on the estimation data or on new data.
+* `se = "bootstrap"` (with `nboot`, `cores`) on every estimator:
+  nonparametric bootstrap over rows, clusters (`cluster =`), or
+  random-intercept units, with relabelled duplicates; replicate estimates in
+  `$boot`; `confint(type = "percentile")`. Recommended by Dale and Sirchenko
+  for the error correlation in small samples.
+
 ## Inference and comparison
 
 * `summary()`, `confint()`, `vcov(scale = "natural" | "internal")`;

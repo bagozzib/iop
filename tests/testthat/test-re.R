@@ -32,7 +32,7 @@ test_that("random-intercept engine: analytic gradient matches numDeriv (1-D and 
                   list(k = 0L, infl = TRUE, corr = FALSE), list(k = 0L, infl = TRUE, corr = TRUE))) {
     Zc <- if (cf$k >= 0) Z else matrix(0, n, 0)
     th <- c(0.7, -0.4, -0.6, log(1.1), log(0.8), if (cf$k >= 0) c(0.3, 0.9), if (cf$corr) atanh(0.3), log(0.9), if (cf$infl) log(0.5))
-    args <- list(Xp, matrix(0, n, 0), Zc, y, rep(1, n), rep(0, n), rep(0, n), 4L, 0L, cf$k, cf$corr, TRUE,
+    args <- list(Xp, matrix(0, n, 0), Zc, y, rep(1, n), rep(0, n), rep(0, n), 4L, 0L, cf$k, cf$corr, TRUE, 1L,
                  unit, G, cf$infl, gh$x, gh$w)
     f <- function(t) do.call(iop:::iord_re_nll_cpp, c(list(t), args))
     ga <- do.call(iop:::iord_re_grad_cpp, c(list(th), args))

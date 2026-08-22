@@ -11,6 +11,7 @@ iop(
   data,
   inflate,
   correlated = FALSE,
+  split = c("common", "category"),
   parallel = TRUE,
   re = NULL,
   re_inflation = FALSE,
@@ -22,8 +23,10 @@ iop(
   weights = NULL,
   offset = NULL,
   offset_inflation = NULL,
-  se = c("analytic", "robust", "cluster", "none"),
+  se = c("analytic", "robust", "cluster", "bootstrap", "none"),
   cluster = NULL,
+  nboot = 200,
+  cores = 1,
   start = NULL,
   maxit = 1000,
   reltol = 1e-10
@@ -33,6 +36,7 @@ iol(
   formula,
   data,
   inflate,
+  split = c("common", "category"),
   parallel = TRUE,
   re = NULL,
   re_inflation = FALSE,
@@ -44,8 +48,10 @@ iol(
   weights = NULL,
   offset = NULL,
   offset_inflation = NULL,
-  se = c("analytic", "robust", "cluster", "none"),
+  se = c("analytic", "robust", "cluster", "bootstrap", "none"),
   cluster = NULL,
+  nboot = 200,
+  cores = 1,
   start = NULL,
   maxit = 1000,
   reltol = 1e-10
@@ -64,6 +70,11 @@ label or, for a numeric response, a value).}
 
 \item{correlated}{Logical (\code{iop()} only): estimate the correlation between
 the inflation- and outcome-equation errors.}
+
+\item{split}{\code{"common"} (default): one split equation shared by every
+category (the ZiOP / MiOP / TiOP); \code{"category"}: a separate split
+equation for every non-inflated category (the generalised GZiOP / GMiOP
+of Brown, Harris and Spencer 2020; see Details).}
 
 \item{parallel}{\code{TRUE} (default; all effects parallel), \code{FALSE} (all
 effects category-specific), a one-sided formula naming the terms that
@@ -129,12 +140,28 @@ equation: a column name in \code{data} or a numeric vector.}
 \item{se}{Standard errors: \code{"analytic"} (inverse observed information,
 default), \code{"robust"} (heteroskedasticity-consistent sandwich over
 observations, or over units for random-intercept fits), \code{"cluster"}
-(cluster-robust; needs \code{cluster}), or \code{"none"}.}
+(cluster-robust; needs \code{cluster}), \code{"bootstrap"} (nonparametric bootstrap
+over the estimation rows -- or over the clusters when \code{cluster} is given,
+or over the units of a random-intercept fit -- with \code{nboot} refits from
+the full-sample estimate; the replicate estimates are kept in
+\code{object$boot} and \code{\link[=confint.iord]{confint.iord()}} can then report percentile intervals),
+or \code{"none"}. The bootstrap is not available with \code{fe}. Replicates whose
+split equation (or \code{rho}) runs to a boundary are counted in
+\code{object$boot$n_boundary} and trigger a warning: their estimates inflate
+the bootstrap standard errors of the affected block, for which the
+percentile intervals are the more robust summary.}
 
 \item{cluster}{Optional cluster identifier (a column name in \code{data} or a
 vector aligned to its rows); supplying it selects \code{se = "cluster"} unless
-\code{se} is given explicitly. With a random intercept, clusters must nest the
+\code{se} is given explicitly (with \code{se = "bootstrap"} it defines the
+resampling blocks). With a random intercept, clusters must nest the
 units.}
+
+\item{nboot}{Number of bootstrap refits for \code{se = "bootstrap"} (default
+200).}
+
+\item{cores}{Number of parallel workers for the bootstrap refits (a PSOCK
+cluster via the \pkg{parallel} package; default 1).}
 
 \item{start}{Optional starting values on the internal parameter scale (see
 \code{object$theta}); rarely needed.}
@@ -218,6 +245,27 @@ Random intercepts (\code{re}) enter the outcome equation; with
 \code{re_inflation = TRUE} an independent random intercept also enters the
 inflation equation, integrated by two-dimensional adaptive Gauss--Hermite
 quadrature (\code{nAGQ^2} nodes per unit).
+
+\strong{Category-specific split equations.} With \code{split = "category"}
+every non-inflated category \eqn{j} gets its own split equation
+\eqn{s_{ij}^* = z_i'\gamma_j + u_{ij}} (and, with \code{correlated = TRUE}, its
+own \eqn{\rho_j}): a unit whose ordered outcome would be \eqn{j} is
+"tempered" into the inflated category with probability
+\eqn{1 - F(z_i'\gamma_j)}, so
+\deqn{P(y_i = j) = F(z_i'\gamma_j)\,\pi_{ij}\ (j \ne k), \qquad
+      P(y_i = k) = 1 - \sum_{j \ne k} F(z_i'\gamma_j)\,\pi_{ij}.}
+This is the generalised zero-/middle-inflated ordered probit (GZiOP,
+GMiOP, and their correlated versions) of Brown, Harris and Spencer (2020),
+which nests the common-split model when all \eqn{\gamma_j} (and
+\eqn{\rho_j}) are equal; \code{\link[=split_test]{split_test()}} tests that restriction by a score
+(LM) test from the common-split fit and by the likelihood-ratio test. The
+fit starts from its common-split counterpart (kept in
+\code{object$loglik_common}) and checks that it is not below it. Identification
+now rests on \eqn{J - 1} split equations, so exclusion restrictions matter
+more; coefficients are named \verb{infl_<term>:<category>} and \verb{rho:<category>},
+and the regime quantities (\code{predict(type = "regime")}, \verb{$regime}) become one
+column per non-inflated category. Not available with random intercepts or
+\code{fe_inflation}.
 }
 \examples{
 set.seed(2)
@@ -253,6 +301,13 @@ ordered international relations outcomes. \emph{Foreign Policy Analysis},
 
 Brooks, R., Harris, M.N. and Spencer, C. (2012). Inflated ordered outcomes.
 \emph{Economics Letters}, 117, 683-686.
+
+Brown, S., Harris, M.N. and Spencer, C. (2020). Modelling category
+inflation with multiple inflation processes: Estimation, specification, and
+testing. \emph{Oxford Bulletin of Economics and Statistics}, 82, 1342-1361.
+
+Dale, D. and Sirchenko, A. (2021). Estimation of nested and zero-inflated
+ordered probit models. \emph{Stata Journal}, 21, 3-38.
 
 Drezner, Z. and Wesolowsky, G.O. (1990). On the computation of the bivariate
 normal integral. \emph{Journal of Statistical Computation and Simulation},

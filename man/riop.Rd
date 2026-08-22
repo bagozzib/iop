@@ -25,12 +25,17 @@ riop(
 \item{tau}{Cutpoints, strictly increasing (length J - 1).}
 
 \item{gamma}{Inflation coefficients, intercept first (length 1 + q); \code{NULL}
-for an uninflated process.}
+for an uninflated process. A matrix with 1 + q rows and J - 1 columns
+gives every non-inflated category its own split equation (one column per
+non-inflated category, in category order): the generalised
+(category-specific split) process of Brown, Harris and Spencer (2020)
+fitted by \code{split = "category"}.}
 
 \item{inflate}{The inflated category: \code{"bottom"}, \code{"middle"}, \code{"top"}, or
 a 0-based category index; \code{NULL} for an uninflated process.}
 
-\item{rho}{Error correlation (probit with inflation only).}
+\item{rho}{Error correlation (probit with inflation only); a vector of
+length J - 1 (one per split equation) when \code{gamma} is a matrix.}
 
 \item{link}{\code{"probit"} or \code{"logit"}.}
 

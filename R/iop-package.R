@@ -25,9 +25,14 @@
 #'   \item{[oprobit()], [ologit()]}{The standard ordered probit and logit.}
 #'   \item{[iop()]}{The inflated ordered probit for any single inflated
 #'     category (`inflate = "bottom"`, `"middle"`, `"top"`, or a category
-#'     label), with `correlated = TRUE` for the ZiOPC / MiOPC / TiOPC models.}
+#'     label), with `correlated = TRUE` for the ZiOPC / MiOPC / TiOPC models
+#'     and `split = "category"` for the category-specific split equations of
+#'     the generalised GZiOP / GMiOP (Brown, Harris and Spencer 2020).}
 #'   \item{[iol()]}{The inflated ordered logit counterpart.}
 #' }
+#' Standard errors: analytic, robust, cluster-robust, or nonparametric
+#' bootstrap (`se = "bootstrap"`, with percentile intervals from
+#' [confint.iord()]).
 #'
 #' @section Methods (one set for every model):
 #' [summary.iord()], [print()], [coef()], [vcov.iord()] (natural or internal
@@ -44,13 +49,19 @@
 #' @section Quantities of interest:
 #' [first_difference()] (by category and regime, by stage, at a profile or
 #' averaged over the data, delta-method or simulation intervals), [ame()]
-#' (average marginal effects), and [plot.iop_fd()] / [plot.iop_ame()] for both.
+#' (average marginal effects), both with `decompose = TRUE` for the two
+#' components of the inflated-category probability (`predict(type =
+#' "zeros")`, Harris and Zhao's two types of zeros), and [plot.iop_fd()] /
+#' [plot.iop_ame()] for both.
 #'
 #' @section Model comparison:
 #' [vuong()] (raw, AIC-, BIC-corrected), [lr_test()] for nested pairs,
-#' [inflation_test()] (inflated vs plain ordered, refit internally),
-#' [compare_models()], and [parallel_test()] for the parallel-regression
-#' assumption.
+#' [inflation_test()] (inflated vs plain ordered, refit internally, with a
+#' parametric-bootstrap likelihood-ratio test), [split_test()] (common vs
+#' category-specific split equations, LM and LR), [compare_models()],
+#' [parallel_test()] for the parallel-regression assumption, and
+#' [classification()] (confusion table, Brier and ranked probability scores,
+#' precision/recall).
 #'
 #' @section Panels:
 #' Random intercepts by adaptive Gauss--Hermite quadrature (`re =`,

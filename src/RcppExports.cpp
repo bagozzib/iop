@@ -50,8 +50,8 @@ BEGIN_RCPP
 END_RCPP
 }
 // iord_nll_cpp
-double iord_nll_cpp(NumericVector theta, NumericMatrix Xp, NumericMatrix Xnp, NumericMatrix Z, IntegerVector y, NumericVector w, NumericVector offx, NumericVector offz, int J, int link, int k, bool corr, bool tau_incr);
-RcppExport SEXP _iop_iord_nll_cpp(SEXP thetaSEXP, SEXP XpSEXP, SEXP XnpSEXP, SEXP ZSEXP, SEXP ySEXP, SEXP wSEXP, SEXP offxSEXP, SEXP offzSEXP, SEXP JSEXP, SEXP linkSEXP, SEXP kSEXP, SEXP corrSEXP, SEXP tau_incrSEXP) {
+double iord_nll_cpp(NumericVector theta, NumericMatrix Xp, NumericMatrix Xnp, NumericMatrix Z, IntegerVector y, NumericVector w, NumericVector offx, NumericVector offz, int J, int link, int k, bool corr, bool tau_incr, int nsplit);
+RcppExport SEXP _iop_iord_nll_cpp(SEXP thetaSEXP, SEXP XpSEXP, SEXP XnpSEXP, SEXP ZSEXP, SEXP ySEXP, SEXP wSEXP, SEXP offxSEXP, SEXP offzSEXP, SEXP JSEXP, SEXP linkSEXP, SEXP kSEXP, SEXP corrSEXP, SEXP tau_incrSEXP, SEXP nsplitSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -68,13 +68,14 @@ BEGIN_RCPP
     Rcpp::traits::input_parameter< int >::type k(kSEXP);
     Rcpp::traits::input_parameter< bool >::type corr(corrSEXP);
     Rcpp::traits::input_parameter< bool >::type tau_incr(tau_incrSEXP);
-    rcpp_result_gen = Rcpp::wrap(iord_nll_cpp(theta, Xp, Xnp, Z, y, w, offx, offz, J, link, k, corr, tau_incr));
+    Rcpp::traits::input_parameter< int >::type nsplit(nsplitSEXP);
+    rcpp_result_gen = Rcpp::wrap(iord_nll_cpp(theta, Xp, Xnp, Z, y, w, offx, offz, J, link, k, corr, tau_incr, nsplit));
     return rcpp_result_gen;
 END_RCPP
 }
 // iord_grad_cpp
-NumericVector iord_grad_cpp(NumericVector theta, NumericMatrix Xp, NumericMatrix Xnp, NumericMatrix Z, IntegerVector y, NumericVector w, NumericVector offx, NumericVector offz, int J, int link, int k, bool corr, bool tau_incr);
-RcppExport SEXP _iop_iord_grad_cpp(SEXP thetaSEXP, SEXP XpSEXP, SEXP XnpSEXP, SEXP ZSEXP, SEXP ySEXP, SEXP wSEXP, SEXP offxSEXP, SEXP offzSEXP, SEXP JSEXP, SEXP linkSEXP, SEXP kSEXP, SEXP corrSEXP, SEXP tau_incrSEXP) {
+NumericVector iord_grad_cpp(NumericVector theta, NumericMatrix Xp, NumericMatrix Xnp, NumericMatrix Z, IntegerVector y, NumericVector w, NumericVector offx, NumericVector offz, int J, int link, int k, bool corr, bool tau_incr, int nsplit);
+RcppExport SEXP _iop_iord_grad_cpp(SEXP thetaSEXP, SEXP XpSEXP, SEXP XnpSEXP, SEXP ZSEXP, SEXP ySEXP, SEXP wSEXP, SEXP offxSEXP, SEXP offzSEXP, SEXP JSEXP, SEXP linkSEXP, SEXP kSEXP, SEXP corrSEXP, SEXP tau_incrSEXP, SEXP nsplitSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -91,13 +92,14 @@ BEGIN_RCPP
     Rcpp::traits::input_parameter< int >::type k(kSEXP);
     Rcpp::traits::input_parameter< bool >::type corr(corrSEXP);
     Rcpp::traits::input_parameter< bool >::type tau_incr(tau_incrSEXP);
-    rcpp_result_gen = Rcpp::wrap(iord_grad_cpp(theta, Xp, Xnp, Z, y, w, offx, offz, J, link, k, corr, tau_incr));
+    Rcpp::traits::input_parameter< int >::type nsplit(nsplitSEXP);
+    rcpp_result_gen = Rcpp::wrap(iord_grad_cpp(theta, Xp, Xnp, Z, y, w, offx, offz, J, link, k, corr, tau_incr, nsplit));
     return rcpp_result_gen;
 END_RCPP
 }
 // iord_scores_cpp
-NumericMatrix iord_scores_cpp(NumericVector theta, NumericMatrix Xp, NumericMatrix Xnp, NumericMatrix Z, IntegerVector y, NumericVector w, NumericVector offx, NumericVector offz, int J, int link, int k, bool corr, bool tau_incr);
-RcppExport SEXP _iop_iord_scores_cpp(SEXP thetaSEXP, SEXP XpSEXP, SEXP XnpSEXP, SEXP ZSEXP, SEXP ySEXP, SEXP wSEXP, SEXP offxSEXP, SEXP offzSEXP, SEXP JSEXP, SEXP linkSEXP, SEXP kSEXP, SEXP corrSEXP, SEXP tau_incrSEXP) {
+NumericMatrix iord_scores_cpp(NumericVector theta, NumericMatrix Xp, NumericMatrix Xnp, NumericMatrix Z, IntegerVector y, NumericVector w, NumericVector offx, NumericVector offz, int J, int link, int k, bool corr, bool tau_incr, int nsplit);
+RcppExport SEXP _iop_iord_scores_cpp(SEXP thetaSEXP, SEXP XpSEXP, SEXP XnpSEXP, SEXP ZSEXP, SEXP ySEXP, SEXP wSEXP, SEXP offxSEXP, SEXP offzSEXP, SEXP JSEXP, SEXP linkSEXP, SEXP kSEXP, SEXP corrSEXP, SEXP tau_incrSEXP, SEXP nsplitSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -114,13 +116,14 @@ BEGIN_RCPP
     Rcpp::traits::input_parameter< int >::type k(kSEXP);
     Rcpp::traits::input_parameter< bool >::type corr(corrSEXP);
     Rcpp::traits::input_parameter< bool >::type tau_incr(tau_incrSEXP);
-    rcpp_result_gen = Rcpp::wrap(iord_scores_cpp(theta, Xp, Xnp, Z, y, w, offx, offz, J, link, k, corr, tau_incr));
+    Rcpp::traits::input_parameter< int >::type nsplit(nsplitSEXP);
+    rcpp_result_gen = Rcpp::wrap(iord_scores_cpp(theta, Xp, Xnp, Z, y, w, offx, offz, J, link, k, corr, tau_incr, nsplit));
     return rcpp_result_gen;
 END_RCPP
 }
 // iord_probs_cpp
-List iord_probs_cpp(NumericVector theta, NumericMatrix Xp, NumericMatrix Xnp, NumericMatrix Z, NumericVector offx, NumericVector offz, int J, int link, int k, bool corr, bool tau_incr);
-RcppExport SEXP _iop_iord_probs_cpp(SEXP thetaSEXP, SEXP XpSEXP, SEXP XnpSEXP, SEXP ZSEXP, SEXP offxSEXP, SEXP offzSEXP, SEXP JSEXP, SEXP linkSEXP, SEXP kSEXP, SEXP corrSEXP, SEXP tau_incrSEXP) {
+List iord_probs_cpp(NumericVector theta, NumericMatrix Xp, NumericMatrix Xnp, NumericMatrix Z, NumericVector offx, NumericVector offz, int J, int link, int k, bool corr, bool tau_incr, int nsplit);
+RcppExport SEXP _iop_iord_probs_cpp(SEXP thetaSEXP, SEXP XpSEXP, SEXP XnpSEXP, SEXP ZSEXP, SEXP offxSEXP, SEXP offzSEXP, SEXP JSEXP, SEXP linkSEXP, SEXP kSEXP, SEXP corrSEXP, SEXP tau_incrSEXP, SEXP nsplitSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -135,13 +138,14 @@ BEGIN_RCPP
     Rcpp::traits::input_parameter< int >::type k(kSEXP);
     Rcpp::traits::input_parameter< bool >::type corr(corrSEXP);
     Rcpp::traits::input_parameter< bool >::type tau_incr(tau_incrSEXP);
-    rcpp_result_gen = Rcpp::wrap(iord_probs_cpp(theta, Xp, Xnp, Z, offx, offz, J, link, k, corr, tau_incr));
+    Rcpp::traits::input_parameter< int >::type nsplit(nsplitSEXP);
+    rcpp_result_gen = Rcpp::wrap(iord_probs_cpp(theta, Xp, Xnp, Z, offx, offz, J, link, k, corr, tau_incr, nsplit));
     return rcpp_result_gen;
 END_RCPP
 }
 // iord_re_nll_cpp
-double iord_re_nll_cpp(NumericVector theta, NumericMatrix Xp, NumericMatrix Xnp, NumericMatrix Z, IntegerVector y, NumericVector w, NumericVector offx, NumericVector offz, int J, int link, int k, bool corr, bool tau_incr, IntegerVector unit, int G, bool re_infl, NumericVector gh_x, NumericVector gh_w);
-RcppExport SEXP _iop_iord_re_nll_cpp(SEXP thetaSEXP, SEXP XpSEXP, SEXP XnpSEXP, SEXP ZSEXP, SEXP ySEXP, SEXP wSEXP, SEXP offxSEXP, SEXP offzSEXP, SEXP JSEXP, SEXP linkSEXP, SEXP kSEXP, SEXP corrSEXP, SEXP tau_incrSEXP, SEXP unitSEXP, SEXP GSEXP, SEXP re_inflSEXP, SEXP gh_xSEXP, SEXP gh_wSEXP) {
+double iord_re_nll_cpp(NumericVector theta, NumericMatrix Xp, NumericMatrix Xnp, NumericMatrix Z, IntegerVector y, NumericVector w, NumericVector offx, NumericVector offz, int J, int link, int k, bool corr, bool tau_incr, int nsplit, IntegerVector unit, int G, bool re_infl, NumericVector gh_x, NumericVector gh_w);
+RcppExport SEXP _iop_iord_re_nll_cpp(SEXP thetaSEXP, SEXP XpSEXP, SEXP XnpSEXP, SEXP ZSEXP, SEXP ySEXP, SEXP wSEXP, SEXP offxSEXP, SEXP offzSEXP, SEXP JSEXP, SEXP linkSEXP, SEXP kSEXP, SEXP corrSEXP, SEXP tau_incrSEXP, SEXP nsplitSEXP, SEXP unitSEXP, SEXP GSEXP, SEXP re_inflSEXP, SEXP gh_xSEXP, SEXP gh_wSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -158,18 +162,19 @@ BEGIN_RCPP
     Rcpp::traits::input_parameter< int >::type k(kSEXP);
     Rcpp::traits::input_parameter< bool >::type corr(corrSEXP);
     Rcpp::traits::input_parameter< bool >::type tau_incr(tau_incrSEXP);
+    Rcpp::traits::input_parameter< int >::type nsplit(nsplitSEXP);
     Rcpp::traits::input_parameter< IntegerVector >::type unit(unitSEXP);
     Rcpp::traits::input_parameter< int >::type G(GSEXP);
     Rcpp::traits::input_parameter< bool >::type re_infl(re_inflSEXP);
     Rcpp::traits::input_parameter< NumericVector >::type gh_x(gh_xSEXP);
     Rcpp::traits::input_parameter< NumericVector >::type gh_w(gh_wSEXP);
-    rcpp_result_gen = Rcpp::wrap(iord_re_nll_cpp(theta, Xp, Xnp, Z, y, w, offx, offz, J, link, k, corr, tau_incr, unit, G, re_infl, gh_x, gh_w));
+    rcpp_result_gen = Rcpp::wrap(iord_re_nll_cpp(theta, Xp, Xnp, Z, y, w, offx, offz, J, link, k, corr, tau_incr, nsplit, unit, G, re_infl, gh_x, gh_w));
     return rcpp_result_gen;
 END_RCPP
 }
 // iord_re_grad_cpp
-NumericVector iord_re_grad_cpp(NumericVector theta, NumericMatrix Xp, NumericMatrix Xnp, NumericMatrix Z, IntegerVector y, NumericVector w, NumericVector offx, NumericVector offz, int J, int link, int k, bool corr, bool tau_incr, IntegerVector unit, int G, bool re_infl, NumericVector gh_x, NumericVector gh_w);
-RcppExport SEXP _iop_iord_re_grad_cpp(SEXP thetaSEXP, SEXP XpSEXP, SEXP XnpSEXP, SEXP ZSEXP, SEXP ySEXP, SEXP wSEXP, SEXP offxSEXP, SEXP offzSEXP, SEXP JSEXP, SEXP linkSEXP, SEXP kSEXP, SEXP corrSEXP, SEXP tau_incrSEXP, SEXP unitSEXP, SEXP GSEXP, SEXP re_inflSEXP, SEXP gh_xSEXP, SEXP gh_wSEXP) {
+NumericVector iord_re_grad_cpp(NumericVector theta, NumericMatrix Xp, NumericMatrix Xnp, NumericMatrix Z, IntegerVector y, NumericVector w, NumericVector offx, NumericVector offz, int J, int link, int k, bool corr, bool tau_incr, int nsplit, IntegerVector unit, int G, bool re_infl, NumericVector gh_x, NumericVector gh_w);
+RcppExport SEXP _iop_iord_re_grad_cpp(SEXP thetaSEXP, SEXP XpSEXP, SEXP XnpSEXP, SEXP ZSEXP, SEXP ySEXP, SEXP wSEXP, SEXP offxSEXP, SEXP offzSEXP, SEXP JSEXP, SEXP linkSEXP, SEXP kSEXP, SEXP corrSEXP, SEXP tau_incrSEXP, SEXP nsplitSEXP, SEXP unitSEXP, SEXP GSEXP, SEXP re_inflSEXP, SEXP gh_xSEXP, SEXP gh_wSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -186,18 +191,19 @@ BEGIN_RCPP
     Rcpp::traits::input_parameter< int >::type k(kSEXP);
     Rcpp::traits::input_parameter< bool >::type corr(corrSEXP);
     Rcpp::traits::input_parameter< bool >::type tau_incr(tau_incrSEXP);
+    Rcpp::traits::input_parameter< int >::type nsplit(nsplitSEXP);
     Rcpp::traits::input_parameter< IntegerVector >::type unit(unitSEXP);
     Rcpp::traits::input_parameter< int >::type G(GSEXP);
     Rcpp::traits::input_parameter< bool >::type re_infl(re_inflSEXP);
     Rcpp::traits::input_parameter< NumericVector >::type gh_x(gh_xSEXP);
     Rcpp::traits::input_parameter< NumericVector >::type gh_w(gh_wSEXP);
-    rcpp_result_gen = Rcpp::wrap(iord_re_grad_cpp(theta, Xp, Xnp, Z, y, w, offx, offz, J, link, k, corr, tau_incr, unit, G, re_infl, gh_x, gh_w));
+    rcpp_result_gen = Rcpp::wrap(iord_re_grad_cpp(theta, Xp, Xnp, Z, y, w, offx, offz, J, link, k, corr, tau_incr, nsplit, unit, G, re_infl, gh_x, gh_w));
     return rcpp_result_gen;
 END_RCPP
 }
 // iord_re_scores_cpp
-List iord_re_scores_cpp(NumericVector theta, NumericMatrix Xp, NumericMatrix Xnp, NumericMatrix Z, IntegerVector y, NumericVector w, NumericVector offx, NumericVector offz, int J, int link, int k, bool corr, bool tau_incr, IntegerVector unit, int G, bool re_infl, NumericVector gh_x, NumericVector gh_w);
-RcppExport SEXP _iop_iord_re_scores_cpp(SEXP thetaSEXP, SEXP XpSEXP, SEXP XnpSEXP, SEXP ZSEXP, SEXP ySEXP, SEXP wSEXP, SEXP offxSEXP, SEXP offzSEXP, SEXP JSEXP, SEXP linkSEXP, SEXP kSEXP, SEXP corrSEXP, SEXP tau_incrSEXP, SEXP unitSEXP, SEXP GSEXP, SEXP re_inflSEXP, SEXP gh_xSEXP, SEXP gh_wSEXP) {
+List iord_re_scores_cpp(NumericVector theta, NumericMatrix Xp, NumericMatrix Xnp, NumericMatrix Z, IntegerVector y, NumericVector w, NumericVector offx, NumericVector offz, int J, int link, int k, bool corr, bool tau_incr, int nsplit, IntegerVector unit, int G, bool re_infl, NumericVector gh_x, NumericVector gh_w);
+RcppExport SEXP _iop_iord_re_scores_cpp(SEXP thetaSEXP, SEXP XpSEXP, SEXP XnpSEXP, SEXP ZSEXP, SEXP ySEXP, SEXP wSEXP, SEXP offxSEXP, SEXP offzSEXP, SEXP JSEXP, SEXP linkSEXP, SEXP kSEXP, SEXP corrSEXP, SEXP tau_incrSEXP, SEXP nsplitSEXP, SEXP unitSEXP, SEXP GSEXP, SEXP re_inflSEXP, SEXP gh_xSEXP, SEXP gh_wSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -214,18 +220,19 @@ BEGIN_RCPP
     Rcpp::traits::input_parameter< int >::type k(kSEXP);
     Rcpp::traits::input_parameter< bool >::type corr(corrSEXP);
     Rcpp::traits::input_parameter< bool >::type tau_incr(tau_incrSEXP);
+    Rcpp::traits::input_parameter< int >::type nsplit(nsplitSEXP);
     Rcpp::traits::input_parameter< IntegerVector >::type unit(unitSEXP);
     Rcpp::traits::input_parameter< int >::type G(GSEXP);
     Rcpp::traits::input_parameter< bool >::type re_infl(re_inflSEXP);
     Rcpp::traits::input_parameter< NumericVector >::type gh_x(gh_xSEXP);
     Rcpp::traits::input_parameter< NumericVector >::type gh_w(gh_wSEXP);
-    rcpp_result_gen = Rcpp::wrap(iord_re_scores_cpp(theta, Xp, Xnp, Z, y, w, offx, offz, J, link, k, corr, tau_incr, unit, G, re_infl, gh_x, gh_w));
+    rcpp_result_gen = Rcpp::wrap(iord_re_scores_cpp(theta, Xp, Xnp, Z, y, w, offx, offz, J, link, k, corr, tau_incr, nsplit, unit, G, re_infl, gh_x, gh_w));
     return rcpp_result_gen;
 END_RCPP
 }
 // iord_re_probs_cpp
-List iord_re_probs_cpp(NumericVector theta, NumericMatrix Xp, NumericMatrix Xnp, NumericMatrix Z, NumericVector offx, NumericVector offz, int J, int link, int k, bool corr, bool tau_incr, bool re_infl, NumericVector gh_x, NumericVector gh_w);
-RcppExport SEXP _iop_iord_re_probs_cpp(SEXP thetaSEXP, SEXP XpSEXP, SEXP XnpSEXP, SEXP ZSEXP, SEXP offxSEXP, SEXP offzSEXP, SEXP JSEXP, SEXP linkSEXP, SEXP kSEXP, SEXP corrSEXP, SEXP tau_incrSEXP, SEXP re_inflSEXP, SEXP gh_xSEXP, SEXP gh_wSEXP) {
+List iord_re_probs_cpp(NumericVector theta, NumericMatrix Xp, NumericMatrix Xnp, NumericMatrix Z, NumericVector offx, NumericVector offz, int J, int link, int k, bool corr, bool tau_incr, int nsplit, bool re_infl, NumericVector gh_x, NumericVector gh_w);
+RcppExport SEXP _iop_iord_re_probs_cpp(SEXP thetaSEXP, SEXP XpSEXP, SEXP XnpSEXP, SEXP ZSEXP, SEXP offxSEXP, SEXP offzSEXP, SEXP JSEXP, SEXP linkSEXP, SEXP kSEXP, SEXP corrSEXP, SEXP tau_incrSEXP, SEXP nsplitSEXP, SEXP re_inflSEXP, SEXP gh_xSEXP, SEXP gh_wSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -240,10 +247,11 @@ BEGIN_RCPP
     Rcpp::traits::input_parameter< int >::type k(kSEXP);
     Rcpp::traits::input_parameter< bool >::type corr(corrSEXP);
     Rcpp::traits::input_parameter< bool >::type tau_incr(tau_incrSEXP);
+    Rcpp::traits::input_parameter< int >::type nsplit(nsplitSEXP);
     Rcpp::traits::input_parameter< bool >::type re_infl(re_inflSEXP);
     Rcpp::traits::input_parameter< NumericVector >::type gh_x(gh_xSEXP);
     Rcpp::traits::input_parameter< NumericVector >::type gh_w(gh_wSEXP);
-    rcpp_result_gen = Rcpp::wrap(iord_re_probs_cpp(theta, Xp, Xnp, Z, offx, offz, J, link, k, corr, tau_incr, re_infl, gh_x, gh_w));
+    rcpp_result_gen = Rcpp::wrap(iord_re_probs_cpp(theta, Xp, Xnp, Z, offx, offz, J, link, k, corr, tau_incr, nsplit, re_infl, gh_x, gh_w));
     return rcpp_result_gen;
 END_RCPP
 }
@@ -252,14 +260,14 @@ static const R_CallMethodDef CallEntries[] = {
     {"_iop_pbvn_cpp", (DL_FUNC) &_iop_pbvn_cpp, 3},
     {"_iop_dbvn_cpp", (DL_FUNC) &_iop_dbvn_cpp, 3},
     {"_iop_pbvn_grad_cpp", (DL_FUNC) &_iop_pbvn_grad_cpp, 3},
-    {"_iop_iord_nll_cpp", (DL_FUNC) &_iop_iord_nll_cpp, 13},
-    {"_iop_iord_grad_cpp", (DL_FUNC) &_iop_iord_grad_cpp, 13},
-    {"_iop_iord_scores_cpp", (DL_FUNC) &_iop_iord_scores_cpp, 13},
-    {"_iop_iord_probs_cpp", (DL_FUNC) &_iop_iord_probs_cpp, 11},
-    {"_iop_iord_re_nll_cpp", (DL_FUNC) &_iop_iord_re_nll_cpp, 18},
-    {"_iop_iord_re_grad_cpp", (DL_FUNC) &_iop_iord_re_grad_cpp, 18},
-    {"_iop_iord_re_scores_cpp", (DL_FUNC) &_iop_iord_re_scores_cpp, 18},
-    {"_iop_iord_re_probs_cpp", (DL_FUNC) &_iop_iord_re_probs_cpp, 14},
+    {"_iop_iord_nll_cpp", (DL_FUNC) &_iop_iord_nll_cpp, 14},
+    {"_iop_iord_grad_cpp", (DL_FUNC) &_iop_iord_grad_cpp, 14},
+    {"_iop_iord_scores_cpp", (DL_FUNC) &_iop_iord_scores_cpp, 14},
+    {"_iop_iord_probs_cpp", (DL_FUNC) &_iop_iord_probs_cpp, 12},
+    {"_iop_iord_re_nll_cpp", (DL_FUNC) &_iop_iord_re_nll_cpp, 19},
+    {"_iop_iord_re_grad_cpp", (DL_FUNC) &_iop_iord_re_grad_cpp, 19},
+    {"_iop_iord_re_scores_cpp", (DL_FUNC) &_iop_iord_re_scores_cpp, 19},
+    {"_iop_iord_re_probs_cpp", (DL_FUNC) &_iop_iord_re_probs_cpp, 15},
     {NULL, NULL, 0}
 };
 

@@ -97,11 +97,25 @@
 #' @param se Standard errors: `"analytic"` (inverse observed information,
 #'   default), `"robust"` (heteroskedasticity-consistent sandwich over
 #'   observations, or over units for random-intercept fits), `"cluster"`
-#'   (cluster-robust; needs `cluster`), or `"none"`.
+#'   (cluster-robust; needs `cluster`), `"bootstrap"` (nonparametric bootstrap
+#'   over the estimation rows -- or over the clusters when `cluster` is given,
+#'   or over the units of a random-intercept fit -- with `nboot` refits from
+#'   the full-sample estimate; the replicate estimates are kept in
+#'   `object$boot` and [confint.iord()] can then report percentile intervals),
+#'   or `"none"`. The bootstrap is not available with `fe`. Replicates whose
+#'   split equation (or `rho`) runs to a boundary are counted in
+#'   `object$boot$n_boundary` and trigger a warning: their estimates inflate
+#'   the bootstrap standard errors of the affected block, for which the
+#'   percentile intervals are the more robust summary.
 #' @param cluster Optional cluster identifier (a column name in `data` or a
 #'   vector aligned to its rows); supplying it selects `se = "cluster"` unless
-#'   `se` is given explicitly. With a random intercept, clusters must nest the
+#'   `se` is given explicitly (with `se = "bootstrap"` it defines the
+#'   resampling blocks). With a random intercept, clusters must nest the
 #'   units.
+#' @param nboot Number of bootstrap refits for `se = "bootstrap"` (default
+#'   200).
+#' @param cores Number of parallel workers for the bootstrap refits (a PSOCK
+#'   cluster via the \pkg{parallel} package; default 1).
 #' @param start Optional starting values on the internal parameter scale (see
 #'   `object$theta`); rarely needed.
 #' @param maxit,reltol Optimizer controls passed to [stats::optim()] (BFGS with
@@ -130,6 +144,9 @@
 #'
 #' Dhaene, G. and Jochmans, K. (2015). Split-panel jackknife estimation of
 #' fixed-effect models. \emph{Review of Economic Studies}, 82, 991-1030.
+#'
+#' Dale, D. and Sirchenko, A. (2021). Estimation of nested and zero-inflated
+#' ordered probit models. \emph{Stata Journal}, 21, 3-38.
 #' @examples
 #' set.seed(1)
 #' n <- 500; x <- rnorm(n); z <- rbinom(n, 1, 0.5)
@@ -149,26 +166,26 @@
 #' @export
 oprobit <- function(formula, data, parallel = TRUE, re = NULL, nAGQ = 15, fe = NULL, fe_correction = c("none", "jackknife"), time = NULL,
                     weights = NULL, offset = NULL,
-                    se = c("analytic", "robust", "cluster", "none"), cluster = NULL,
+                    se = c("analytic", "robust", "cluster", "bootstrap", "none"), cluster = NULL, nboot = 200, cores = 1,
                     start = NULL, maxit = 1000, reltol = 1e-10) {
   .iord_fit(formula, data, link = "probit", inflate = NULL, correlated = FALSE, parallel = parallel,
             weights = weights, offset = offset, re = re, nAGQ = nAGQ, fe = fe, fe_correction = match.arg(fe_correction), time = time,
             se = match.arg(se), cluster = cluster,
             start = start, maxit = maxit, reltol = reltol, model_label = "oprobit", call = match.call(),
-            se_missing = missing(se))
+            se_missing = missing(se), nboot = nboot, cores = cores)
 }
 
 #' @rdname ordered
 #' @export
 ologit <- function(formula, data, parallel = TRUE, re = NULL, nAGQ = 15, fe = NULL, fe_correction = c("none", "jackknife"), time = NULL,
                    weights = NULL, offset = NULL,
-                   se = c("analytic", "robust", "cluster", "none"), cluster = NULL,
+                   se = c("analytic", "robust", "cluster", "bootstrap", "none"), cluster = NULL, nboot = 200, cores = 1,
                    start = NULL, maxit = 1000, reltol = 1e-10) {
   .iord_fit(formula, data, link = "logit", inflate = NULL, correlated = FALSE, parallel = parallel,
             weights = weights, offset = offset, re = re, nAGQ = nAGQ, fe = fe, fe_correction = match.arg(fe_correction), time = time,
             se = match.arg(se), cluster = cluster,
             start = start, maxit = maxit, reltol = reltol, model_label = "ologit", call = match.call(),
-            se_missing = missing(se))
+            se_missing = missing(se), nboot = nboot, cores = cores)
 }
 
 #' Inflated ordered probit and inflated ordered logit regression
@@ -240,7 +257,32 @@ ologit <- function(formula, data, parallel = TRUE, re = NULL, nAGQ = 15, fe = NU
 #' inflation equation, integrated by two-dimensional adaptive Gauss--Hermite
 #' quadrature (`nAGQ^2` nodes per unit).
 #'
+#' \strong{Category-specific split equations.} With `split = "category"`
+#' every non-inflated category \eqn{j} gets its own split equation
+#' \eqn{s_{ij}^* = z_i'\gamma_j + u_{ij}} (and, with `correlated = TRUE`, its
+#' own \eqn{\rho_j}): a unit whose ordered outcome would be \eqn{j} is
+#' "tempered" into the inflated category with probability
+#' \eqn{1 - F(z_i'\gamma_j)}, so
+#' \deqn{P(y_i = j) = F(z_i'\gamma_j)\,\pi_{ij}\ (j \ne k), \qquad
+#'       P(y_i = k) = 1 - \sum_{j \ne k} F(z_i'\gamma_j)\,\pi_{ij}.}
+#' This is the generalised zero-/middle-inflated ordered probit (GZiOP,
+#' GMiOP, and their correlated versions) of Brown, Harris and Spencer (2020),
+#' which nests the common-split model when all \eqn{\gamma_j} (and
+#' \eqn{\rho_j}) are equal; [split_test()] tests that restriction by a score
+#' (LM) test from the common-split fit and by the likelihood-ratio test. The
+#' fit starts from its common-split counterpart (kept in
+#' `object$loglik_common`) and checks that it is not below it. Identification
+#' now rests on \eqn{J - 1} split equations, so exclusion restrictions matter
+#' more; coefficients are named `infl_<term>:<category>` and `rho:<category>`,
+#' and the regime quantities (`predict(type = "regime")`, `$regime`) become one
+#' column per non-inflated category. Not available with random intercepts or
+#' `fe_inflation`.
+#'
 #' @inheritParams ordered
+#' @param split `"common"` (default): one split equation shared by every
+#'   category (the ZiOP / MiOP / TiOP); `"category"`: a separate split
+#'   equation for every non-inflated category (the generalised GZiOP / GMiOP
+#'   of Brown, Harris and Spencer 2020; see Details).
 #' @param inflate The inflated category: `"bottom"`, `"middle"` (odd number of
 #'   categories only), `"top"`, or one of the response's categories (a level
 #'   label or, for a numeric response, a value).
@@ -280,6 +322,13 @@ ologit <- function(formula, data, parallel = TRUE, re = NULL, nAGQ = 15, fe = NU
 #' Brooks, R., Harris, M.N. and Spencer, C. (2012). Inflated ordered outcomes.
 #' \emph{Economics Letters}, 117, 683-686.
 #'
+#' Brown, S., Harris, M.N. and Spencer, C. (2020). Modelling category
+#' inflation with multiple inflation processes: Estimation, specification, and
+#' testing. \emph{Oxford Bulletin of Economics and Statistics}, 82, 1342-1361.
+#'
+#' Dale, D. and Sirchenko, A. (2021). Estimation of nested and zero-inflated
+#' ordered probit models. \emph{Stata Journal}, 21, 3-38.
+#'
 #' Drezner, Z. and Wesolowsky, G.O. (1990). On the computation of the bivariate
 #' normal integral. \emph{Journal of Statistical Computation and Simulation},
 #' 35, 101-107. Genz, A. (2004). Numerical computation of rectangular bivariate
@@ -305,10 +354,11 @@ ologit <- function(formula, data, parallel = TRUE, re = NULL, nAGQ = 15, fe = NU
 #' @family estimators
 #' @name inflated
 #' @export
-iop <- function(formula, data, inflate, correlated = FALSE, parallel = TRUE, re = NULL, re_inflation = FALSE,
+iop <- function(formula, data, inflate, correlated = FALSE, split = c("common", "category"), parallel = TRUE,
+                re = NULL, re_inflation = FALSE,
                 nAGQ = 15, fe = NULL, fe_inflation = FALSE, fe_correction = c("none", "jackknife"), time = NULL,
                 weights = NULL, offset = NULL, offset_inflation = NULL,
-                se = c("analytic", "robust", "cluster", "none"), cluster = NULL,
+                se = c("analytic", "robust", "cluster", "bootstrap", "none"), cluster = NULL, nboot = 200, cores = 1,
                 start = NULL, maxit = 1000, reltol = 1e-10) {
   if (missing(inflate)) stop("'inflate' is required: \"bottom\", \"middle\", \"top\", or a response category.")
   .iord_fit(formula, data, link = "probit", inflate = inflate, correlated = correlated, parallel = parallel,
@@ -316,15 +366,15 @@ iop <- function(formula, data, inflate, correlated = FALSE, parallel = TRUE, re 
             re = re, re_inflation = re_inflation, nAGQ = nAGQ, fe = fe, fe_inflation = fe_inflation,
             fe_correction = match.arg(fe_correction), time = time, se = match.arg(se),
             cluster = cluster, start = start, maxit = maxit, reltol = reltol, model_label = "iop",
-            call = match.call(), se_missing = missing(se))
+            call = match.call(), se_missing = missing(se), split = match.arg(split), nboot = nboot, cores = cores)
 }
 
 #' @rdname inflated
 #' @export
-iol <- function(formula, data, inflate, parallel = TRUE, re = NULL, re_inflation = FALSE, nAGQ = 15,
+iol <- function(formula, data, inflate, split = c("common", "category"), parallel = TRUE, re = NULL, re_inflation = FALSE, nAGQ = 15,
                 fe = NULL, fe_inflation = FALSE, fe_correction = c("none", "jackknife"), time = NULL,
                 weights = NULL, offset = NULL, offset_inflation = NULL,
-                se = c("analytic", "robust", "cluster", "none"), cluster = NULL,
+                se = c("analytic", "robust", "cluster", "bootstrap", "none"), cluster = NULL, nboot = 200, cores = 1,
                 start = NULL, maxit = 1000, reltol = 1e-10) {
   if (missing(inflate)) stop("'inflate' is required: \"bottom\", \"middle\", \"top\", or a response category.")
   .iord_fit(formula, data, link = "logit", inflate = inflate, correlated = FALSE, parallel = parallel,
@@ -332,5 +382,5 @@ iol <- function(formula, data, inflate, parallel = TRUE, re = NULL, re_inflation
             re = re, re_inflation = re_inflation, nAGQ = nAGQ, fe = fe, fe_inflation = fe_inflation,
             fe_correction = match.arg(fe_correction), time = time, se = match.arg(se),
             cluster = cluster, start = start, maxit = maxit, reltol = reltol, model_label = "iol",
-            call = match.call(), se_missing = missing(se))
+            call = match.call(), se_missing = missing(se), split = match.arg(split), nboot = nboot, cores = cores)
 }

@@ -9,7 +9,7 @@ engine_case <- function(link, k, corr, np, tau_incr, n = 120, J = 4, seed = 11) 
   th <- c(rnorm(p, 0, 0.3), rnorm(pnp * (J - 1), 0, 0.15),
           if (tau_incr) c(-0.8, log(0.7), log(0.9)) else c(-0.8, -0.1, 0.8),
           rnorm(pz, 0, 0.3), if (corr) atanh(0.4))
-  list(th = th, args = list(Xp, Xnp, Z, y, w, offx, offz, J, link, k, corr, tau_incr), y = y, w = w)
+  list(th = th, args = list(Xp, Xnp, Z, y, w, offx, offz, J, link, k, corr, tau_incr, 1L), y = y, w = w)
 }
 
 test_that("engine gradient matches numDeriv and scores sum to the gradient", {

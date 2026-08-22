@@ -5,7 +5,8 @@
 .model_title <- function(x) {
   base <- if (x$link == "probit") "ordered probit" else "ordered logit"
   t <- if (x$inflated) paste0("Inflated ", base, " (inflated category: ", x$inflate, ")",
-                              if (x$correlated) ", correlated errors" else "")
+                              if (x$correlated) ", correlated errors" else "",
+                              if (isTRUE(x$nsplit > 1L)) ", category-specific split" else "")
        else paste0(toupper(substr(base, 1, 1)), substr(base, 2, nchar(base)))
   if (!is.null(x$re)) t <- paste0(t, ", random intercept", if (isTRUE(x$re_inflation)) "s (both equations)" else "",
                                   " by ", x$re)
@@ -54,9 +55,13 @@ print.iord <- function(x, digits = 4, ...) {
   if (length(x$fe_index)) cat("(", length(x$fe_index), " unit fixed-effect dummies by ", x$fe, " not shown; see coef())\n", sep = "")
   cat("\nCutpoints:\n"); print(round(x$cutpoints, digits))
   if (x$inflated) {
-    cat("\nInflation coefficients (positive = higher P(ordered regime)):\n")
-    g <- x$coefficients[x$idx$gamma]; names(g) <- sub("^infl_", "", names(g)); print(round(g, digits))
-    if (x$correlated) cat("\nrho:", round(x$rho, digits), "\n")
+    cat("\nInflation coefficients (positive = higher P(ordered regime)",
+        if (isTRUE(x$nsplit > 1L)) "; one split equation per non-inflated category" else "", "):\n", sep = "")
+    g <- x$coefficients[x$idx$gamma]; names(g) <- sub("^infl_", "", names(g))
+    if (isTRUE(x$nsplit > 1L)) print(round(matrix(g, ncol = x$nsplit, byrow = TRUE,
+                                                dimnames = list(sub(":[^:]*$", "", names(g)[seq(1, length(g), by = x$nsplit)]), x$split_levels)), digits))
+    else print(round(g, digits))
+    if (x$correlated) { cat("\nrho:"); r <- round(x$rho, digits); if (length(r) > 1L) { cat("\n"); print(r) } else cat(" ", r, "\n") }
   }
   if (!is.null(x$re)) cat("\nRandom-intercept SD:", round(x$sigma_u, digits),
                           if (isTRUE(x$re_inflation)) paste0(" (inflation equation: ", round(x$sigma_v, digits), ")"),
@@ -201,10 +206,13 @@ summary.iord <- function(object, ...) {
                  re = object$re, n_units = object$n_units, nAGQ = object$nAGQ,
                  nonparallel_terms = object$nonparallel_terms,
                  share_inflated_cat = if (object$inflated) stats::weighted.mean(object$y == object$k, object$weights) else NA,
-                 mean_regime = if (object$inflated) stats::weighted.mean(object$regime, object$weights) else NA,
+                 mean_regime = if (!object$inflated) NA else if (isTRUE(object$nsplit > 1L))
+                   apply(object$regime, 2L, stats::weighted.mean, w = object$weights) else stats::weighted.mean(object$regime, object$weights),
+                 nsplit = if (is.null(object$nsplit)) 1L else object$nsplit, split_levels = object$split_levels,
                  loglik = object$loglik, df = object$df, n = object$n, nobs_weighted = object$nobs_weighted,
                  aic = -2 * object$loglik + 2 * object$df, bic = -2 * object$loglik + log(object$n) * object$df,
                  se.type = object$se.type, n_clusters = object$n_clusters, converged = object$converged,
+                 boot = if (!is.null(object$boot)) object$boot[c("R", "n_ok", "n_boundary", "n_nonconverged", "resample")] else NULL,
                  iterations = object$iterations),
             class = "summary.iord")
 }
@@ -214,7 +222,10 @@ print.summary.iord <- function(x, digits = max(3L, getOption("digits") - 3L), ..
   cat("\n", x$title, "\n", sep = "")
   cat("Call:  ", paste(deparse(x$call), collapse = "\n"), "\n", sep = "")
   cat("N =", x$n, if (!is.na(x$nobs_weighted) && abs(x$nobs_weighted - x$n) > 1e-8) paste0("(weighted ", format(round(x$nobs_weighted, 1)), ")"),
-      "  inference:", x$se.type, if (!is.na(x$n_clusters)) paste0(" (", x$n_clusters, " clusters)"), "\n")
+      "  inference:", x$se.type,
+      if (x$se.type == "cluster" && !is.na(x$n_clusters)) paste0(" (", x$n_clusters, " clusters)"),
+      if (x$se.type == "bootstrap" && !is.null(x$boot)) sprintf(" (%d of %d refits, resampling %s%s)", x$boot$n_ok, x$boot$R, x$boot$resample,
+                                                               if (isTRUE(x$boot$n_boundary > 0)) sprintf("; %d refits at a boundary -- see confint(type = \"percentile\")", x$boot$n_boundary) else ""), "\n")
   if (length(x$nonparallel_terms))
     cat("Non-parallel (category-specific) terms:", paste(x$nonparallel_terms, collapse = ", "), "\n")
   pr <- function(rows, header) {
@@ -226,8 +237,12 @@ print.summary.iord <- function(x, digits = max(3L, getOption("digits") - 3L), ..
   pr(which(x$block == "outcome"), paste0("Outcome equation (", if (x$link == "probit") "ordered probit" else "ordered logit", "):"))
   pr(which(x$block == "cutpoint"), "Cutpoints:")
   if (x$inflated) {
-    cat(sprintf("\nInflation equation (P(ordered regime); inflated category \"%s\", observed share %.3f, mean fitted P(ordered regime) %.3f):\n",
-                x$inflate, x$share_inflated_cat, x$mean_regime))
+    if (isTRUE(x$nsplit > 1L))
+      cat(sprintf("\nInflation equations, one per non-inflated category (P(ordered regime | category); inflated category \"%s\", observed share %.3f; mean fitted P(ordered regime): %s):\n",
+                  x$inflate, x$share_inflated_cat, paste(sprintf("%s %.3f", x$split_levels, x$mean_regime), collapse = ", ")))
+    else
+      cat(sprintf("\nInflation equation (P(ordered regime); inflated category \"%s\", observed share %.3f, mean fitted P(ordered regime) %.3f):\n",
+                  x$inflate, x$share_inflated_cat, x$mean_regime))
     tab <- x$coefficients[x$block == "inflation", , drop = FALSE]
     if (!nrow(tab)) tab <- x$coefficients[integer(0), , drop = FALSE]
     rownames(tab) <- sub("^infl_", "", rownames(tab))
@@ -262,13 +277,17 @@ print.summary.iord <- function(x, digits = max(3L, getOption("digits") - 3L), ..
 
 #' Confidence intervals for an ordered / inflated ordered fit
 #'
-#' Wald intervals from the fitted covariance matrix. The interval for `rho`
+#' Wald intervals from the fitted covariance matrix (the interval for `rho`
 #' is formed on the \eqn{\tanh^{-1}} scale and transformed back, so it
-#' respects the (-1, 1) bounds.
+#' respects the (-1, 1) bounds), or -- for a fit with `se = "bootstrap"` --
+#' percentile intervals from the bootstrap replicates.
 #'
 #' @param object An `"iord"` object fit with standard errors.
 #' @param parm Optional subset of coefficient names.
 #' @param level Confidence level (default 0.95).
+#' @param type `"wald"` (default) or `"percentile"` (requires
+#'   `se = "bootstrap"`; quantiles of the replicate estimates on the natural
+#'   scale).
 #' @param ... Unused.
 #' @return A matrix of lower/upper bounds.
 #' @examples
@@ -285,15 +304,25 @@ print.summary.iord <- function(x, digits = max(3L, getOption("digits") - 3L), ..
 #' @family inference methods
 #' @method confint iord
 #' @export
-confint.iord <- function(object, parm, level = 0.95, ...) {
-  if (is.null(object$vcov)) stop("No covariance available; refit with se != \"none\".")
-  a <- (1 - level) / 2; zq <- stats::qnorm(1 - a)
-  est <- object$coefficients; se <- sqrt(pmax(diag(object$vcov), 0))
-  ci <- cbind(est - zq * se, est + zq * se)
-  if (object$correlated) {
-    i <- object$idx$rho
-    ser <- sqrt(max(object$vcov_raw[i, i], 0)); r <- object$theta[i]
-    ci[i, ] <- tanh(c(r - zq * ser, r + zq * ser))
+confint.iord <- function(object, parm, level = 0.95, type = c("wald", "percentile"), ...) {
+  type <- match.arg(type)
+  a <- (1 - level) / 2
+  est <- object$coefficients
+  if (type == "percentile") {
+    if (is.null(object$boot)) stop("Percentile intervals need a fit with se = \"bootstrap\".")
+    B <- object$boot$coefficients
+    ci <- t(apply(B, 2L, stats::quantile, probs = c(a, 1 - a), na.rm = TRUE))
+  } else {
+    if (is.null(object$vcov)) stop("No covariance available; refit with se != \"none\".")
+    zq <- stats::qnorm(1 - a)
+    se <- sqrt(pmax(diag(object$vcov), 0))
+    ci <- cbind(est - zq * se, est + zq * se)
+    if (object$correlated && !is.null(object$vcov_raw)) {
+      for (i in object$idx$rho) {
+        ser <- sqrt(max(object$vcov_raw[i, i], 0)); r <- object$theta[i]
+        ci[i, ] <- tanh(c(r - zq * ser, r + zq * ser))
+      }
+    }
   }
   dimnames(ci) <- list(names(est), paste0(format(100 * c(a, 1 - a), trim = TRUE), "%"))
   if (!missing(parm)) ci <- ci[parm, , drop = FALSE]
@@ -348,20 +377,30 @@ confint.iord <- function(object, parm, level = 0.95, ...) {
 ## fixed-effect linear predictors.
 .iord_probs_design <- function(object, theta, D) {
   sp <- object$spec
+  ns <- if (is.null(sp$nsplit)) 1L else sp$nsplit
   if (!isTRUE(sp$re)) {
     pr <- iord_probs_cpp(theta, D$Xp, D$Xnp, D$Z, D$offx, D$offz, sp$J, sp$link_code, sp$k,
-                         sp$correlated, sp$tau_incr)
-    pr$cprob <- pr$prob; pr$cprob_out <- pr$prob_out; pr$cq <- pr$q
+                         sp$correlated, sp$tau_incr, ns)
+    pr$cprob <- pr$prob; pr$cprob_out <- pr$prob_out; pr$cq <- pr$q; pr$cpk_ord <- pr$pk_ord
   } else {
     pr <- iord_re_probs_cpp(theta, D$Xp, D$Xnp, D$Z, D$offx, D$offz, sp$J, sp$link_code, sp$k,
-                            sp$correlated, sp$tau_incr, sp$re_infl, object$gh$x, object$gh$w)
+                            sp$correlated, sp$tau_incr, ns, sp$re_infl, object$gh$x, object$gh$w)
     nfix <- length(theta) - length(sp$idx$lsig)
     fe <- iord_probs_cpp(theta[seq_len(nfix)], D$Xp, D$Xnp, D$Z, D$offx, D$offz, sp$J, sp$link_code, sp$k,
-                         sp$correlated, sp$tau_incr)
+                         sp$correlated, sp$tau_incr, ns)
     pr$eta <- fe$eta; pr$a <- fe$a
   }
   colnames(pr$prob) <- colnames(pr$prob_out) <- colnames(pr$cprob) <- colnames(pr$cprob_out) <- object$levels
+  if (ns > 1L) { pr$q <- as.matrix(pr$q); pr$cq <- as.matrix(pr$cq); colnames(pr$q) <- colnames(pr$cq) <- object$split_levels
+                 pr$a <- as.matrix(pr$a); colnames(pr$a) <- object$split_levels }
   pr
+}
+
+## the two components of P(y = k): through the inflation process and through the
+## ordered stage (Harris and Zhao's two types of zeros); n x 2 matrix
+.iord_zeros <- function(object, pr) {
+  pk <- pr$prob[, object$k + 1L]; po <- as.numeric(pr$pk_ord)
+  cbind(inflation = pk - po, ordered = po)
 }
 
 ## ... for the fitted design (newdata = NULL) or a new design
@@ -394,16 +433,34 @@ confint.iord <- function(object, parm, level = 0.95, ...) {
 #'     inflated category is an inflated case,
 #'     \eqn{P(s = 0 \mid y = k) = (1 - P(s = 1)) / P(y = k)}, and 0 for
 #'     observations in other categories (needs the response: available for the
-#'     estimation data, or when `newdata` contains it);
+#'     estimation data, or when `newdata` contains it); under a
+#'     category-specific split, the probability that the observation was
+#'     tempered into \eqn{k} from another category;
+#'   * `"zeros"`: the two components of \eqn{P(y = k)} -- an n x 2 matrix
+#'     with columns `inflation` (through the inflation process:
+#'     \eqn{1 - P(s = 1)} under a common split, or the tempered mass under a
+#'     category-specific split) and `ordered` (through the ordered stage:
+#'     \eqn{P(s = 1, y^* = k)}), which sum to \eqn{P(y = k)} -- Harris and
+#'     Zhao's (2007) two types of zeros;
+#'   * `"mean"`: the expected category index \eqn{\sum_j j\,P(y = j)} on the
+#'     0, ..., J-1 scale;
+#'   * `"cumulative"`: the n x (J-1) matrix of \eqn{P(y \le j)};
 #'   * `"link"`: the outcome-equation linear predictor \eqn{x'\beta} (a matrix
 #'     with one column per cutpoint when any term is non-parallel);
 #'   * `"link_inflation"`: the inflation-equation linear predictor
-#'     \eqn{z'\gamma}.
+#'     \eqn{z'\gamma} (one column per split equation under a
+#'     category-specific split).
+#'
+#'   Under a category-specific split (`split = "category"`), `"regime"` and
+#'   `"inflated"` return an n x (J-1) matrix with one column per non-inflated
+#'   category (\eqn{P(s_j = 1)} for a unit whose ordered outcome would be
+#'   \eqn{j}).
 #' @param offset,offset_inflation Optional offsets for `newdata` (column names
 #'   in `newdata` or numeric vectors); the fitted offsets are used when
 #'   `newdata` is `NULL`.
-#' @param se.fit If `TRUE` (probability types only), also return delta-method
-#'   standard errors: a list with `fit` and `se.fit` of the same shape.
+#' @param se.fit If `TRUE` (probability types only, including `"zeros"`,
+#'   `"mean"`, and `"cumulative"`), also return delta-method standard errors:
+#'   a list with `fit` and `se.fit` of the same shape.
 #' @param ... Unused.
 #' @return A numeric vector, matrix, or factor as described under `type`; with
 #'   `se.fit = TRUE`, a list `fit` / `se.fit`.
@@ -429,17 +486,24 @@ confint.iord <- function(object, parm, level = 0.95, ...) {
 #' @export
 predict.iord <- function(object, newdata = NULL,
                          type = c("prob", "prob_conditional", "class", "prob_outcome", "regime", "inflated", "posterior",
-                                  "link", "link_inflation"),
+                                  "zeros", "mean", "cumulative", "link", "link_inflation"),
                          offset = NULL, offset_inflation = NULL, se.fit = FALSE, ...) {
   type <- match.arg(type)
+  general <- isTRUE(object$nsplit > 1L)
+  if (type == "zeros" && !object$inflated) stop("type = \"zeros\" applies to inflated models only.")
+  regime_of <- function(pr) if (general) pr$q else as.numeric(pr$q)
+  pick <- function(pr) switch(type, prob = pr$prob, prob_conditional = pr$cprob, prob_outcome = pr$prob_out,
+                              regime = regime_of(pr), inflated = 1 - regime_of(pr),
+                              zeros = .iord_zeros(object, pr),
+                              mean = as.numeric(pr$prob %*% (seq_len(object$J) - 1L)),
+                              cumulative = { cm <- t(apply(pr$prob, 1L, cumsum))[, -object$J, drop = FALSE]
+                                             colnames(cm) <- paste0("<=", object$levels[-object$J]); cm })
   if (isTRUE(se.fit)) {
-    if (!type %in% c("prob", "prob_conditional", "prob_outcome", "regime", "inflated"))
+    if (!type %in% c("prob", "prob_conditional", "prob_outcome", "regime", "inflated", "zeros", "mean", "cumulative"))
       stop("se.fit is available for the probability types only.")
     if (is.null(object$vcov_raw)) stop("No covariance available; refit with se != \"none\".")
     D <- if (is.null(newdata)) list(Xp = object$Xp, Xnp = object$Xnp, Z = object$Z, offx = object$offset, offz = object$offset_inflation)
          else .iord_newdesign(object, newdata, offset, offset_inflation)
-    pick <- function(pr) switch(type, prob = pr$prob, prob_conditional = pr$cprob, prob_outcome = pr$prob_out,
-                                regime = as.numeric(pr$q), inflated = 1 - as.numeric(pr$q))
     f <- function(th) as.vector(pick(.iord_probs_design(object, th, D)))
     est <- pick(.iord_probs_design(object, object$theta, D))
     G <- numDeriv::jacobian(f, object$theta)
@@ -453,8 +517,11 @@ predict.iord <- function(object, newdata = NULL,
     prob_conditional = pr$cprob,
     class = factor(object$levels[max.col(pr$prob, ties.method = "first")], levels = object$levels),
     prob_outcome = pr$prob_out,
-    regime = as.numeric(pr$q),
-    inflated = 1 - as.numeric(pr$q),
+    regime = regime_of(pr),
+    inflated = 1 - regime_of(pr),
+    zeros = pick(pr),
+    mean = pick(pr),
+    cumulative = pick(pr),
     posterior = {
       if (!object$inflated) return(rep(0, nrow(pr$prob)))
       yv <- if (is.null(newdata)) object$y else {
@@ -468,9 +535,10 @@ predict.iord <- function(object, newdata = NULL,
       }
       out <- numeric(length(yv))
       atk <- yv == object$k
-      out[atk] <- (1 - pr$q[atk]) / pr$prob[atk, object$k + 1L]
+      if (general) { z <- .iord_zeros(object, pr); out[atk] <- z[atk, "inflation"] / pr$prob[atk, object$k + 1L] }
+      else out[atk] <- (1 - pr$q[atk]) / pr$prob[atk, object$k + 1L]
       out
     },
     link = if (ncol(object$Xnp)) pr$eta else as.numeric(pr$eta[, 1L]),
-    link_inflation = as.numeric(pr$a))
+    link_inflation = if (general) pr$a else as.numeric(pr$a))
 }

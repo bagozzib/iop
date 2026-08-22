@@ -6,7 +6,7 @@
 ## ---------------------------------------------------------------------------
 
 ## refit a stored fit with some settings changed (everything else from the object)
-.iord_refit <- function(object, parallel = NULL, se = "none", fe_correction = "none", data = NULL, ...) {
+.iord_refit <- function(object, parallel = NULL, se = "none", fe_correction = "none", data = NULL, split = NULL, ...) {
   sub <- if (is.null(data)) seq_len(object$n) else match(rownames(data), rownames(object$data))
   if (anyNA(sub)) stop("internal: refit data rows must be a subset of the fitted rows.")
   .iord_fit(formula = object$formula, data = if (is.null(data)) object$data else data, link = object$link,
@@ -17,7 +17,8 @@
             re = object$re, re_inflation = isTRUE(object$re_inflation), nAGQ = if (is.null(object$nAGQ)) 15L else object$nAGQ,
             fe = object$fe, fe_inflation = isTRUE(object$fe_inflation), fe_correction = fe_correction,
             se = se, cluster = if (se == "cluster") object$cluster[sub] else NULL,
-            model_label = object$model, call = object$call, se_missing = FALSE, ...)
+            model_label = object$model, call = object$call, se_missing = FALSE,
+            split = if (!is.null(split)) split else if (is.null(object$split)) "common" else object$split, ...)
 }
 
 #' Likelihood-ratio tests of the parallel-regression assumption
@@ -111,17 +112,18 @@ print.parallel_test <- function(x, digits = 3, ...) {
 ## ---------------------------------------------------------------------------
 
 ## average of (P_to - P_from) over the estimation data for a data pair
-.ame_avg <- function(object, theta, d_from, d_to) {
+.ame_avg <- function(object, theta, d_from, d_to, decompose = FALSE) {
   Df <- .iord_newdesign(object, d_from); Dt <- .iord_newdesign(object, d_to)
   pf <- .iord_probs_design(object, theta, Df); pt <- .iord_probs_design(object, theta, Dt)
-  c(colMeans(pt$prob) - colMeans(pf$prob), if (object$inflated) mean(pt$q) - mean(pf$q))
+  .qoi_vec(object, pt, decompose) - .qoi_vec(object, pf, decompose)
 }
 
 #' Average marginal effects
 #'
 #' Average (over the estimation data) effect of each covariate on every
 #' category probability and, for inflated models, on the probability of the
-#' ordered regime. Numeric covariates get a derivative (central difference
+#' ordered regime (one per split equation under a category-specific split).
+#' Numeric covariates get a derivative (central difference
 #' averaged over observations); 0/1 covariates get the discrete change 0 -> 1;
 #' factors get each level against the base level. A covariate is moved in
 #' every equation in which it appears (the total effect). Intervals are by the
@@ -134,6 +136,10 @@ print.parallel_test <- function(x, digits = 3, ...) {
 #' @param ci `"delta"` (default) or `"none"`.
 #' @param eps Relative step for numeric derivatives (times the covariate's
 #'   SD).
+#' @param decompose For inflated models, also report the effects on the two
+#'   components of the inflated-category probability -- through the inflation
+#'   process and through the ordered stage (Harris and Zhao 2007; see
+#'   `predict(type = "zeros")`).
 #' @return A data frame of class `c("iop_ame", "data.frame")`: `variable`,
 #'   `contrast`, `component`, `estimate`, `lower`, `upper`, `method`.
 #' @examples
@@ -142,17 +148,19 @@ print.parallel_test <- function(x, digits = 3, ...) {
 #' m <- iop(y ~ x1 + x2 | z1, d, inflate = "bottom")
 #' ame(m)
 #' ame(m, vars = "x1")
+#' ame(m, vars = "z1", decompose = TRUE)
 #' @seealso [first_difference()], [plot.iop_fd()], [predict.iord()]
 #' @family quantities of interest
 #' @export
-ame <- function(object, vars = NULL, level = 0.95, ci = c("delta", "none"), eps = 1e-4) {
+ame <- function(object, vars = NULL, level = 0.95, ci = c("delta", "none"), eps = 1e-4, decompose = FALSE) {
   if (!inherits(object, "iord")) stop("'object' must be a fitted iop-package model.")
   ci <- match.arg(ci)
+  if (!object$inflated && isTRUE(decompose)) stop("'decompose' applies only to inflated models.")
   d <- object$data
   cand <- setdiff(names(d), c(all.vars(object$formula)[1L], object$fe, object$re))
   if (!is.null(vars)) { bad <- setdiff(vars, cand); if (length(bad)) stop("not covariates of the model: ", paste(bad, collapse = ", ")); cand <- vars }
   if (!length(cand)) stop("No covariates to evaluate.")
-  comp <- c(paste0("P(y = ", object$levels, ")"), if (object$inflated) "P(ordered regime)")
+  comp <- .qoi_components(object, decompose)
   ## build the list of (from, to) data pairs
   pairs <- list()
   for (v in cand) {
@@ -169,7 +177,7 @@ ame <- function(object, vars = NULL, level = 0.95, ci = c("delta", "none"), eps 
       pairs[[length(pairs) + 1L]] <- list(var = v, contrast = "dP/dx", from = dm, to = dp, scale = 1 / (2 * h))
     }
   }
-  qfun <- function(th) unlist(lapply(pairs, function(p) p$scale * .ame_avg(object, th, p$from, p$to)))
+  qfun <- function(th) unlist(lapply(pairs, function(p) p$scale * .ame_avg(object, th, p$from, p$to, decompose)))
   est <- qfun(object$theta)
   lower <- upper <- rep(NA_real_, length(est)); method <- "none"
   if (ci == "delta" && !is.null(object$vcov_raw)) {

@@ -4,7 +4,7 @@
 \alias{confint.iord}
 \title{Confidence intervals for an ordered / inflated ordered fit}
 \usage{
-\method{confint}{iord}(object, parm, level = 0.95, ...)
+\method{confint}{iord}(object, parm, level = 0.95, type = c("wald", "percentile"), ...)
 }
 \arguments{
 \item{object}{An \code{"iord"} object fit with standard errors.}
@@ -13,15 +13,20 @@
 
 \item{level}{Confidence level (default 0.95).}
 
+\item{type}{\code{"wald"} (default) or \code{"percentile"} (requires
+\code{se = "bootstrap"}; quantiles of the replicate estimates on the natural
+scale).}
+
 \item{...}{Unused.}
 }
 \value{
 A matrix of lower/upper bounds.
 }
 \description{
-Wald intervals from the fitted covariance matrix. The interval for \code{rho}
+Wald intervals from the fitted covariance matrix (the interval for \code{rho}
 is formed on the \eqn{\tanh^{-1}} scale and transformed back, so it
-respects the (-1, 1) bounds.
+respects the (-1, 1) bounds), or -- for a fit with \code{se = "bootstrap"} --
+percentile intervals from the bootstrap replicates.
 }
 \examples{
 data(pta)

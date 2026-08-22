@@ -44,6 +44,21 @@ round(cbind(estimate = coef(m_pool), se_iid = sqrt(diag(vcov(m_pool))),
             se_cluster = sqrt(diag(vcov(m_cl)))), 3)
 ```
 
+A nonparametric bootstrap is the other route: `se = "bootstrap"` refits the
+model `nboot` times on resamples of the clusters (when `cluster =` is given),
+of the random-intercept units, or of the rows, keeps the replicate estimates
+in `$boot`, and `confint(type = "percentile")` then gives percentile
+intervals. Dale and Sirchenko (2021) find it better calibrated than the
+asymptotic standard errors for the error correlation of the correlated models
+in small samples. It costs `nboot` refits (`cores =` parallelizes them), so it
+is not run here:
+
+```{r boot-se, eval = FALSE}
+m_boot <- iop(f, data = bp, inflate = "bottom", se = "bootstrap", cluster = "country",
+              nboot = 200, cores = 4)
+confint(m_boot, type = "percentile")
+```
+
 ## Random intercepts
 
 `re = "unit"` adds a normal random intercept to the outcome equation and
@@ -197,6 +212,9 @@ recommendation: `mundlak()` (with `cluster =` or `re =`) for short panels,
 long ones.
 
 ## References
+
+Dale, D. and Sirchenko, A. (2021). Estimation of nested and zero-inflated
+ordered probit models. *Stata Journal*, 21, 3-38.
 
 Dhaene, G. and Jochmans, K. (2015). Split-panel jackknife estimation of
 fixed-effect models. *Review of Economic Studies*, 82, 991-1030.

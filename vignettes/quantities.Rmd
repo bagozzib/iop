@@ -68,6 +68,33 @@ post <- predict(m, type = "posterior")
 summary(post[bp$violence == "none"])
 ```
 
+### The two types of zeros
+
+Harris and Zhao (2007) decompose the probability of the inflated category into
+its two sources: `type = "zeros"` returns, for every observation, the mass
+that arrives through the inflation process (\(1 - P(s = 1)\), the
+structurally peaceful) and the mass that arrives through the ordered stage
+(\(P(s = 1, y^* = k)\), at-risk country-years that stayed calm); the two
+columns sum to \(P(y = k)\):
+
+```{r zeros}
+z <- predict(m, type = "zeros")
+head(cbind(z, total = rowSums(z), P_none = predict(m)[, "none"]), 3)
+colMeans(z)
+```
+
+`first_difference()` and `ame()` report effects on both components with
+`decompose = TRUE`, which is how Harris and Zhao present the marginal effect
+on the zero probability:
+
+```{r zeros-fd}
+first_difference(m, "loggdppc", from = 7, to = 9, decompose = TRUE)
+```
+
+Two further summaries are `type = "mean"` (the expected category index
+\(\sum_j j\,P(y = j)\) on the 0, ..., J-1 scale) and `type = "cumulative"`
+(\(P(y \le j)\)).
+
 ### Covariate profiles and standard errors
 
 `newdata` takes any data frame with the model's covariates, and
@@ -161,6 +188,22 @@ modelsummary::modelsummary(list("Ordered probit" = m_op, "ZiOP" = m), output = "
                            stars = TRUE, gof_map = c("nobs", "logLik", "AIC", "BIC"))
 ```
 
+## Classification and accuracy scores
+
+`classification()` summarizes how well the predicted probabilities reproduce
+the observed categories: the classification table of observed against modal
+predicted categories, the share correctly classified, the Brier score and the
+ranked probability score (proper scoring rules, smaller is better), the mean
+log score, and the per-category precision, recall, and adjusted
+noise-to-signal ratio -- the suite Dale and Sirchenko (2021) use to compare
+ordered and inflated fits. It works on the estimation data or on new data:
+
+```{r classification}
+m_op <- oprobit(violence ~ loggdppc + parliament + disaster + major_oil + major_primary, data = bp)
+classification(m)
+c(`ordered probit` = classification(m_op)$brier, ZiOP = classification(m)$brier)
+```
+
 ## Diagnostics
 
 Ordinal outcomes have no canonical residual. `residuals()` offers the
@@ -183,6 +226,13 @@ replicate, so the diagnostics are marginal over the random effects; see
 `vignette("panels")`.
 
 ## References
+
+Dale, D. and Sirchenko, A. (2021). Estimation of nested and zero-inflated
+ordered probit models. *Stata Journal*, 21, 3-38.
+
+Harris, M.N. and Zhao, X. (2007). A zero-inflated ordered probit model, with an
+application to modelling tobacco consumption. *Journal of Econometrics*, 141,
+1073-1099.
 
 King, G., Tomz, M. and Wittenberg, J. (2000). Making the most of statistical
 analyses: improving interpretation and presentation. *American Journal of

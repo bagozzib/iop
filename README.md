@@ -20,18 +20,25 @@ engine. It provides:
   cluster-robust standard errors;
 * `iop()` -- the inflated ordered probit for any single inflated category
   (`inflate = "bottom" | "middle" | "top"` or a category label), with optional
-  **correlated errors** (`correlated = TRUE`: ZiOPC / MiOPC / TiOPC);
+  **correlated errors** (`correlated = TRUE`: ZiOPC / MiOPC / TiOPC) and
+  optional **category-specific split equations** (`split = "category"`: the
+  generalised GZiOP / GMiOP of Brown, Harris and Spencer 2020, tested against
+  the common split by `split_test()`);
 * `iol()` -- the inflated ordered logit counterpart;
 * panel tools on every model: unit random intercepts (`re =`, adaptive
   Gauss--Hermite quadrature, optionally in both equations), unit fixed effects
   (`fe =`, with the split-panel jackknife `fe_correction = "jackknife"`), the
   `mundlak()` correlated-random-effects device, and cluster-robust standard
   errors;
-* one set of methods for all four: `summary()`, `predict()` by regime (with
-  delta-method `se.fit`), `first_difference()`, `ame()` (average marginal
-  effects) and their `plot()` methods, `vuong()`, `lr_test()`,
-  `inflation_test()`, `compare_models()`, `simulate()` (DHARMa-ready),
-  `ranef()`, and broom / modelsummary / texreg integration.
+* one set of methods for all four: `summary()`, `predict()` by regime and by
+  type of zero (with delta-method `se.fit`), `first_difference()` and `ame()`
+  (average marginal effects, with the two-types-of-zeros decomposition) and
+  their `plot()` methods, `vuong()`, `lr_test()`, `inflation_test()` (Vuong
+  and a parametric-bootstrap likelihood-ratio test), `split_test()`,
+  `classification()` (confusion table, Brier and ranked probability scores),
+  `compare_models()`, `simulate()` (DHARMa-ready), `ranef()`, analytic /
+  robust / cluster-robust / bootstrap standard errors, and broom /
+  modelsummary / texreg integration.
 
 The likelihood, its analytic gradient, and the bivariate-normal probabilities
 are implemented in C++.

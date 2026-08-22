@@ -26,9 +26,11 @@ compare_models(op = oprobit(y ~ x1 + x2, d), ziop = iop(y ~ x1 + x2 | z1, d, inf
 \code{\link[=vuong]{vuong()}}, \code{\link[=lr_test]{lr_test()}}, \code{\link[=glance.iord]{glance.iord()}}
 
 Other model comparison:
+\code{\link[=classification]{classification()}},
 \code{\link[=inflation_test]{inflation_test()}},
 \code{\link[=lr_test]{lr_test()}},
 \code{\link[=parallel_test]{parallel_test()}},
+\code{\link[=split_test]{split_test()}},
 \code{\link[=vuong]{vuong()}}
 }
 \concept{model comparison}

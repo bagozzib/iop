@@ -8,7 +8,7 @@
   object,
   newdata = NULL,
   type = c("prob", "prob_conditional", "class", "prob_outcome", "regime", "inflated",
-    "posterior", "link", "link_inflation"),
+    "posterior", "zeros", "mean", "cumulative", "link", "link_inflation"),
   offset = NULL,
   offset_inflation = NULL,
   se.fit = FALSE,
@@ -39,19 +39,37 @@ otherwise;
 inflated category is an inflated case,
 \eqn{P(s = 0 \mid y = k) = (1 - P(s = 1)) / P(y = k)}, and 0 for
 observations in other categories (needs the response: available for the
-estimation data, or when \code{newdata} contains it);
+estimation data, or when \code{newdata} contains it); under a
+category-specific split, the probability that the observation was
+tempered into \eqn{k} from another category;
+\item \code{"zeros"}: the two components of \eqn{P(y = k)} -- an n x 2 matrix
+with columns \code{inflation} (through the inflation process:
+\eqn{1 - P(s = 1)} under a common split, or the tempered mass under a
+category-specific split) and \code{ordered} (through the ordered stage:
+\eqn{P(s = 1, y^* = k)}), which sum to \eqn{P(y = k)} -- Harris and
+Zhao's (2007) two types of zeros;
+\item \code{"mean"}: the expected category index \eqn{\sum_j j\,P(y = j)} on the
+0, ..., J-1 scale;
+\item \code{"cumulative"}: the n x (J-1) matrix of \eqn{P(y \le j)};
 \item \code{"link"}: the outcome-equation linear predictor \eqn{x'\beta} (a matrix
 with one column per cutpoint when any term is non-parallel);
 \item \code{"link_inflation"}: the inflation-equation linear predictor
-\eqn{z'\gamma}.
-}}
+\eqn{z'\gamma} (one column per split equation under a
+category-specific split).
+}
+
+Under a category-specific split (\code{split = "category"}), \code{"regime"} and
+\code{"inflated"} return an n x (J-1) matrix with one column per non-inflated
+category (\eqn{P(s_j = 1)} for a unit whose ordered outcome would be
+\eqn{j}).}
 
 \item{offset, offset_inflation}{Optional offsets for \code{newdata} (column names
 in \code{newdata} or numeric vectors); the fitted offsets are used when
 \code{newdata} is \code{NULL}.}
 
-\item{se.fit}{If \code{TRUE} (probability types only), also return delta-method
-standard errors: a list with \code{fit} and \code{se.fit} of the same shape.}
+\item{se.fit}{If \code{TRUE} (probability types only, including \code{"zeros"},
+\code{"mean"}, and \code{"cumulative"}), also return delta-method standard errors:
+a list with \code{fit} and \code{se.fit} of the same shape.}
 
 \item{...}{Unused.}
 }
