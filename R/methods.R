@@ -248,12 +248,17 @@ confint.iord <- function(object, parm, level = 0.95, ...) {
 ## ---------------------------------------------------------------------------
 
 .iord_newdesign <- function(object, newdata, offset = NULL, offset_inflation = NULL) {
+  newdata <- as.data.frame(newdata)
   tx <- stats::delete.response(object$terms_x)
   need <- all.vars(tx); if (object$inflated) need <- union(need, all.vars(object$terms_z))
   miss <- setdiff(need, names(newdata))
   if (length(miss))
     stop("'newdata' is missing required variable(s): ", paste(miss, collapse = ", "),
          ". Supply every predictor in the model.")
+  ## the fixed-effects unit column was coerced to a factor at fitting time; do the
+  ## same here (units dropped at fitting time, or unseen, give NA predictions)
+  if (!is.null(object$fe) && object$fe %in% names(newdata) && !is.factor(newdata[[object$fe]]))
+    newdata[[object$fe]] <- factor(as.character(newdata[[object$fe]]), levels = object$fe_units)
   xl <- object$xlevels
   xlx <- if (is.null(xl)) NULL else xl[intersect(names(xl), all.vars(tx))]
   mfx <- stats::model.frame(tx, newdata, xlev = xlx, na.action = stats::na.pass)

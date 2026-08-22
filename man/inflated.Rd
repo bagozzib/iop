@@ -161,15 +161,26 @@ omitted the outcome covariates are reused, which identifies the model by
 functional form alone; an exclusion restriction (a covariate in one equation
 only) is advisable and a message says so.
 
-Every inflated fit first fits its plain ordered counterpart (whose
-log-likelihood is concave), uses it as a starting point, and checks that
-the inflated fit is not below it: the plain model is the limit of the
-inflated one as the inflation intercept tends to infinity, so the inflated
-log-likelihood can never be lower at a true optimum. Fits whose inflation
-equation degenerates (all regime probabilities at 0/1), whose \code{rho} sits at
-\eqn{\pm 1}, or whose random-intercept SD is zero are flagged
-(\code{object$boundary}) with a warning; such data contain no identifiable
-inflation (or correlation) process.
+The likelihood of an inflated mixture can have several local maxima -- a
+"soft" split with modest inflation coefficients and a "sharp" split with
+steep ones can both be stationary points -- so every inflated fit is a
+multi-start: the inflation equation is started from a binary model of
+membership in the non-inflated category at several slope scales and signs,
+from flat high-regime values, and from the plain ordered baseline, and the
+best optimum is kept. Starts are staged: each gets a short quasi-Newton run,
+and the two best are run to convergence and polished with exact-Hessian
+Newton steps. \code{object$start_logliks} records the log-likelihood reached from
+every start (short-run values for the non-finalists); a spread of several
+units across starts is the signature of multimodality, and \verb{start =} lets
+you add your own. Every
+inflated fit also fits its plain ordered counterpart first (whose
+log-likelihood is concave) and checks that the inflated fit is not below it:
+the plain model is the limit of the inflated one as the inflation intercept
+tends to infinity, so the inflated log-likelihood can never be lower at a
+true optimum. Fits whose inflation equation degenerates (all regime
+probabilities at 0/1), whose \code{rho} sits at \eqn{\pm 1}, or whose
+random-intercept SD is zero are flagged (\code{object$boundary}) with a warning;
+such data contain no identifiable inflation (or correlation) process.
 
 Random intercepts (\code{re}) enter the outcome equation; with
 \code{re_inflation = TRUE} an independent random intercept also enters the

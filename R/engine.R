@@ -147,12 +147,13 @@
 ## gradient) with step halving, so the optimum is located to machine precision
 ## even when quasi-Newton progress along a flat ridge has stalled. Convergence
 ## is declared from the Newton decrement g' H^{-1} g (the scaled gradient).
-.iord_optim <- function(fn, start, maxit, reltol, nd_tol = 1e-6) {
+.iord_optim <- function(fn, start, maxit, reltol, nd_tol = 1e-6, polish = TRUE) {
   o <- tryCatch(stats::optim(start, fn$nll, fn$grad, method = "BFGS",
                              control = list(maxit = maxit, reltol = reltol)),
                 error = function(e) NULL)
   if (is.null(o) || !is.finite(o$value) || o$value >= 1e9) return(NULL)
   th <- o$par; f <- o$value; nd <- NA_real_
+  if (!polish) { o$newton_decrement <- NA_real_; o$max_grad <- NA_real_; return(o) }
   for (it in seq_len(25L)) {
     g <- fn$grad(th)
     H <- tryCatch(numDeriv::jacobian(fn$grad, th), error = function(e) NULL)
@@ -212,11 +213,25 @@
   ## practice), so it is consistent with the objective only up to the quadrature
   ## error; the Newton-decrement criterion is relaxed accordingly
   nd_tol <- if (isTRUE(sp$re)) 1e-4 else 1e-6
-  best <- NULL; vals <- numeric(0)
-  for (st in starts) {
-    o <- .iord_optim(fn, st / mult, maxit, reltol, nd_tol = nd_tol)
-    vals <- c(vals, if (is.null(o)) NA_real_ else -o$value)
-    if (!is.null(o) && (is.null(best) || o$value < best$value)) best <- o
+  ## staged multistart: with several starts, each first gets a short
+  ## quasi-Newton run (no Newton polish); the two best are then run to
+  ## convergence and polished. One or two starts go straight to the full run.
+  best <- NULL; vals <- rep(NA_real_, length(starts))
+  if (length(starts) > 2L) {
+    stage1 <- lapply(starts, function(st) .iord_optim(fn, st / mult, min(maxit, 80L), reltol, nd_tol, polish = FALSE))
+    vals <- vapply(stage1, function(o) if (is.null(o)) NA_real_ else -o$value, numeric(1))
+    ord <- order(vals, decreasing = TRUE, na.last = NA)
+    finalists <- ord[seq_len(min(2L, length(ord)))]
+    for (i in finalists) {
+      o <- .iord_optim(fn, stage1[[i]]$par, maxit, reltol, nd_tol = nd_tol)
+      if (!is.null(o)) { vals[i] <- -o$value; if (is.null(best) || o$value < best$value) best <- o }
+    }
+  } else {
+    for (i in seq_along(starts)) {
+      o <- .iord_optim(fn, starts[[i]] / mult, maxit, reltol, nd_tol = nd_tol)
+      vals[i] <- if (is.null(o)) NA_real_ else -o$value
+      if (!is.null(o) && (is.null(best) || o$value < best$value)) best <- o
+    }
   }
   if (is.null(best)) return(NULL)
   list(theta = best$par * mult, theta_scaled = best$par, value = best$value, convergence = best$convergence,
@@ -471,6 +486,10 @@
       stop("The inflation design matrix is rank deficient (collinear or constant covariates): ",
            paste(colnames(Z)[-qr(Z)$pivot[seq_len(qr(Z)$rank)]], collapse = ", "), ".")
     k <- .resolve_inflate(inflate, lev)
+    if (parts$has_bar && length(attr(tz, "term.labels")) &&
+        all(attr(tz, "term.labels") %in% attr(tx, "term.labels")))
+      message("The inflation equation contains no covariate that is excluded from the outcome equation; ",
+              "the split is then identified by functional form alone. An exclusion restriction is advisable.")
   } else { mfz <- NULL; tz <- NULL; Z <- matrix(0, n, 0L); k <- -1L }
 
   w    <- .aligned_vec(weights, data, mf, "weights"); if (is.null(w)) w <- rep(1, n)

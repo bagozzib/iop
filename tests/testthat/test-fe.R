@@ -68,4 +68,11 @@ test_that("fixed effects work in inflated models, including the inflation equati
   expect_error(suppressMessages(oprobit(y ~ x1 + x2, d, fe = "unit", parallel = ~ x1)), NA)   # dummies stay parallel
   m3 <- suppressWarnings(suppressMessages(oprobit(y ~ x1 + x2, d, fe = "unit", parallel = FALSE)))
   expect_false("unit" %in% m3$nonparallel_terms)
+  ## predict() on user data where the unit column is still an integer
+  nd <- d[1:10, ]; expect_true(is.numeric(nd$unit))
+  p <- predict(m, nd)
+  expect_equal(unname(p), unname(fitted(m)[1:10, ]), tolerance = 1e-10)
+  nd$unit[1] <- 99999L                                   # an unseen unit -> NA prediction
+  p2 <- predict(m, nd)
+  expect_true(all(is.na(p2[1, ])) && !anyNA(p2[-1, ]))
 })

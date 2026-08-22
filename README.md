@@ -94,11 +94,16 @@ rectangle probabilities of the bivariate normal.
 The package's tests check the bivariate-normal routine against `pbivnorm` and
 `mvtnorm`, every analytic gradient against numerical differentiation,
 `oprobit()`/`ologit()` against `MASS::polr`, `ordinal::clm`, and
-`VGAM::vglm`, and parameter recovery on simulated inflated data. Beyond the
-test suite, `iop()` reproduces the published estimates and predicted inflation
-probabilities of Bagozzi and Mukherjee (2012), the log-likelihoods of
-Bagozzi, Joo and Mukherjee (2024), and the Python `idcempy` implementation on
-identical data.
+`VGAM::vglm`, `ordinal::clmm` for the random-intercept models, parameter
+recovery on simulated inflated data, and -- on the bundled `bp` data -- Table 1
+of Bagozzi, Hill, Moore and Mukherjee (2015): OP, ZiOP, ZiOPC, and ZiOPC2
+log-likelihoods and the error correlations. Beyond the test suite, `iop()`
+reproduces Table 1 and the marginal-effects figures of Bagozzi and Mukherjee
+(2012), the TiOP/TiOPC log-likelihoods of Bagozzi, Joo and Mukherjee (2024),
+and the Python `idcempy` implementation where it converges; the original
+likelihood code of each paper evaluated at `iop`'s estimates returns `iop`'s
+log-likelihood to machine precision. See `data-raw/oracles/README.md` in the
+source repository.
 
 ## References
 

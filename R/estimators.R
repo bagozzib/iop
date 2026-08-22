@@ -184,9 +184,12 @@ ologit <- function(formula, data, parallel = TRUE, re = NULL, nAGQ = 15, fe = NU
 #' multi-start: the inflation equation is started from a binary model of
 #' membership in the non-inflated category at several slope scales and signs,
 #' from flat high-regime values, and from the plain ordered baseline, and the
-#' best optimum is kept (`object$start_logliks` records the log-likelihood
-#' reached from every start; a spread of several units across starts is the
-#' signature of multimodality, and `start =` lets you add your own). Every
+#' best optimum is kept. Starts are staged: each gets a short quasi-Newton run,
+#' and the two best are run to convergence and polished with exact-Hessian
+#' Newton steps. `object$start_logliks` records the log-likelihood reached from
+#' every start (short-run values for the non-finalists); a spread of several
+#' units across starts is the signature of multimodality, and `start =` lets
+#' you add your own. Every
 #' inflated fit also fits its plain ordered counterpart first (whose
 #' log-likelihood is concave) and checks that the inflated fit is not below it:
 #' the plain model is the limit of the inflated one as the inflation intercept
