@@ -1,7 +1,7 @@
 Package: iop
 Type: Package
 Title: Inflated Ordered Probit and Logit Models
-Version: 0.0.0.9000
+Version: 0.1.0
 Authors@R: person("Benjamin E.", "Bagozzi", email = "bagozzib@udel.edu",
     role = c("aut", "cre"))
 Description: Estimation, inference, and quantities of interest for ordered

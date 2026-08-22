@@ -6,12 +6,15 @@
 ## modelsummary users are served by the broom methods in broom.R (texreg also
 ## falls back to those when no extract method is found).
 
-.extract_iord <- function(model, include.cutpoints = TRUE, ...) {
+.extract_iord <- function(model, include.cutpoints = TRUE, include.fe = FALSE, ...) {
   s <- summary(model); ct <- s$coefficients
-  keep <- if (include.cutpoints) rep(TRUE, nrow(ct)) else s$block != "cutpoint"
+  keep <- rep(TRUE, nrow(ct))
+  if (!include.cutpoints) keep <- keep & s$block != "cutpoint"
+  if (!include.fe) keep <- keep & s$block != "fixed effect"
   nm <- rownames(ct)[keep]; bl <- s$block[keep]
   nm <- ifelse(bl == "inflation", paste0("Inflation: ", sub("^infl_", "", nm)),
-               ifelse(bl == "cutpoint", paste0("Cut ", nm), nm))
+               ifelse(bl == "cutpoint", paste0("Cut ", nm),
+               ifelse(bl == "random", paste0("SD ", nm), nm)))
   gof <- c(-2 * model$loglik + 2 * model$df, -2 * model$loglik + log(model$n) * model$df, model$loglik, model$n)
   gofn <- c("AIC", "BIC", "Log Likelihood", "Num. obs.")
   gofd <- c(TRUE, TRUE, TRUE, FALSE)

@@ -23,9 +23,9 @@
 #'   intercept), `u_sd`, and for `re_inflation = TRUE` also `v`, `v_sd`.
 #' @examples
 #' set.seed(3)
-#' d <- riop(600, beta = c(0.8, -0.5), tau = c(-0.5, 0.7))
-#' d$unit <- rep(1:30, each = 20)
-#' m <- oprobit(y ~ x1 + x2, d, re = "unit")
+#' d <- riop(300, beta = c(0.8, -0.5), tau = c(-0.5, 0.7))
+#' d$unit <- rep(1:15, each = 20)
+#' m <- oprobit(y ~ x1 + x2, d, re = "unit", nAGQ = 7)
 #' head(ranef(m))
 #' @export
 ranef <- function(object, ...) UseMethod("ranef")
@@ -44,7 +44,9 @@ print.iord <- function(x, digits = 4, ...) {
   if (length(x$nonparallel_terms))
     cat("Non-parallel (category-specific) terms:", paste(x$nonparallel_terms, collapse = ", "), "\n")
   cat("Call:  ", paste(deparse(x$call), collapse = "\n"), "\n\n", sep = "")
-  cat("Outcome coefficients:\n"); print(round(x$coefficients[c(x$idx$beta, x$idx$beta_np)], digits))
+  oc <- setdiff(c(x$idx$beta, x$idx$beta_np), x$fe_index)
+  cat("Outcome coefficients:\n"); print(round(x$coefficients[oc], digits))
+  if (length(x$fe_index)) cat("(", length(x$fe_index), " unit fixed-effect dummies by ", x$fe, " not shown; see coef())\n", sep = "")
   cat("\nCutpoints:\n"); print(round(x$cutpoints, digits))
   if (x$inflated) {
     cat("\nInflation coefficients (positive = higher P(ordered regime)):\n")

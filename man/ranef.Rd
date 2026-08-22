@@ -24,8 +24,8 @@ intercept(s), from the adaptive quadrature at the fitted parameters.
 }
 \examples{
 set.seed(3)
-d <- riop(600, beta = c(0.8, -0.5), tau = c(-0.5, 0.7))
-d$unit <- rep(1:30, each = 20)
-m <- oprobit(y ~ x1 + x2, d, re = "unit")
+d <- riop(300, beta = c(0.8, -0.5), tau = c(-0.5, 0.7))
+d$unit <- rep(1:15, each = 20)
+m <- oprobit(y ~ x1 + x2, d, re = "unit", nAGQ = 7)
 head(ranef(m))
 }
