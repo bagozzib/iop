@@ -438,6 +438,106 @@ a category label (<code>inflate = "neutral"</code> here), so any single
 category can be inflated.</p>
 </div>
 <div class="section level2">
+<h2 id="beyond-political-science-two-examples-from-economics-and-health">Beyond political science: two examples from economics and
+health<a class="anchor" aria-label="anchor" href="#beyond-political-science-two-examples-from-economics-and-health"></a>
+</h2>
+<p>Nothing in the models is specific to political science; the bundled
+data sets are simply the ones behind the articles that introduced them.
+Two standard data sets from the <strong>AER</strong> package show the
+same workflow on an economics and a health outcome (the chunks run only
+if <strong>AER</strong> is installed).</p>
+<p>The Fair (1978) extramarital-affairs data (<code><a href="https://rdrr.io/pkg/AER/man/Affairs.html" class="external-link">AER::Affairs</a></code>,
+n = 601) record the number of affairs in the past year – 0, 1, 2, 3, 7,
+or 12, an ordinal response with three quarters of the sample at zero. A
+zero-inflated ordered probit separates the decision to have any affair
+(the inflation equation, here driven by gender and children, which are
+excluded from the outcome equation) from how many, given the propensity
+(the ordered equation):</p>
+<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/data.html" class="external-link">data</a></span><span class="op">(</span><span class="st">"Affairs"</span>, package <span class="op">=</span> <span class="st">"AER"</span><span class="op">)</span></span>
+<span><span class="va">m_aff</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/inflated.html">iop</a></span><span class="op">(</span><span class="va">affairs</span> <span class="op">~</span> <span class="va">age</span> <span class="op">+</span> <span class="va">yearsmarried</span> <span class="op">+</span> <span class="va">religiousness</span> <span class="op">+</span> <span class="va">rating</span> <span class="op">|</span> <span class="va">gender</span> <span class="op">+</span> <span class="va">children</span>,</span>
+<span>             data <span class="op">=</span> <span class="va">Affairs</span>, inflate <span class="op">=</span> <span class="st">"bottom"</span><span class="op">)</span></span>
+<span><span class="va">m_aff</span></span>
+<span><span class="co">#&gt; Inflated ordered probit (inflated category: 0) </span></span>
+<span><span class="co">#&gt; Call:  iop(formula = affairs ~ age + yearsmarried + religiousness + </span></span>
+<span><span class="co">#&gt;     rating | gender + children, data = Affairs, inflate = "bottom")</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; Outcome coefficients:</span></span>
+<span><span class="co">#&gt;           age  yearsmarried religiousness        rating </span></span>
+<span><span class="co">#&gt;       -0.0305        0.0895       -0.2683       -0.3478 </span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; Cutpoints:</span></span>
+<span><span class="co">#&gt;     0|1     1|2     2|3     3|7    7|12 </span></span>
+<span><span class="co">#&gt; -2.1370 -1.8465 -1.6841 -1.4892 -0.9205 </span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; Inflation coefficients (positive = higher P(ordered regime)):</span></span>
+<span><span class="co">#&gt; (Intercept)  gendermale childrenyes </span></span>
+<span><span class="co">#&gt;      0.0024      0.4422      0.2282 </span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; logLik: -527.84   N: 601</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/colSums.html" class="external-link">colMeans</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">m_aff</span>, type <span class="op">=</span> <span class="st">"zeros"</span><span class="op">)</span><span class="op">)</span>       <span class="co"># zeros from the inflation process / the ordered stage</span></span>
+<span><span class="co">#&gt; inflation   ordered </span></span>
+<span><span class="co">#&gt; 0.3576842 0.3910722</span></span>
+<span><span class="fu"><a href="../reference/inflation_test.html">inflation_test</a></span><span class="op">(</span><span class="va">m_aff</span><span class="op">)</span></span>
+<span><span class="co">#&gt; Inflation test: inflated category "0" (observed share 0.750)</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt;                                           model  logLik df     AIC     BIC</span></span>
+<span><span class="co">#&gt;  Inflated ordered probit (inflated category: 0) -527.84 12 1079.69 1132.47</span></span>
+<span><span class="co">#&gt;                     Ordered probit (uninflated) -531.21  9 1080.43 1120.02</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; Vuong test, inflated vs uninflated (positive favors the inflated model):</span></span>
+<span><span class="co">#&gt;  correction statistic p_inflated_better p_ordered_better p_two_sided</span></span>
+<span><span class="co">#&gt;         raw     1.210             0.113            0.887       0.226</span></span>
+<span><span class="co">#&gt;         AIC     0.133             0.447            0.553       0.894</span></span>
+<span><span class="co">#&gt;         BIC    -2.236             0.987            0.013       0.025</span></span>
+<span><span class="co">#&gt; (The plain model is nested at the boundary of the inflated one, so the Vuong test is contested for this comparison; for a reported test add the parametric-bootstrap LR with boot = 199 or more.)</span></span></code></pre></div>
+<p>The two types of zeros are roughly equally common here, and the
+inflated model improves the fit only modestly over the plain ordered
+probit: the Vuong statistic leans toward it, the AIC is close, and the
+BIC prefers the simpler model – a reminder that
+<code>inflation_test(boot = 199)</code> (the bootstrap likelihood ratio,
+not run here) is the test to report.</p>
+<p>Self-rated health in the 1988 National Medical Expenditure Survey
+(<code><a href="https://rdrr.io/pkg/AER/man/NMES1988.html" class="external-link">AER::NMES1988</a></code>, n = 4,406) is poor / average / excellent,
+with four fifths of respondents at “average” – the middle category of a
+survey scale where “average” can also be a default answer. The
+middle-inflated model lets education and age move the probability of a
+considered answer, and the health covariates move the answer itself:</p>
+<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/data.html" class="external-link">data</a></span><span class="op">(</span><span class="st">"NMES1988"</span>, package <span class="op">=</span> <span class="st">"AER"</span><span class="op">)</span></span>
+<span><span class="va">m_nmes</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/inflated.html">iop</a></span><span class="op">(</span><span class="va">health</span> <span class="op">~</span> <span class="va">age</span> <span class="op">+</span> <span class="va">gender</span> <span class="op">+</span> <span class="va">married</span> <span class="op">+</span> <span class="va">chronic</span> <span class="op">+</span> <span class="va">adl</span> <span class="op">+</span> <span class="va">income</span> <span class="op">+</span> <span class="va">insurance</span> <span class="op">|</span> <span class="va">school</span> <span class="op">+</span> <span class="va">age</span>,</span>
+<span>              data <span class="op">=</span> <span class="va">NMES1988</span>, inflate <span class="op">=</span> <span class="st">"middle"</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">m_nmes</span><span class="op">)</span><span class="op">$</span><span class="va">coefficients</span><span class="op">[</span>, <span class="fl">1</span><span class="op">:</span><span class="fl">2</span><span class="op">]</span>, <span class="fl">3</span><span class="op">)</span></span>
+<span><span class="co">#&gt;                   Estimate Std. Error</span></span>
+<span><span class="co">#&gt; age                 -0.018      0.042</span></span>
+<span><span class="co">#&gt; gendermale           0.012      0.053</span></span>
+<span><span class="co">#&gt; marriedyes          -0.152      0.057</span></span>
+<span><span class="co">#&gt; chronic             -0.392      0.030</span></span>
+<span><span class="co">#&gt; adllimited          -0.932      0.080</span></span>
+<span><span class="co">#&gt; income               0.050      0.012</span></span>
+<span><span class="co">#&gt; insuranceyes         0.273      0.061</span></span>
+<span><span class="co">#&gt; poor|average        -1.789      0.320</span></span>
+<span><span class="co">#&gt; average|excellent    0.781      0.326</span></span>
+<span><span class="co">#&gt; infl_(Intercept)     0.923      0.721</span></span>
+<span><span class="co">#&gt; infl_school         -0.032      0.013</span></span>
+<span><span class="co">#&gt; infl_age            -0.021      0.082</span></span>
+<span><span class="fu"><a href="../reference/ame.html">ame</a></span><span class="op">(</span><span class="va">m_nmes</span>, vars <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"chronic"</span>, <span class="st">"insurance"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="co">#&gt; Average marginal effects (delta-method intervals; derivatives for continuous covariates, discrete changes otherwise)</span></span>
+<span><span class="co">#&gt;   variable  contrast         component estimate   lower   upper</span></span>
+<span><span class="co">#&gt;    chronic     dP/dx       P(y = poor)   0.0518  0.0464  0.0571</span></span>
+<span><span class="co">#&gt;    chronic     dP/dx    P(y = average)  -0.0065 -0.0112 -0.0019</span></span>
+<span><span class="co">#&gt;    chronic     dP/dx  P(y = excellent)  -0.0452 -0.0508 -0.0397</span></span>
+<span><span class="co">#&gt;    chronic     dP/dx P(ordered regime)   0.0000  0.0000  0.0000</span></span>
+<span><span class="co">#&gt;  insurance no -&gt; yes       P(y = poor)  -0.0383 -0.0558 -0.0208</span></span>
+<span><span class="co">#&gt;  insurance no -&gt; yes    P(y = average)   0.0093  0.0024  0.0161</span></span>
+<span><span class="co">#&gt;  insurance no -&gt; yes  P(y = excellent)   0.0290  0.0175  0.0406</span></span>
+<span><span class="co">#&gt;  insurance no -&gt; yes P(ordered regime)   0.0000  0.0000  0.0000</span></span></code></pre></div>
+<p>Everything downstream – <code><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict()</a></code>,
+<code><a href="../reference/first_difference.html">first_difference()</a></code>, <code><a href="../reference/ame.html">ame()</a></code>,
+<code><a href="../reference/classification.html">classification()</a></code>, the tests of the previous sections –
+applies unchanged.</p>
+</div>
+<div class="section level2">
 <h2 id="where-next">Where next<a class="anchor" aria-label="anchor" href="#where-next"></a>
 </h2>
 <ul>

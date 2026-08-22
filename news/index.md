@@ -27,6 +27,20 @@ models, on one engine with one set of methods.
   quasi-Newton optimization with an exact-Hessian Newton polish, and one
   S3 class (`"iord"`) for every method.
 
+### Final pre-submission additions (2026-08-22)
+
+- [`vignette("iop")`](https://bagozzib.github.io/iop/articles/iop.md)
+  gains two worked examples outside political science: a zero-inflated
+  ordered probit for the number of extramarital affairs
+  ([`AER::Affairs`](https://rdrr.io/pkg/AER/man/Affairs.html)) and a
+  middle-inflated ordered probit for self-rated health in the 1988 NMES
+  ([`AER::NMES1988`](https://rdrr.io/pkg/AER/man/NMES1988.html)); AER is
+  in Suggests and the chunks run only when it is installed.
+- `$fe_units` lists the unit levels actually estimated (a unit that
+  disappears through missing covariates is no longer counted).
+- Tests for the remaining low-level C++ guards (`iord_probs_cpp`, the
+  random-intercept entry points) and for the two examples.
+
 ### Referee round 3 (2026-08-22)
 
 - Unit-dummy columns are identified from the design’s term assignment,

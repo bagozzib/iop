@@ -54,6 +54,14 @@
 <li>All four share the formula interface <code>y ~ x1 + x2 | z1 + z2</code>, a C++ likelihood with analytic gradients (a deterministic Gauss–Legendre bivariate-normal algorithm for the correlated form), column-scaled quasi-Newton optimization with an exact-Hessian Newton polish, and one S3 class (<code>"iord"</code>) for every method.</li>
 </ul></div>
 <div class="section level3">
+<h3 id="final-pre-submission-additions-0-1-0">Final pre-submission additions (2026-08-22)<a class="anchor" aria-label="anchor" href="#final-pre-submission-additions-0-1-0"></a></h3>
+<ul><li>
+<code><a href="../articles/iop.html">vignette("iop")</a></code> gains two worked examples outside political science: a zero-inflated ordered probit for the number of extramarital affairs (<code><a href="https://rdrr.io/pkg/AER/man/Affairs.html" class="external-link">AER::Affairs</a></code>) and a middle-inflated ordered probit for self-rated health in the 1988 NMES (<code><a href="https://rdrr.io/pkg/AER/man/NMES1988.html" class="external-link">AER::NMES1988</a></code>); AER is in Suggests and the chunks run only when it is installed.</li>
+<li>
+<code>$fe_units</code> lists the unit levels actually estimated (a unit that disappears through missing covariates is no longer counted).</li>
+<li>Tests for the remaining low-level C++ guards (<code>iord_probs_cpp</code>, the random-intercept entry points) and for the two examples.</li>
+</ul></div>
+<div class="section level3">
 <h3 id="referee-round-0-1-0">Referee round 3 (2026-08-22)<a class="anchor" aria-label="anchor" href="#referee-round-0-1-0"></a></h3>
 <ul><li>Unit-dummy columns are identified from the design’s term assignment, not by a name-prefix match: a covariate whose name starts with the <code>fe =</code> variable’s name (<code>unitprice</code> next to <code>fe = "unit"</code>) is a covariate – it is printed, screened by the separation diagnostics, and reported by <code>texreg</code> like any other; previously it was folded into the hidden dummies (<code>$fe_index</code>, <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code>, <code>summary()$block</code>, <code>extract()</code>).</li>
 <li>

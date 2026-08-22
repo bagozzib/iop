@@ -368,6 +368,117 @@ summary(predict(m_miop, type = "posterior")[d$y == "neutral"])
 `"top"`, or a category label (`inflate = "neutral"` here), so any single
 category can be inflated.
 
+## Beyond political science: two examples from economics and health
+
+Nothing in the models is specific to political science; the bundled data
+sets are simply the ones behind the articles that introduced them. Two
+standard data sets from the **AER** package show the same workflow on an
+economics and a health outcome (the chunks run only if **AER** is
+installed).
+
+The Fair (1978) extramarital-affairs data
+([`AER::Affairs`](https://rdrr.io/pkg/AER/man/Affairs.html), n = 601)
+record the number of affairs in the past year – 0, 1, 2, 3, 7, or 12, an
+ordinal response with three quarters of the sample at zero. A
+zero-inflated ordered probit separates the decision to have any affair
+(the inflation equation, here driven by gender and children, which are
+excluded from the outcome equation) from how many, given the propensity
+(the ordered equation):
+
+``` r
+
+data("Affairs", package = "AER")
+m_aff <- iop(affairs ~ age + yearsmarried + religiousness + rating | gender + children,
+             data = Affairs, inflate = "bottom")
+m_aff
+#> Inflated ordered probit (inflated category: 0) 
+#> Call:  iop(formula = affairs ~ age + yearsmarried + religiousness + 
+#>     rating | gender + children, data = Affairs, inflate = "bottom")
+#> 
+#> Outcome coefficients:
+#>           age  yearsmarried religiousness        rating 
+#>       -0.0305        0.0895       -0.2683       -0.3478 
+#> 
+#> Cutpoints:
+#>     0|1     1|2     2|3     3|7    7|12 
+#> -2.1370 -1.8465 -1.6841 -1.4892 -0.9205 
+#> 
+#> Inflation coefficients (positive = higher P(ordered regime)):
+#> (Intercept)  gendermale childrenyes 
+#>      0.0024      0.4422      0.2282 
+#> 
+#> logLik: -527.84   N: 601
+colMeans(predict(m_aff, type = "zeros"))       # zeros from the inflation process / the ordered stage
+#> inflation   ordered 
+#> 0.3576842 0.3910722
+inflation_test(m_aff)
+#> Inflation test: inflated category "0" (observed share 0.750)
+#> 
+#>                                           model  logLik df     AIC     BIC
+#>  Inflated ordered probit (inflated category: 0) -527.84 12 1079.69 1132.47
+#>                     Ordered probit (uninflated) -531.21  9 1080.43 1120.02
+#> 
+#> Vuong test, inflated vs uninflated (positive favors the inflated model):
+#>  correction statistic p_inflated_better p_ordered_better p_two_sided
+#>         raw     1.210             0.113            0.887       0.226
+#>         AIC     0.133             0.447            0.553       0.894
+#>         BIC    -2.236             0.987            0.013       0.025
+#> (The plain model is nested at the boundary of the inflated one, so the Vuong test is contested for this comparison; for a reported test add the parametric-bootstrap LR with boot = 199 or more.)
+```
+
+The two types of zeros are roughly equally common here, and the inflated
+model improves the fit only modestly over the plain ordered probit: the
+Vuong statistic leans toward it, the AIC is close, and the BIC prefers
+the simpler model – a reminder that `inflation_test(boot = 199)` (the
+bootstrap likelihood ratio, not run here) is the test to report.
+
+Self-rated health in the 1988 National Medical Expenditure Survey
+([`AER::NMES1988`](https://rdrr.io/pkg/AER/man/NMES1988.html), n =
+4,406) is poor / average / excellent, with four fifths of respondents at
+“average” – the middle category of a survey scale where “average” can
+also be a default answer. The middle-inflated model lets education and
+age move the probability of a considered answer, and the health
+covariates move the answer itself:
+
+``` r
+
+data("NMES1988", package = "AER")
+m_nmes <- iop(health ~ age + gender + married + chronic + adl + income + insurance | school + age,
+              data = NMES1988, inflate = "middle")
+round(summary(m_nmes)$coefficients[, 1:2], 3)
+#>                   Estimate Std. Error
+#> age                 -0.018      0.042
+#> gendermale           0.012      0.053
+#> marriedyes          -0.152      0.057
+#> chronic             -0.392      0.030
+#> adllimited          -0.932      0.080
+#> income               0.050      0.012
+#> insuranceyes         0.273      0.061
+#> poor|average        -1.789      0.320
+#> average|excellent    0.781      0.326
+#> infl_(Intercept)     0.923      0.721
+#> infl_school         -0.032      0.013
+#> infl_age            -0.021      0.082
+ame(m_nmes, vars = c("chronic", "insurance"))
+#> Average marginal effects (delta-method intervals; derivatives for continuous covariates, discrete changes otherwise)
+#>   variable  contrast         component estimate   lower   upper
+#>    chronic     dP/dx       P(y = poor)   0.0518  0.0464  0.0571
+#>    chronic     dP/dx    P(y = average)  -0.0065 -0.0112 -0.0019
+#>    chronic     dP/dx  P(y = excellent)  -0.0452 -0.0508 -0.0397
+#>    chronic     dP/dx P(ordered regime)   0.0000  0.0000  0.0000
+#>  insurance no -> yes       P(y = poor)  -0.0383 -0.0558 -0.0208
+#>  insurance no -> yes    P(y = average)   0.0093  0.0024  0.0161
+#>  insurance no -> yes  P(y = excellent)   0.0290  0.0175  0.0406
+#>  insurance no -> yes P(ordered regime)   0.0000  0.0000  0.0000
+```
+
+Everything downstream –
+[`predict()`](https://rdrr.io/r/stats/predict.html),
+[`first_difference()`](https://bagozzib.github.io/iop/reference/first_difference.md),
+[`ame()`](https://bagozzib.github.io/iop/reference/ame.md),
+[`classification()`](https://bagozzib.github.io/iop/reference/classification.md),
+the tests of the previous sections – applies unchanged.
+
 ## Where next
 
 - [`vignette("quantities")`](https://bagozzib.github.io/iop/articles/quantities.md)

@@ -373,7 +373,8 @@ cutpoint’s standard error already exceeds 50 (the optimizer stopped on
 its gradient tolerance before the cutpoint ran further out); it names
 the cutpoint and reports its standard error as `NA`; the other
 parameters are unaffected. Our stress battery found this case on data
-with no genuine inflation (a top-inflated fit to `AER::BankWages`, where
+with no genuine inflation (a top-inflated fit to
+[`AER::BankWages`](https://rdrr.io/pkg/AER/man/BankWages.html), where
 every manager is attributed to the split), which is the situation in
 which it should be expected.
 
@@ -469,7 +470,6 @@ model is a different thing altogether:
 | [`iol()`](https://bagozzib.github.io/iop/reference/inflated.md) | ZIOL, zero-inflated ordered logit; Stata `ziologit` |
 | `iop(..., split = "category")` | GZIOP / GMIOP, “multiple inflation processes”, “tempering” (Brown, Harris and Spencer 2020) |
 | `parallel = FALSE` / `~ . - x` | generalized ordered logit/probit, partial proportional odds (`gologit2`); distinct from GZIOP, which neither nests nor is nested by it |
-| not implemented | three-part ZIOP-3 and nested ordered probit (Sirchenko 2020; `ziop3`, `nop`): a three-regime split with separate ordered equations for negative and positive outcomes |
 | not the same model | **zero-inflated bivariate ordered probit** (Gurmu and Dagne 2012): *two* ordered outcomes modelled jointly, with a common point mass at (0, 0) – “bivariate” refers to two responses, not to the bivariate-normal errors of the ZIOPC |
 
 ## Validation
@@ -548,10 +548,6 @@ Econometrics*, 141, 1073-1099.
 
 Peterson, B. and Harrell, F.E. (1990). Partial proportional odds models
 for ordinal response variables. *Applied Statistics*, 39, 205-217.
-
-Sirchenko, A. (2020). A model for ordinal responses with heterogeneous
-status quo outcomes. *Studies in Nonlinear Dynamics & Econometrics*,
-24(1), 20180046.
 
 Vuong, Q.H. (1989). Likelihood ratio tests for model selection and
 non-nested hypotheses. *Econometrica*, 57, 307-333.
