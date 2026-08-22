@@ -563,6 +563,9 @@
   for (nm in intersect(vars, names(data_est)))
     if (is.factor(data_est[[nm]]) && nlevels(data_est[[nm]]) > length(unique(data_est[[nm]])))
       data_est[[nm]] <- droplevels(data_est[[nm]])
+  ## the unit levels actually estimated (a unit can disappear through missing
+  ## covariates after the within-unit-variation screen above)
+  if (has_fe) fe_units <- levels(data_est[[fe]])
   mfx <- stats::model.frame(fx, data_est, na.action = stats::na.pass)
   yraw <- stats::model.response(mfx)
   if (is.character(yraw)) yraw <- factor(yraw)

@@ -209,6 +209,53 @@ summary(predict(m_miop, type = "posterior")[d$y == "neutral"])
 a category label (`inflate = "neutral"` here), so any single category can be
 inflated.
 
+## Beyond political science: two examples from economics and health
+
+Nothing in the models is specific to political science; the bundled data sets
+are simply the ones behind the articles that introduced them. Two standard
+data sets from the **AER** package show the same workflow on an economics and
+a health outcome (the chunks run only if **AER** is installed).
+
+The Fair (1978) extramarital-affairs data (`AER::Affairs`, n = 601) record the
+number of affairs in the past year -- 0, 1, 2, 3, 7, or 12, an ordinal
+response with three quarters of the sample at zero. A zero-inflated ordered
+probit separates the decision to have any affair (the inflation equation,
+here driven by gender and children, which are excluded from the outcome
+equation) from how many, given the propensity (the ordered equation):
+
+```{r affairs, eval = requireNamespace("AER", quietly = TRUE)}
+data("Affairs", package = "AER")
+m_aff <- iop(affairs ~ age + yearsmarried + religiousness + rating | gender + children,
+             data = Affairs, inflate = "bottom")
+m_aff
+colMeans(predict(m_aff, type = "zeros"))       # zeros from the inflation process / the ordered stage
+inflation_test(m_aff)
+```
+
+The two types of zeros are roughly equally common here, and the inflated model
+improves the fit only modestly over the plain ordered probit: the Vuong
+statistic leans toward it, the AIC is close, and the BIC prefers the simpler
+model -- a reminder that `inflation_test(boot = 199)` (the bootstrap
+likelihood ratio, not run here) is the test to report.
+
+Self-rated health in the 1988 National Medical Expenditure Survey
+(`AER::NMES1988`, n = 4,406) is poor / average / excellent, with four fifths
+of respondents at "average" -- the middle category of a survey scale where
+"average" can also be a default answer. The middle-inflated model lets
+education and age move the probability of a considered answer, and the
+health covariates move the answer itself:
+
+```{r nmes, eval = requireNamespace("AER", quietly = TRUE)}
+data("NMES1988", package = "AER")
+m_nmes <- iop(health ~ age + gender + married + chronic + adl + income + insurance | school + age,
+              data = NMES1988, inflate = "middle")
+round(summary(m_nmes)$coefficients[, 1:2], 3)
+ame(m_nmes, vars = c("chronic", "insurance"))
+```
+
+Everything downstream -- `predict()`, `first_difference()`, `ame()`,
+`classification()`, the tests of the previous sections -- applies unchanged.
+
 ## Where next
 
 * `vignette("quantities")` -- predicted probabilities with standard errors,

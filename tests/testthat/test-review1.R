@@ -290,3 +290,52 @@ test_that("name collisions with the fe variable are handled in the inflation equ
   expect_false(isTRUE(all.equal(coef(mj)[["unit_income"]], mj$coefficients_uncorrected[["unit_income"]])))
 })
 
+## ---- final pre-submission additions ----
+
+test_that("fe_units reflects the estimation rows when a unit disappears through missing covariates", {
+  set.seed(105)
+  G <- 12; Tn <- 20; n <- G * Tn
+  unit <- rep(seq_len(G), each = Tn); alpha <- rnorm(G)
+  x1 <- rnorm(n); x2 <- rnorm(n)
+  y <- findInterval(0.8 * x1 - 0.5 * x2 + alpha[unit] + rnorm(n), c(-0.8, 0.8))
+  d <- data.frame(y, x1, x2, unit)
+  d$x2[d$unit == 5] <- NA                                     # unit 5 has no complete rows
+  m <- suppressMessages(oprobit(y ~ x1 + x2, d, fe = "unit"))
+  expect_false("5" %in% m$fe_units)
+  expect_equal(length(m$fe_units), 11L)
+  expect_equal(length(m$fe_index), length(m$fe_units) - 1L)
+  expect_equal(m$n, 220L)
+})
+
+test_that("the remaining low-level C++ entry points refuse a parameter vector of the wrong length", {
+  set.seed(106)
+  d <- riop(300, beta = c(0.8, -0.5), tau = c(-0.6, 0.7), gamma = c(0.3, 1), inflate = "bottom")
+  d$unit <- rep(1:15, each = 20)
+  m <- iop(y ~ x1 + x2 | z1, d, inflate = "bottom")
+  pargs <- list(m$Xp, m$Xnp, m$Z, m$offset, m$offset_inflation, m$J, 0L, m$k, m$correlated, m$tau_incr, 1L)
+  expect_error(do.call(iop:::iord_probs_cpp, c(list(m$theta[-1]), pargs)), "expected")
+  mr <- suppressWarnings(iop(y ~ x1 + x2 | z1, d, inflate = "bottom", re = "unit", nAGQ = 5))
+  rargs <- list(mr$Xp, mr$Xnp, mr$Z, mr$y, mr$weights, mr$offset, mr$offset_inflation, mr$J, 0L, mr$k, mr$correlated,
+                mr$tau_incr, 1L, mr$unit_index, mr$n_units, mr$spec$re_infl, mr$gh$x, mr$gh$w)
+  expect_error(do.call(iop:::iord_re_nll_cpp, c(list(mr$theta[-1]), rargs)), "expected")
+  expect_error(do.call(iop:::iord_re_grad_cpp, c(list(c(mr$theta, 0)), rargs)), "expected")
+  expect_error(do.call(iop:::iord_re_scores_cpp, c(list(mr$theta[-1]), rargs)), "expected")
+  prargs <- list(mr$Xp, mr$Xnp, mr$Z, mr$offset, mr$offset_inflation, mr$J, 0L, mr$k, mr$correlated, mr$tau_incr, 1L,
+                 mr$spec$re_infl, mr$gh$x, mr$gh$w)
+  expect_error(do.call(iop:::iord_re_probs_cpp, c(list(mr$theta[-1]), prargs)), "expected")
+})
+
+test_that("the cross-field vignette examples fit cleanly", {
+  skip_if_not_installed("AER")
+  data("Affairs", package = "AER"); data("NMES1988", package = "AER")
+  ma <- iop(affairs ~ age + yearsmarried + religiousness + rating | gender + children, data = Affairs, inflate = "bottom")
+  expect_true(ma$converged); expect_false(ma$boundary); expect_false(ma$ill_conditioned)
+  expect_equal(ma$levels, c("0", "1", "2", "3", "7", "12"))
+  z <- predict(ma, type = "zeros")
+  expect_equal(unname(rowSums(z)), unname(fitted(ma)[, "0"]), tolerance = 1e-10)
+  it <- inflation_test(ma); expect_s3_class(it, "inflation_test")
+  mn <- iop(health ~ age + gender + married + chronic + adl + income + insurance | school + age, data = NMES1988, inflate = "middle")
+  expect_true(mn$converged); expect_false(mn$boundary); expect_false(mn$ill_conditioned)
+  expect_equal(mn$inflate, "average")
+  a <- ame(mn, vars = c("chronic", "insurance")); expect_true(all(is.finite(a$estimate)))
+})
