@@ -146,3 +146,73 @@ test_that("an emptied inflated category (hurdle-type split) is flagged and its c
   ## flat_hessian is computed for every fit
   expect_true(is.logical(mg$flat_hessian) && !mg$flat_hessian)
 })
+
+## ---- referee round 2 ----
+
+test_that("standard errors, the condition number, and split_test do not depend on covariate units", {
+  set.seed(91)
+  d <- riop(1500, beta = c(0.8, -0.5), tau = c(-0.6, 0.7), gamma = c(0.3, 1), inflate = "bottom")
+  d$x1b <- d$x1 * 1e4; d$z1b <- d$z1 * 1e-4
+  m0 <- iop(y ~ x1 + x2 | z1, d, inflate = "bottom")
+  m1 <- iop(y ~ x1b + x2 | z1b, d, inflate = "bottom")
+  expect_equal(m0$loglik, m1$loglik, tolerance = 1e-8)
+  expect_equal(unname(coef(m1)["x1b"]) * 1e4, unname(coef(m0)["x1"]), tolerance = 1e-6)
+  expect_equal(unname(coef(m1)["infl_z1b"]) * 1e-4, unname(coef(m0)["infl_z1"]), tolerance = 1e-6)
+  s0 <- summary(m0)$coefficients; s1 <- summary(m1)$coefficients
+  expect_length(m1$se_na, 0L)
+  expect_equal(unname(s1["x1b", 2]) * 1e4, unname(s0["x1", 2]), tolerance = 1e-5)
+  expect_equal(unname(s1["infl_z1b", 2]) * 1e-4, unname(s0["infl_z1", 2]), tolerance = 1e-5)
+  expect_equal(unname(s1["x2", 2]), unname(s0["x2", 2]), tolerance = 1e-5)
+  expect_equal(m0$hessian_rcond, m1$hessian_rcond, tolerance = 1e-6)
+  expect_false(m1$ill_conditioned)
+  ## robust and cluster sandwiches transform the same way
+  r0 <- iop(y ~ x1 + x2 | z1, d, inflate = "bottom", se = "robust"); r1 <- iop(y ~ x1b + x2 | z1b, d, inflate = "bottom", se = "robust")
+  expect_equal(unname(sqrt(diag(vcov(r1)))["x1b"]) * 1e4, unname(sqrt(diag(vcov(r0)))["x1"]), tolerance = 1e-5)
+  ## split_test: both information forms invariant
+  for (inf in c("opg", "hessian")) {
+    t0 <- split_test(m0, lr = FALSE, information = inf); t1 <- split_test(m1, lr = FALSE, information = inf)
+    expect_equal(t0$statistic[1], t1$statistic[1], tolerance = 1e-5)
+    expect_false(is.na(t1$statistic[1]))
+  }
+  ## plain ordered probit on bp with log GDP in thousandths
+  data(bp); bp$g1000 <- bp$loggdppc * 1000
+  a <- oprobit(violence ~ loggdppc + parliament, bp); b <- oprobit(violence ~ g1000 + parliament, bp)
+  expect_equal(unname(summary(b)$coefficients["g1000", 2]) * 1000, unname(summary(a)$coefficients["loggdppc", 2]), tolerance = 1e-6)
+})
+
+test_that("update() refuses malformed formula. arguments; estimators refuse two bars", {
+  set.seed(92)
+  d <- riop(400, beta = c(0.8, -0.5), tau = c(-0.6, 0.7), gamma = c(0.3, 1), inflate = "bottom")
+  m <- iop(y ~ x1 + x2 | z1, d, inflate = "bottom")
+  expect_error(update(m, . ~ . | . | x2, evaluate = FALSE), "at most one")
+  mo <- oprobit(y ~ x1 + x2, d)
+  expect_error(update(mo, . ~ . | z1, evaluate = FALSE), "no inflation equation")
+  expect_error(iop(y ~ x1 | z1 | x2, d, inflate = "bottom"), "at most one")
+})
+
+test_that("a quasi-separated outcome equation is flagged (Reviewer A's construction)", {
+  set.seed(93)
+  n <- 400
+  x1 <- rnorm(n); x2 <- rnorm(n)
+  y <- ifelse(x1 < -0.5, 0L, ifelse(x1 > 0.5, 2L, 1L))          # x1 classifies the extremes perfectly
+  d <- data.frame(y = y, x1 = x1, x2 = x2)
+  m <- suppressWarnings(oprobit(y ~ x1 + x2, d))
+  expect_true(m$boundary)
+  expect_true(any(grepl("outcome equation is quasi-separated", m$boundary_messages)))
+  expect_true(any(grepl("x1", m$boundary_messages)))
+  ## a legitimately strong but finite effect is not flagged
+  dg <- riop(1000, beta = c(2, -0.5), tau = c(-0.6, 0.7), gamma = c(0.3, 1), inflate = "bottom")
+  mg <- iop(y ~ x1 + x2 | z1, dg, inflate = "bottom")
+  expect_false(any(grepl("outcome equation", mg$boundary_messages)))
+})
+
+test_that("the low-level C++ entry points refuse a parameter vector of the wrong length", {
+  set.seed(94)
+  d <- riop(200, beta = c(0.8, -0.5), tau = c(-0.6, 0.7), gamma = c(0.3, 1), inflate = "bottom")
+  m <- iop(y ~ x1 + x2 | z1, d, inflate = "bottom")
+  args <- list(m$Xp, m$Xnp, m$Z, m$y, m$weights, m$offset, m$offset_inflation, m$J,
+               if (m$link == "probit") 0L else 1L, m$k, m$correlated, m$tau_incr, 1L)
+  expect_error(do.call(iop:::iord_nll_cpp, c(list(m$theta[-1]), args)), "expected")
+  expect_error(do.call(iop:::iord_grad_cpp, c(list(c(m$theta, 0)), args)), "expected")
+  expect_error(do.call(iop:::iord_scores_cpp, c(list(m$theta[-1]), args)), "expected")
+})

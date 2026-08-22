@@ -378,8 +378,16 @@ split_test <- function(object, lr = TRUE, information = c("opg", "hessian")) {
   fn_g <- .iord_fns(D, sp_g)
   S <- fn_g$scores(th_g0)
   if (anyNA(S)) stop("The score of the category-specific model could not be evaluated at the common-split estimates.")
+  ## score and information in the optimizer's scaled parameterization (every
+  ## covariate column standardized): the statistic s' I^{-1} s is invariant to
+  ## the reparameterization, but its numerical evaluation -- and the
+  ## positive-definiteness check below -- is not, and in raw units a split
+  ## covariate in dollars next to a dummy makes a perfectly regular observed
+  ## information look indefinite
+  sc <- .scale_mult(sp_g, .col_scales(D$Xp, D$w), .col_scales(D$Xnp, D$w), .col_scales(D$Z, D$w))
+  S <- sweep(S, 2L, sc, "*")
   s <- colSums(S)
-  I <- if (information == "opg") crossprod(S) else .hess_fd(fn_g$grad, th_g0)   # observed information = Hessian of the NLL
+  I <- if (information == "opg") crossprod(S) else .hess_fd(function(ts) sc * fn_g$grad(ts * sc), th_g0 / sc)   # observed information = Hessian of the NLL
   if (!all(is.finite(I))) stop("The information matrix of the category-specific model could not be evaluated at the common-split estimates.")
   lm_note <- NULL
   ## the observed information at the RESTRICTED estimates is only guaranteed

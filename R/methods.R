@@ -197,6 +197,11 @@ summary.iord <- function(object, ...) {
   ## parameters the fit itself declared undefined (a cutpoint at +/-Inf behind an
   ## emptied inflated category) are NA as well, whatever the generalized inverse says
   if (length(object$se_na)) se[names(est) %in% object$se_na] <- NA_real_
+  ## multiplier that puts each standard error on the standardized scale (times
+  ## the covariate's SD for slopes, 1 otherwise), so size notes ignore units
+  se_scale <- tryCatch(1 / .scale_mult(object$spec, .col_scales(object$Xp, object$weights),
+                                       .col_scales(object$Xnp, object$weights), .col_scales(object$Z, object$weights)),
+                       error = function(e) rep(1, length(est)))
   z <- est / se
   ctab <- cbind(Estimate = est, `Std. Error` = se, `z value` = z, `Pr(>|z|)` = 2 * stats::pnorm(-abs(z)))
   rownames(ctab) <- names(est)
@@ -221,7 +226,7 @@ summary.iord <- function(object, ...) {
                  se.type = object$se.type, n_clusters = object$n_clusters, converged = object$converged,
                  flat_hessian = isTRUE(object$flat_hessian), boundary = isTRUE(object$boundary),
                  boundary_messages = object$boundary_messages, ill_conditioned = isTRUE(object$ill_conditioned),
-                 hessian_rcond = object$hessian_rcond, se_na = object$se_na, fe_correction = object$fe_correction,
+                 hessian_rcond = object$hessian_rcond, se_na = object$se_na, se_scale = se_scale, fe_correction = object$fe_correction,
                  boot = if (!is.null(object$boot)) object$boot[c("R", "n_ok", "n_boundary", "n_nonconverged", "resample")] else NULL,
                  iterations = object$iterations),
             class = "summary.iord")
@@ -284,10 +289,10 @@ print.summary.iord <- function(x, digits = max(3L, getOption("digits") - 3L), ..
     cat("Note: the log-likelihood is nearly flat in at least one direction at the optimum (weak identification, typically an inflation equation without an exclusion restriction); the affected standard errors are large.\n")
   if (identical(x$fe_correction, "jackknife"))
     cat("Note: coefficients are split-panel-jackknife bias-corrected; the covariance is the full-sample one, which is asymptotically valid for the corrected estimator (Dhaene and Jochmans 2015).\n")
-  big <- is.finite(x$coefficients[, 2L]) & x$coefficients[, 2L] > 50
+  big <- is.finite(x$coefficients[, 2L]) & x$coefficients[, 2L] * x$se_scale > 50
   if (any(big))
     cat("Note: very large standard error(s) for ", paste(rownames(x$coefficients)[big], collapse = ", "),
-        " -- the likelihood is nearly flat in that direction (often quasi-separation in the inflation stage).\n", sep = "")
+        " (above 50 on the standardized scale) -- the likelihood is nearly flat in that direction (often quasi-separation in the inflation stage).\n", sep = "")
   invisible(x)
 }
 
@@ -611,8 +616,12 @@ update.iord <- function(object, formula., ..., evaluate = TRUE) {
   if (!missing(formula.)) {
     old <- object$formula
     op <- .split_bar(old)
+    np <- .split_bar(formula.)
+    if (np$has_bar && .split_bar(np$outcome)$has_bar)
+      stop("'formula.' may contain at most one `|` (outcome part | inflation part).")
+    if (np$has_bar && !op$has_bar)
+      stop("'formula.' has an inflation part (`| z`) but the fit has no inflation equation; refit with iop() or iol() instead of update().")
     if (op$has_bar) {
-      np <- .split_bar(formula.)
       out_new <- stats::update.formula(op$outcome, np$outcome)
       inf_new <- if (np$has_bar) stats::update.formula(op$inflation, np$inflation) else op$inflation
       new <- out_new

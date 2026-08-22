@@ -385,28 +385,36 @@
 ## (HC sandwich over observations, or over units for random-intercept fits), or
 ## cluster-robust; NULL on failure
 .iord_vcov_raw <- function(theta, fn, type, cluster = NULL, scale = NULL) {
-  H <- tryCatch(.hess_fd(fn$grad, theta), error = function(e) NULL)
-  if (is.null(H) || !all(is.finite(H))) return(NULL)
-  ## the condition number and the inverse are taken in the optimizer's scaled
-  ## parameterization (theta_s = theta / scale, every covariate column
-  ## standardized): the raw information matrix reflects the units of the
-  ## covariates, and a well-identified fit with a covariate in dollars next to
-  ## a dummy would otherwise look near-singular. H_s = S H S, H^{-1} = S H_s^{-1} S.
-  Hs <- if (is.null(scale)) H else H * tcrossprod(scale)
+  ## Everything here is computed in the optimizer's scaled parameterization
+  ## (theta_s = theta / scale, every covariate column standardized) and mapped
+  ## back at the end: the finite-difference Hessian, its condition number, the
+  ## inverse, and the sandwich. In raw units a covariate in cents next to a
+  ## dummy has a coefficient of order 1e-7 and the difference step
+  ## h * max(1, |theta|) perturbs the latent index by several units -- the
+  ## Hessian row is garbage and the variance can come out negative -- while
+  ## the raw information matrix also looks near-singular for a perfectly
+  ## identified fit. With S = diag(scale): theta = S theta_s,
+  ## grad_s = S grad, H_s = S H S, H^{-1} = S H_s^{-1} S, V = S V_s S.
+  if (is.null(scale)) scale <- rep(1, length(theta))
+  grad_s <- function(ts) scale * fn$grad(ts * scale)
+  Hs <- tryCatch(.hess_fd(grad_s, theta / scale), error = function(e) NULL)
+  if (is.null(Hs) || !all(is.finite(Hs))) return(NULL)
   rc <- tryCatch(rcond(Hs), error = function(e) NA_real_)
-  used_ginv <- FALSE
-  bread <- tryCatch(solve(Hs), error = function(e) { used_ginv <<- TRUE; MASS::ginv(Hs) })
-  if (!is.null(scale)) bread <- bread * tcrossprod(scale)
-  V <- if (type == "analytic") bread else {
+  bread_s <- tryCatch(solve(Hs), error = function(e) NULL)
+  used_ginv <- is.null(bread_s)
+  if (used_ginv) bread_s <- MASS::ginv(Hs)
+  V_s <- if (type == "analytic") bread_s else {
     S <- fn$scores(theta)
     if (anyNA(S)) return(NULL)
+    S <- sweep(S, 2L, scale, "*")                       # scores with respect to theta_s
     meat <- if (type == "cluster") {
       if (is.null(cluster)) stop("se = \"cluster\" requires 'cluster'.")
       if (length(cluster) != nrow(S)) stop("cluster length does not match the score rows.")
       crossprod(as.matrix(rowsum(S, group = cluster)))
     } else crossprod(S)
-    bread %*% meat %*% bread
+    bread_s %*% meat %*% bread_s
   }
+  V <- V_s * tcrossprod(scale)
   ## the reciprocal condition number of the information matrix and whether a
   ## generalized inverse had to be used are diagnostics of identification
   attr(V, "rcond") <- rc; attr(V, "ginv") <- used_ginv
@@ -458,6 +466,8 @@
   if (!is.null(cluster) && !se %in% c("cluster", "bootstrap")) warning("'cluster' is ignored unless se = \"cluster\" (or se = \"bootstrap\", where it defines the resampling blocks).")
   if (!is.data.frame(data)) data <- as.data.frame(data)
   parts <- .split_bar(formula)
+  if (parts$has_bar && .split_bar(parts$outcome)$has_bar)
+    stop("The formula may contain at most one `|` (outcome covariates | inflation covariates).")
   inflated <- !is.null(inflate)
   if (parts$has_bar && !inflated)
     stop("A `| z` inflation part in the formula is only used by iop() and iol().")
@@ -605,8 +615,9 @@
   qx <- qr(cbind(1, Xfull))
   if (qx$rank < ncol(Xfull) + 1L) {
     bad <- setdiff(seq_len(ncol(Xfull) + 1L), qx$pivot[seq_len(qx$rank)]) - 1L
-    stop("The outcome design matrix is rank deficient (collinear covariates, or columns that sum to a constant, ",
-         "which the cutpoints absorb): ", paste(colnames(Xfull)[bad[bad > 0L]], collapse = ", "), ".")
+    stop("The outcome design matrix is rank deficient: ", paste(colnames(Xfull)[bad[bad > 0L]], collapse = ", "),
+         " is a linear combination of the other columns (or of them and the constant the cutpoints absorb); ",
+         "drop it, or another member of the dependent set.")
   }
   np_terms <- character(0)
   if (isFALSE(parallel)) np_terms <- tl
@@ -824,11 +835,29 @@
     if (any(sep_c)) {
       boundary <- TRUE
       boundary_msg <- c(boundary_msg, if (nsplit == 1L)
-        sprintf("the inflation equation is quasi-separated: its standardized coefficients are implausibly large (max slope %.1f, intercept %.1f on the probit/logit index scale), i.e. the split acts as a step function and its maximum-likelihood estimate is not finite (or numerically unbounded); the reported split coefficients and their standard errors are not interpretable -- simplify the inflation equation or drop the near-deterministic covariate",
+        sprintf("the inflation equation is quasi-separated: its standardized coefficients are implausibly large (max slope %.1f, intercept %.1f on the probit/logit index scale), i.e. the split acts as a step function and its maximum-likelihood estimate may not be finite (or is numerically unbounded); the reported split coefficients and their standard errors are not interpretable -- simplify the inflation equation or drop the near-deterministic covariate",
                 max(scaled[!is_int, 1L], 0), abs(G_hat[is_int, 1L]))
-        else sprintf("the split equation%s for categor%s %s %s quasi-separated (standardized coefficients implausibly large; the split acts as a step function and its estimate is not finite) -- consider split = \"common\"",
+        else sprintf("the split equation%s for categor%s %s %s quasi-separated (standardized coefficients implausibly large; the split acts as a step function and its estimate may not be finite) -- consider split = \"common\"",
                      if (sum(sep_c) > 1L) "s" else "", if (sum(sep_c) > 1L) "ies" else "y",
                      paste(split_levels[sep_c], collapse = ", "), if (sum(sep_c) > 1L) "are" else "is"))
+    }
+  }
+  ## the same signature for the outcome equation: a covariate whose
+  ## standardized coefficient exceeds 10 on the latent scale classifies an
+  ## extreme category almost perfectly (unit dummies are exempt: a unit with
+  ## few observations can legitimately carry a large effect)
+  {
+    sx <- .col_scales(D$Xp, D$w); sxn <- .col_scales(D$Xnp, D$w)
+    out_pos <- c(idx$beta, idx$beta_np)
+    std_out <- c(abs(theta[idx$beta]) * sx, if (length(idx$beta_np)) abs(theta[idx$beta_np]) * rep(sxn, each = J - 1L))
+    out_names <- par_names[out_pos]
+    is_fe_col <- if (has_fe) startsWith(out_names, fe) else rep(FALSE, length(out_names))
+    big_out <- std_out > 10 & !is_fe_col
+    if (any(big_out)) {
+      boundary <- TRUE
+      boundary_msg <- c(boundary_msg, sprintf("the outcome equation is quasi-separated: %s (standardized coefficient%s %s on the latent scale) classif%s an extreme category almost perfectly; the estimate may not be finite and its standard error is unreliable",
+                                              paste(out_names[big_out], collapse = ", "), if (sum(big_out) > 1L) "s" else "",
+                                              paste(sprintf("%.1f", std_out[big_out]), collapse = ", "), if (sum(big_out) > 1L) "y" else "ies"))
     }
   }
   if (correlated && any(abs(tanh(theta[idx$rho])) > 0.985)) {
@@ -839,24 +868,13 @@
     boundary <- TRUE
     boundary_msg <- c(boundary_msg, "a random-intercept standard deviation is at zero: the data show no unit-level heterogeneity in that equation")
   }
-  ## the ordered stage can empty the inflated category: every y = k is then
-  ## attributed to the inflation process (a hurdle-type split), the adjacent
-  ## cutpoint runs to -Inf (bottom) / +Inf (top) or the bracketing cutpoints
-  ## merge (middle), and that cutpoint carries no information; the finite value
-  ## the optimizer stops at is an artifact and its standard error is undefined
+  ## fitted probabilities (the hurdle-type boundary check below needs the
+  ## ordered-stage share of the inflated category's probability mass)
   pr <- fn$probs(theta)
-  se_na_cut <- character(0)
+  ord_share <- NA_real_
   if (inflated) {
     pk_tot <- pr$prob[, k + 1L]; pk_ord <- as.numeric(pr$pk_ord)
     ord_share <- sum(w * pk_ord) / sum(w * pk_tot)
-    if (is.finite(ord_share) && ord_share < 1e-6) {
-      boundary <- TRUE
-      where <- if (k == 0L) { se_na_cut <- cutlab[1L]; sprintf("the first cutpoint %s is not identified (at -Inf) and its standard error is reported as NA", cutlab[1L]) }
-               else if (k == J - 1L) { se_na_cut <- cutlab[J - 1L]; sprintf("the last cutpoint %s is not identified (at +Inf) and its standard error is reported as NA", cutlab[J - 1L]) }
-               else sprintf("the cutpoints %s and %s coincide (a zero-width ordered-stage category)", cutlab[k], cutlab[k + 1L])
-      boundary_msg <- c(boundary_msg, sprintf("the ordered stage assigns essentially no probability to the inflated category '%s' (%.1e of its fitted probability mass): every '%s' observation is attributed to the inflation process, the fit is a hurdle-type split, and %s",
-                                              lev[k + 1L], ord_share, lev[k + 1L], where))
-    }
   }
   if (boundary) warning(model_label, ": ", paste(boundary_msg, collapse = "; "), ".")
   gmax <- max(abs(fn$grad(theta)))
@@ -893,7 +911,7 @@
       Jm <- .iord_jacobian(theta, sp)
       vn <- Jm %*% vr %*% t(Jm)
       dimnames(vn) <- list(par_names, par_names); dimnames(vr) <- list(par_names, par_names)
-      dv <- diag(vn); se_na <- union(par_names[!is.finite(dv) | dv <= 0], se_na_cut)
+      dv <- diag(vn); se_na <- par_names[!is.finite(dv) | dv <= 0]
       if (ill_cond)
         warning(sprintf("%s: the information matrix is nearly singular (reciprocal condition number %.1e%s): some parameters are not separately identified (near-collinear covariates, a near-flat split direction, or a cutpoint at the boundary); their standard errors are unreliable.",
                         model_label, h_rcond, if (isTRUE(attr(vr, "ginv"))) ", generalized inverse used" else ""))
@@ -902,14 +920,62 @@
     }
   }
   ## split-equation standard errors that are themselves degenerate are a further
-  ## signature of quasi-separation (a fit whose split index is a step function)
+  ## signature of quasi-separation (a fit whose split index is a step function);
+  ## the size test is on the standardized scale (SE times the covariate's SD),
+  ## so the units of the covariates play no role
   if (inflated && !is.null(vn)) {
     gse <- sqrt(pmax(diag(vn)[idx$gamma], 0)); gco <- abs(theta[idx$gamma])
-    degenerate_se <- any(gse > 50) || any(gse > 0 & gse < 1e-6 * pmax(gco, 1))
+    gse_std <- gse * rep(ifelse(is_int, 1, sz), each = nsplit)
+    degenerate_se <- any(gse_std > 50) || any(gse > 0 & gse < 1e-6 * pmax(gco, 1))
     if (degenerate_se && !boundary) {
       boundary <- TRUE
-      boundary_msg <- c(boundary_msg, "the inflation equation's standard errors are degenerate (above 50, or vanishing relative to coefficients in the hundreds): the split is quasi-separated and its coefficients are not interpretable -- simplify the inflation equation")
+      boundary_msg <- c(boundary_msg, "the inflation equation's standard errors are degenerate (above 50 on the standardized scale, or vanishing relative to coefficients in the hundreds): the split is quasi-separated and its coefficients are not interpretable -- simplify the inflation equation")
       warning(model_label, ": ", boundary_msg[length(boundary_msg)], ".")
+    }
+  }
+  ## the outcome-equation counterpart of the degenerate-SE signature: a
+  ## covariate whose standardized standard error exceeds 50 sits on a flat
+  ## direction (separation with a moderate coefficient, e.g. a dummy with no
+  ## observations in an extreme category); unit dummies exempt
+  if (!is.null(vn)) {
+    out_pos <- c(idx$beta, idx$beta_np)
+    if (length(out_pos)) {
+      sx <- .col_scales(D$Xp, D$w); sxn <- .col_scales(D$Xnp, D$w)
+      ose_std <- sqrt(pmax(diag(vn)[out_pos], 0)) * c(sx, if (length(idx$beta_np)) rep(sxn, each = J - 1L))
+      out_names <- par_names[out_pos]
+      is_fe_col <- if (has_fe) startsWith(out_names, fe) else rep(FALSE, length(out_names))
+      big_ose <- is.finite(ose_std) & ose_std > 50 & !is_fe_col
+      if (any(big_ose) && !any(grepl("outcome equation is quasi-separated", boundary_msg, fixed = TRUE))) {
+        boundary <- TRUE
+        boundary_msg <- c(boundary_msg, sprintf("the outcome equation is quasi-separated: the standard error%s of %s %s degenerate (above 50 on the standardized scale) -- the likelihood is flat in that direction and the estimate may not be finite",
+                                                if (sum(big_ose) > 1L) "s" else "", paste(out_names[big_ose], collapse = ", "), if (sum(big_ose) > 1L) "are" else "is"))
+        warning(model_label, ": ", boundary_msg[length(boundary_msg)], ".")
+      }
+    }
+  }
+  ## the ordered stage can empty the inflated category: every y = k is then
+  ## attributed to the inflation process (a hurdle-type split), the adjacent
+  ## cutpoint runs to -Inf (bottom) / +Inf (top) or the bracketing cutpoints
+  ## merge (middle), and that cutpoint carries no information; the finite value
+  ## the optimizer stops at is an artifact and its standard error is undefined.
+  ## Flagged when the ordered stage supplies less than 1e-6 of the inflated
+  ## category's fitted probability mass, or less than 1e-2 of it while the
+  ## adjacent cutpoint's standard error already exceeds 50 (the optimizer
+  ## stopped on its gradient tolerance before the cutpoint ran further out).
+  se_na_cut <- character(0)
+  if (inflated && is.finite(ord_share)) {
+    cut_pos <- if (k == 0L) idx$tau[1L] else if (k == J - 1L) idx$tau[J - 1L] else NA_integer_
+    cut_se <- if (!is.na(cut_pos) && !is.null(vn)) sqrt(max(diag(vn)[cut_pos], 0)) else NA_real_
+    hurdle <- ord_share < 1e-6 || (ord_share < 1e-2 && is.finite(cut_se) && cut_se > 50)
+    if (hurdle) {
+      boundary <- TRUE
+      where <- if (k == 0L) { se_na_cut <- cutlab[1L]; sprintf("the first cutpoint %s is not identified (at -Inf) and its standard error is reported as NA", cutlab[1L]) }
+               else if (k == J - 1L) { se_na_cut <- cutlab[J - 1L]; sprintf("the last cutpoint %s is not identified (at +Inf) and its standard error is reported as NA", cutlab[J - 1L]) }
+               else sprintf("the cutpoints %s and %s coincide (a zero-width ordered-stage category)", cutlab[k], cutlab[k + 1L])
+      boundary_msg <- c(boundary_msg, sprintf("the ordered stage assigns essentially no probability to the inflated category '%s' (%.1e of its fitted probability mass%s): every '%s' observation is attributed to the inflation process, the fit is a hurdle-type split, and %s",
+                                              lev[k + 1L], ord_share, if (is.finite(cut_se) && cut_se > 50) sprintf(", cutpoint standard error %.0f", cut_se) else "", lev[k + 1L], where))
+      warning(model_label, ": ", boundary_msg[length(boundary_msg)], ".")
+      se_na <- union(se_na, se_na_cut)
     }
   }
   probs <- pr$prob; colnames(probs) <- lev

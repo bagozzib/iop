@@ -128,6 +128,9 @@ print.parallel_test <- function(x, digits = 3, ...) {
 #' Average (over the estimation data) effect of each covariate on every
 #' category probability and, for inflated models, on the probability of the
 #' ordered regime (one per split equation under a category-specific split).
+#' `ame()` has no profile mode by design -- it always averages over the
+#' estimation data (or over `newdata`); for the effect at a covariate profile
+#' use [first_difference()] with `at =`.
 #' Numeric covariates get a derivative (central difference
 #' averaged over observations); 0/1 covariates get the discrete change 0 -> 1;
 #' factors get each level against the base level. By default a covariate is

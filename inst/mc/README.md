@@ -39,3 +39,16 @@ reserves `fe` for long ones.
 * Dropping units without identifying variation does not bias anything: the
   Mundlak estimator on the FE-retained sample (88 percent of observations at
   T = 4) is unbiased (-0.2 percent).
+
+# Monte Carlo: size of `split_test()` under a common split
+
+`split_test_size.R` draws 120 data sets from a common-split ZiOP (n = 1500,
+J = 3, `beta = (0.8, -0.5)`, `tau = (-0.6, 0.7)`, `gamma = (0.3, 1)` on
+`(1, z1)`, seeds `1000 + r`), fits the common-split model, and records the
+Lagrange-multiplier statistic of `split_test()` with the outer-product (OPG,
+the default) and observed-information (Hessian) forms and the likelihood-ratio
+statistic from the category-specific refit (2 restrictions). It writes
+`split_test_size_results.csv` (one row per replication) and prints the
+rejection rates at the 10, 5, and 1 percent levels and the quantiles of the
+LM/LR ratios; `split_test_size.log` is the output of the run reported in the
+documentation. About six minutes.

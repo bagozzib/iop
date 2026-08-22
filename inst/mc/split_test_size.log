@@ -1,0 +1,14 @@
+rep 20/120  elapsed 46s
+rep 40/120  elapsed 94s
+rep 60/120  elapsed 145s
+rep 80/120  elapsed 187s
+rep 100/120  elapsed 227s
+rep 120/120  elapsed 268s
+
+replications used: 120 of 120
+nominal 0.10: LM_opg 0.075  LM_hess 0.083  LR 0.075
+nominal 0.05: LM_opg 0.042  LM_hess 0.042  LR 0.042
+nominal 0.01: LM_opg 0.008  LM_hess 0.008  LR 0.008
+mean statistics (df = 2, expected 2): 2.007 1.972 1.926 
+LM_opg / LR quantiles (10, 50, 90%): 0.87 1.05 1.23 
+LM_hess / LR quantiles (10, 50, 90%): 0.98 1.01 1.07 

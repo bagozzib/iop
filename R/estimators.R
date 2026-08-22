@@ -304,17 +304,21 @@ ologit <- function(formula, data, parallel = TRUE, re = NULL, nAGQ = 15, fe = NU
 #' split); (ii) a split equation is quasi-separated: a standardized split
 #' slope (coefficient times the covariate's SD) above 10 or a split intercept
 #' above 40 in absolute value, i.e. the split acts as a step function and its
-#' maximum-likelihood estimate is not finite (legitimately sharp splits in the
-#' package's applications stay below 6 and 21), or a split standard error
-#' above 50 or below 1e-6 times its coefficient; (iii) `rho` beyond 0.985 in
-#' absolute value; (iv) a random-intercept SD below 1e-3; (v) the ordered
-#' stage supplies less than 1e-6 of the inflated category's fitted
-#' probability mass -- the inflation process absorbs every observation in
-#' that category (a hurdle-type split), so the adjacent cutpoint is at
-#' \eqn{-\infty} (bottom) or \eqn{+\infty} (top), or the two cutpoints
-#' bracketing a middle category coincide; the finite value the optimizer
-#' stops at is an artifact and that cutpoint's standard error is reported
-#' as `NA`. `object$converged`
+#' maximum-likelihood estimate may not be finite (legitimately sharp splits in
+#' the package's applications stay below 6 and 21), or a split standard error
+#' above 50 on the standardized scale or below 1e-6 times its coefficient;
+#' the same signatures (standardized coefficient above 10, or standardized
+#' standard error above 50) flag a quasi-separated outcome equation, unit
+#' dummies excepted; (iii) `rho` beyond
+#' 0.985 in absolute value; (iv) a random-intercept SD below 1e-3; (v) the
+#' ordered stage supplies less than 1e-6 of the inflated category's fitted
+#' probability mass, or less than 1e-2 of it while the adjacent cutpoint's
+#' standard error exceeds 50 -- the inflation process absorbs every
+#' observation in that category (a hurdle-type split), so the adjacent
+#' cutpoint is at \eqn{-\infty} (bottom) or \eqn{+\infty} (top), or the
+#' two cutpoints bracketing a middle category coincide; the finite value the
+#' optimizer stops at is an artifact and that cutpoint's standard error is
+#' reported as `NA`. `object$converged`
 #' is `FALSE` when the Newton decrement at the optimum exceeds 1e-6 and the
 #' gradient (per observation) exceeds 1e-6 or the Hessian is indefinite;
 #' `object$flat_hessian` marks a converged optimum with a near-flat direction
@@ -325,7 +329,9 @@ ologit <- function(formula, data, parallel = TRUE, re = NULL, nAGQ = 15, fe = NU
 #' condition number below 1e-12 (near-collinear covariates or a near-flat
 #' split), computed in the optimizer's scaled parameterization -- every
 #' covariate column standardized -- so that the units of the covariates do not
-#' affect it; `object$se_na` lists parameters whose delta-method variance is not
+#' affect it (the Hessian itself is differenced in that parameterization, so
+#' the standard errors, like the condition number, are invariant to a change
+#' of units); `object$se_na` lists parameters whose delta-method variance is not
 #' positive (reported as `NA`, never as 0). These thresholds are fixed by
 #' design (they are not tuning parameters) and were chosen from the package's
 #' applications and stress tests so that every legitimate fit in them passes
