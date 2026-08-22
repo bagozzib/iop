@@ -121,7 +121,7 @@ m_tiopc <- iop(f, data = pta, inflate = "top", correlated = TRUE)
 #> The inflation equation contains no covariate that is excluded from the outcome equation; the split is then identified by functional form alone. An exclusion restriction is advisable.
 c(rho = coef(m_tiopc)["rho"], confint(m_tiopc, parm = "rho"))
 #>     rho.rho                         
-#> -0.01486501 -0.92973330  0.92558838
+#> -0.01486497 -0.92973338  0.92558847
 lr_test(m_tiop, m_tiopc)
 #> Likelihood-ratio test
 #>   LR = 0.0003 on 1 df, p = 0.9861
@@ -169,7 +169,7 @@ m_category <- iop(f_bp, data = bp, inflate = "bottom", split = "category")
 #> Warning in .iord_fit(formula, data, link = "probit", inflate = inflate, : iop:
 #> the split equation for category civil war is quasi-separated (standardized
 #> coefficients implausibly large; the split acts as a step function and its
-#> estimate is not finite) -- consider split = "common".
+#> estimate may not be finite) -- consider split = "common".
 compare_models(common = m_common, category = m_category)
 #>      model
 #> 1   common
@@ -205,7 +205,7 @@ m_category
 #> parliament     -0.9057    3.1979
 #> 
 #> logLik: -1357.39   N: 1984 
-#> WARNING: boundary fit -- the split equation for category civil war is quasi-separated (standardized coefficients implausibly large; the split acts as a step function and its estimate is not finite) -- consider split = "common".
+#> WARNING: boundary fit -- the split equation for category civil war is quasi-separated (standardized coefficients implausibly large; the split acts as a step function and its estimate may not be finite) -- consider split = "common".
 ```
 
 Both tests reject the common split decisively. The LM is a *local* test
@@ -297,7 +297,7 @@ m_ziop <- iop(violence ~ loggdppc + parliament + disaster + major_oil + major_pr
               data = bp, inflate = "bottom")
 sort(round(m_ziop$start_logliks, 2), decreasing = TRUE)
 #> [1] -1384.26 -1384.26 -1390.35 -1390.35 -1390.35 -1390.38 -1390.39 -1401.75
-#> [9] -1412.92
+#> [9] -1412.93
 ```
 
 Several starts reach a local optimum near -1390; the reported fit is the
@@ -347,10 +347,14 @@ the hundreds or, once the curvature collapses, numerically zero). The
 flag catches this graded case too, by the size of the standardized split
 coefficients (slope above 10, intercept above 40; the sharpest
 legitimate splits in the package’s applications reach 6 and 21) and by
-degenerate split standard errors, and the remedy is a simpler inflation
-equation. The same `$boundary` flag marks a correlation estimate at
-$`|\rho| > 0.985`$ – report the uncorrelated fit – and a
-random-intercept standard deviation at zero – there is no unit
+degenerate split standard errors (above 50 on the standardized scale),
+and the remedy is a simpler inflation equation. The same signatures
+(standardized coefficient above 10, standardized standard error above
+50) are applied to the outcome equation, where a covariate that
+classifies an extreme category almost perfectly has the same non-finite
+estimate (unit dummies are exempt). The same `$boundary` flag marks a
+correlation estimate at $`|\rho| > 0.985`$ – report the uncorrelated fit
+– and a random-intercept standard deviation at zero – there is no unit
 heterogeneity in that equation.
 
 A third boundary belongs to the cutpoints rather than the split. The
@@ -364,24 +368,29 @@ cutpoint the optimizer stops at is an artifact of the stopping rule, and
 a generalized inverse would hand it a reassuring standard error. The
 flag fires when the ordered stage supplies less than 1e-6 of the
 inflated category’s fitted probability mass (`predict(type = "zeros")`
-shows the two components), names the cutpoint, and reports its standard
-error as `NA`; the other parameters are unaffected. Our stress battery
-found this case on data with no genuine inflation (a top-inflated fit to
-`AER::BankWages`, where every manager is attributed to the split), which
-is the situation in which it should be expected.
+shows the two components), or less than 1e-2 of it while the adjacent
+cutpoint’s standard error already exceeds 50 (the optimizer stopped on
+its gradient tolerance before the cutpoint ran further out); it names
+the cutpoint and reports its standard error as `NA`; the other
+parameters are unaffected. Our stress battery found this case on data
+with no genuine inflation (a top-inflated fit to `AER::BankWages`, where
+every manager is attributed to the split), which is the situation in
+which it should be expected.
 
 Two further fields complete the picture and are printed by
 [`summary()`](https://rdrr.io/r/base/summary.html): `$ill_conditioned`
 (the information matrix has reciprocal condition number below 1e-12 in
 the optimizer’s scaled parameterization, with every covariate column
-standardized so that the units of the covariates play no role:
-near-collinear covariates or a near-flat split direction; those standard
-errors are unreliable) and `$flat_hessian` (a converged optimum with a
-near-flat direction: weak identification, typically an inflation
-equation without an exclusion restriction). A delta-method variance that
-is not positive at such an optimum is reported as an `NA` standard
-error, never as zero. All of these thresholds are fixed by design and
-listed in [`?iop`](https://bagozzib.github.io/iop/reference/inflated.md)
+standardized so that the units of the covariates play no role – the
+Hessian is differenced in that parameterization too, so the standard
+errors are likewise invariant to a change of units: near-collinear
+covariates or a near-flat split direction; those standard errors are
+unreliable) and `$flat_hessian` (a converged optimum with a near-flat
+direction: weak identification, typically an inflation equation without
+an exclusion restriction). A delta-method variance that is not positive
+at such an optimum is reported as an `NA` standard error, never as zero.
+All of these thresholds are fixed by design and listed in
+[`?iop`](https://bagozzib.github.io/iop/reference/inflated.md)
 (“Diagnostics and fixed thresholds”); they were set so that every
 legitimate fit in the package’s applications and stress tests passes and
 every constructed boundary case is caught.

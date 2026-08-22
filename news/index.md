@@ -27,6 +27,43 @@ models, on one engine with one set of methods.
   quasi-Newton optimization with an exact-Hessian Newton polish, and one
   S3 class (`"iord"`) for every method.
 
+### Referee round 2 (2026-08-22)
+
+- Standard errors, the condition number, and
+  [`split_test()`](https://bagozzib.github.io/iop/reference/split_test.md)’s
+  score and information (both forms) are now all computed in the
+  optimizer’s scaled parameterization (every covariate column
+  standardized) and mapped back, so none of them depends on the units of
+  the covariates. Previously the Hessian was differenced in raw
+  parameter units: a covariate in cents next to a dummy could return a
+  negative delta-method variance (an `NA` standard error) for a
+  perfectly identified fit, and `split_test(information = "hessian")`
+  could report “not positive definite” on a well-behaved null fit with a
+  split covariate in dollars. Regression tests fit the same model at two
+  covariate scales.
+- The hurdle-type boundary flag (ordered stage empties the inflated
+  category) also fires when the ordered-stage share is below 1e-2 and
+  the adjacent cutpoint’s standard error already exceeds 50, so a fit
+  the optimizer stopped just short of the boundary is named rather than
+  left to the generic large-standard-error note; the degenerate-split-SE
+  and large-SE notes are on the standardized scale.
+- The quasi-separation signatures (standardized coefficient above 10, or
+  standardized standard error above 50) are also applied to the outcome
+  equation of every model (unit dummies exempt).
+- [`update()`](https://rdrr.io/r/stats/update.html) refuses a `formula.`
+  with more than one `|`, and a two-part `formula.` on a fit without an
+  inflation equation, with a clear message; the estimators refuse
+  formulas with more than one `|`.
+- The size simulation behind the
+  [`split_test()`](https://bagozzib.github.io/iop/reference/split_test.md)
+  documentation (`inst/mc/split_test_size.R`, with its per-replication
+  results; the log is kept in the repository) ships with the package;
+  the rank-deficiency message names the dependent column and says so;
+  the quasi-separation message says the estimate “may not be finite”.
+- Tests for the low-level C++ guards (wrong-length parameter vector);
+  [`ame()`](https://bagozzib.github.io/iop/reference/ame.md) documents
+  that it has no profile mode by design.
+
 ### Referee round 1 (2026-08-22)
 
 - [`ame()`](https://bagozzib.github.io/iop/reference/ame.md) and
