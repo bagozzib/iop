@@ -11,6 +11,7 @@
     "posterior", "link", "link_inflation"),
   offset = NULL,
   offset_inflation = NULL,
+  se.fit = FALSE,
   ...
 )
 }
@@ -49,10 +50,14 @@ with one column per cutpoint when any term is non-parallel);
 in \code{newdata} or numeric vectors); the fitted offsets are used when
 \code{newdata} is \code{NULL}.}
 
+\item{se.fit}{If \code{TRUE} (probability types only), also return delta-method
+standard errors: a list with \code{fit} and \code{se.fit} of the same shape.}
+
 \item{...}{Unused.}
 }
 \value{
-A numeric vector, matrix, or factor as described under \code{type}.
+A numeric vector, matrix, or factor as described under \code{type}; with
+\code{se.fit = TRUE}, a list \code{fit} / \code{se.fit}.
 }
 \description{
 Predictions from an ordered / inflated ordered fit

@@ -350,9 +350,40 @@
 .iord_fit <- function(formula, data, link = c("probit", "logit"), inflate = NULL, correlated = FALSE,
                       parallel = TRUE, weights = NULL, offset = NULL, offset_inflation = NULL,
                       re = NULL, re_inflation = FALSE, nAGQ = 15L, fe = NULL, fe_inflation = FALSE,
+                      fe_correction = c("none", "jackknife"), time = NULL,
                       se = c("analytic", "robust", "cluster", "none"), cluster = NULL,
                       start = NULL, maxit = 1000, reltol = 1e-10, model_label, call, se_missing = FALSE) {
-  link <- match.arg(link); se <- match.arg(se)
+  link <- match.arg(link); se <- match.arg(se); fe_correction <- match.arg(fe_correction)
+  ## automatic relaxation of the parallel-regression assumption
+  if (identical(parallel, "auto"))
+    return(.iord_autofit(alpha = 0.05, se = se, cluster = cluster, se_missing = se_missing,
+                         formula = formula, data = data, link = link, inflate = inflate, correlated = correlated,
+                         weights = weights, offset = offset, offset_inflation = offset_inflation, re = re,
+                         re_inflation = re_inflation, nAGQ = nAGQ, fe = fe, fe_inflation = fe_inflation,
+                         fe_correction = fe_correction, time = time, start = start, maxit = maxit, reltol = reltol,
+                         model_label = model_label, call = call))
+  ## split-panel jackknife: fit the full panel, then the two half-panels, and
+  ## bias-correct the common parameters (unit dummies are nuisance parameters)
+  if (fe_correction == "jackknife") {
+    if (is.null(fe)) stop("fe_correction = \"jackknife\" requires 'fe'.")
+    full <- .iord_fit(formula, data, link, inflate, correlated, parallel, weights, offset, offset_inflation,
+                      re, re_inflation, nAGQ, fe, fe_inflation, "none", time, se, cluster, start, maxit, reltol,
+                      model_label, call, se_missing)
+    if (!is.null(time) && !time %in% names(data)) stop("'time' must be a column in 'data'.")
+    if (!is.null(time)) full$data[[time]] <- data[[time]][match(rownames(full$data), rownames(data))]
+    jk <- .iord_jackknife(full, time = time)
+    full$coefficients_uncorrected <- full$coefficients
+    full$coefficients <- jk$coefficients
+    full$theta <- .iord_raw_from_natural(jk$coefficients, full$theta, full$spec)
+    full$fe_correction <- "jackknife"; full$jackknife <- jk
+    fn <- .iord_fns(.iord_design_of(full), full$spec)
+    pr <- fn$probs(full$theta)
+    probs <- pr$prob; colnames(probs) <- full$levels
+    full$fitted.values <- probs; full$regime <- as.numeric(pr$q); full$cutpoints <- setNames(pr$tau, full$spec$cutlab)
+    full$loglik_corrected_params <- -fn$nll(full$theta)
+    if (full$correlated) full$rho <- unname(full$coefficients[full$idx$rho])
+    return(full)
+  }
   if (!is.null(cluster) && se_missing) se <- "cluster"          # uniform cluster semantics
   if (!is.null(cluster) && se != "cluster") warning("'cluster' is ignored unless se = \"cluster\".")
   if (!is.data.frame(data)) data <- as.data.frame(data)
@@ -666,7 +697,10 @@
     xlevels = { xl <- c(.iord_xlevels(mfx), if (inflated) .iord_xlevels(mfz)); if (length(xl)) xl[!duplicated(names(xl))] else NULL },
     contrasts = attr(Xfull, "contrasts"),
     contrasts_z = if (inflated) attr(Z, "contrasts") else NULL,
-    formula = formula, data = data[match(rownames(mf), rownames(data)), intersect(vars, names(data)), drop = FALSE],
+    formula = formula,
+    data = data[match(rownames(mf), rownames(data)), intersect(unique(c(vars, if (has_re) re, if (has_fe) fe)), names(data)), drop = FALSE],
+    parallel_spec = if (inherits(parallel, "formula")) parallel else parallel,
+    fe_correction = "none",
     se.type = se, cluster = clid, clustered = !is.null(clid),
     n_clusters = if (!is.null(clid)) length(unique(clid)) else NA_integer_,
     converged = best$convergence == 0, iterations = unname(best$counts[1L]), max_grad = gmax,

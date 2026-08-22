@@ -50,8 +50,12 @@
 #'   numeric/integer vector (sorted unique values define the order).
 #' @param data A data frame.
 #' @param parallel `TRUE` (default; all effects parallel), `FALSE` (all
-#'   effects category-specific), or a one-sided formula naming the terms that
-#'   are held parallel, e.g. `parallel = ~ . - x2`.
+#'   effects category-specific), a one-sided formula naming the terms that
+#'   are held parallel, e.g. `parallel = ~ . - x2`, or `"auto"`: starting from
+#'   the all-parallel fit, relax the term whose parallel restriction has the
+#'   smallest likelihood-ratio p-value while that p-value is below 0.05 (a
+#'   forward version of Stata's `gologit2, autofit`; the steps are stored in
+#'   `object$autofit`). See also [parallel_test()].
 #' @param re Optional column name in `data` identifying units that receive a
 #'   random intercept in the outcome equation.
 #' @param fe Optional column name in `data` identifying units that receive a
@@ -70,6 +74,17 @@
 #'   `fe =` for long ones.
 #' @param nAGQ Number of adaptive Gauss--Hermite quadrature nodes per random
 #'   intercept (default 15).
+#' @param fe_correction With `fe`, `"jackknife"` applies the split-panel
+#'   jackknife of Dhaene and Jochmans (2015): the model is refit on the two
+#'   half-panels of every unit (first and second half of the observations
+#'   ordered by `time`, or by row order if `time` is missing) and the common
+#'   parameters are bias-corrected as `2 * full - (half1 + half2) / 2`,
+#'   removing the leading incidental-parameters bias; the uncorrected
+#'   estimates are kept in `object$coefficients_uncorrected` and the
+#'   full-sample covariance is reported. Units with a single observation do
+#'   not enter the half-panels.
+#' @param time Optional column name ordering the observations within units
+#'   (used by `fe_correction = "jackknife"`).
 #' @param weights Optional prior (survey/frequency) weights: a column name in
 #'   `data` or a numeric vector aligned to its rows.
 #' @param offset Optional offset on the latent scale of the outcome equation: a
@@ -107,6 +122,9 @@
 #' Greene, W. (2004). The behaviour of the maximum likelihood estimator of
 #' limited dependent variable models in the presence of fixed effects.
 #' \emph{Econometrics Journal}, 7, 98-119.
+#'
+#' Dhaene, G. and Jochmans, K. (2015). Split-panel jackknife estimation of
+#' fixed-effect models. \emph{Review of Economic Studies}, 82, 991-1030.
 #' @examples
 #' set.seed(1)
 #' n <- 500; x <- rnorm(n); z <- rbinom(n, 1, 0.5)
@@ -122,22 +140,26 @@
 #'   [mundlak()], [ranef()]
 #' @name ordered
 #' @export
-oprobit <- function(formula, data, parallel = TRUE, re = NULL, nAGQ = 15, fe = NULL, weights = NULL, offset = NULL,
+oprobit <- function(formula, data, parallel = TRUE, re = NULL, nAGQ = 15, fe = NULL, fe_correction = c("none", "jackknife"), time = NULL,
+                    weights = NULL, offset = NULL,
                     se = c("analytic", "robust", "cluster", "none"), cluster = NULL,
                     start = NULL, maxit = 1000, reltol = 1e-10) {
   .iord_fit(formula, data, link = "probit", inflate = NULL, correlated = FALSE, parallel = parallel,
-            weights = weights, offset = offset, re = re, nAGQ = nAGQ, fe = fe, se = match.arg(se), cluster = cluster,
+            weights = weights, offset = offset, re = re, nAGQ = nAGQ, fe = fe, fe_correction = match.arg(fe_correction), time = time,
+            se = match.arg(se), cluster = cluster,
             start = start, maxit = maxit, reltol = reltol, model_label = "oprobit", call = match.call(),
             se_missing = missing(se))
 }
 
 #' @rdname ordered
 #' @export
-ologit <- function(formula, data, parallel = TRUE, re = NULL, nAGQ = 15, fe = NULL, weights = NULL, offset = NULL,
+ologit <- function(formula, data, parallel = TRUE, re = NULL, nAGQ = 15, fe = NULL, fe_correction = c("none", "jackknife"), time = NULL,
+                   weights = NULL, offset = NULL,
                    se = c("analytic", "robust", "cluster", "none"), cluster = NULL,
                    start = NULL, maxit = 1000, reltol = 1e-10) {
   .iord_fit(formula, data, link = "logit", inflate = NULL, correlated = FALSE, parallel = parallel,
-            weights = weights, offset = offset, re = re, nAGQ = nAGQ, fe = fe, se = match.arg(se), cluster = cluster,
+            weights = weights, offset = offset, re = re, nAGQ = nAGQ, fe = fe, fe_correction = match.arg(fe_correction), time = time,
+            se = match.arg(se), cluster = cluster,
             start = start, maxit = maxit, reltol = reltol, model_label = "ologit", call = match.call(),
             se_missing = missing(se))
 }
@@ -275,13 +297,15 @@ ologit <- function(formula, data, parallel = TRUE, re = NULL, nAGQ = 15, fe = NU
 #' @name inflated
 #' @export
 iop <- function(formula, data, inflate, correlated = FALSE, parallel = TRUE, re = NULL, re_inflation = FALSE,
-                nAGQ = 15, fe = NULL, fe_inflation = FALSE, weights = NULL, offset = NULL, offset_inflation = NULL,
+                nAGQ = 15, fe = NULL, fe_inflation = FALSE, fe_correction = c("none", "jackknife"), time = NULL,
+                weights = NULL, offset = NULL, offset_inflation = NULL,
                 se = c("analytic", "robust", "cluster", "none"), cluster = NULL,
                 start = NULL, maxit = 1000, reltol = 1e-10) {
   if (missing(inflate)) stop("'inflate' is required: \"bottom\", \"middle\", \"top\", or a response category.")
   .iord_fit(formula, data, link = "probit", inflate = inflate, correlated = correlated, parallel = parallel,
             weights = weights, offset = offset, offset_inflation = offset_inflation,
-            re = re, re_inflation = re_inflation, nAGQ = nAGQ, fe = fe, fe_inflation = fe_inflation, se = match.arg(se),
+            re = re, re_inflation = re_inflation, nAGQ = nAGQ, fe = fe, fe_inflation = fe_inflation,
+            fe_correction = match.arg(fe_correction), time = time, se = match.arg(se),
             cluster = cluster, start = start, maxit = maxit, reltol = reltol, model_label = "iop",
             call = match.call(), se_missing = missing(se))
 }
@@ -289,13 +313,15 @@ iop <- function(formula, data, inflate, correlated = FALSE, parallel = TRUE, re 
 #' @rdname inflated
 #' @export
 iol <- function(formula, data, inflate, parallel = TRUE, re = NULL, re_inflation = FALSE, nAGQ = 15,
-                fe = NULL, fe_inflation = FALSE, weights = NULL, offset = NULL, offset_inflation = NULL,
+                fe = NULL, fe_inflation = FALSE, fe_correction = c("none", "jackknife"), time = NULL,
+                weights = NULL, offset = NULL, offset_inflation = NULL,
                 se = c("analytic", "robust", "cluster", "none"), cluster = NULL,
                 start = NULL, maxit = 1000, reltol = 1e-10) {
   if (missing(inflate)) stop("'inflate' is required: \"bottom\", \"middle\", \"top\", or a response category.")
   .iord_fit(formula, data, link = "logit", inflate = inflate, correlated = FALSE, parallel = parallel,
             weights = weights, offset = offset, offset_inflation = offset_inflation,
-            re = re, re_inflation = re_inflation, nAGQ = nAGQ, fe = fe, fe_inflation = fe_inflation, se = match.arg(se),
+            re = re, re_inflation = re_inflation, nAGQ = nAGQ, fe = fe, fe_inflation = fe_inflation,
+            fe_correction = match.arg(fe_correction), time = time, se = match.arg(se),
             cluster = cluster, start = start, maxit = maxit, reltol = reltol, model_label = "iol",
             call = match.call(), se_missing = missing(se))
 }

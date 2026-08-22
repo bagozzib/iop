@@ -31,6 +31,18 @@ one engine with one set of methods.
 
 ## Quantities of interest and diagnostics
 
+* `ame()`: average marginal effects (derivatives for continuous covariates,
+  discrete changes for 0/1 covariates and factor levels) on every category
+  and on the regime probability, with delta-method intervals; `plot()`
+  methods for `ame()` and `first_difference()` tables.
+* `predict(se.fit = TRUE)`: delta-method standard errors for predicted
+  probabilities.
+* `parallel_test()`: likelihood-ratio tests of the parallel-regression
+  assumption term by term and jointly; `parallel = "auto"` relaxes terms
+  automatically (forward `autofit`).
+* `fe_correction = "jackknife"`: split-panel jackknife bias correction of
+  the common parameters in fixed-effects fits (Dhaene and Jochmans 2015).
+
 * `predict()` types: category probabilities, modal class, ordered-stage
   probabilities, regime and inflation probabilities, posterior probability of
   being an inflated case, linear predictors.

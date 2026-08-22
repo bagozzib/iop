@@ -344,15 +344,33 @@ confint.iord <- function(object, parm, level = 0.95, ...) {
 #' @param offset,offset_inflation Optional offsets for `newdata` (column names
 #'   in `newdata` or numeric vectors); the fitted offsets are used when
 #'   `newdata` is `NULL`.
+#' @param se.fit If `TRUE` (probability types only), also return delta-method
+#'   standard errors: a list with `fit` and `se.fit` of the same shape.
 #' @param ... Unused.
-#' @return A numeric vector, matrix, or factor as described under `type`.
+#' @return A numeric vector, matrix, or factor as described under `type`; with
+#'   `se.fit = TRUE`, a list `fit` / `se.fit`.
 #' @method predict iord
 #' @export
 predict.iord <- function(object, newdata = NULL,
                          type = c("prob", "prob_conditional", "class", "prob_outcome", "regime", "inflated", "posterior",
                                   "link", "link_inflation"),
-                         offset = NULL, offset_inflation = NULL, ...) {
+                         offset = NULL, offset_inflation = NULL, se.fit = FALSE, ...) {
   type <- match.arg(type)
+  if (isTRUE(se.fit)) {
+    if (!type %in% c("prob", "prob_conditional", "prob_outcome", "regime", "inflated"))
+      stop("se.fit is available for the probability types only.")
+    if (is.null(object$vcov_raw)) stop("No covariance available; refit with se != \"none\".")
+    D <- if (is.null(newdata)) list(Xp = object$Xp, Xnp = object$Xnp, Z = object$Z, offx = object$offset, offz = object$offset_inflation)
+         else .iord_newdesign(object, newdata, offset, offset_inflation)
+    pick <- function(pr) switch(type, prob = pr$prob, prob_conditional = pr$cprob, prob_outcome = pr$prob_out,
+                                regime = as.numeric(pr$q), inflated = 1 - as.numeric(pr$q))
+    f <- function(th) as.vector(pick(.iord_probs_design(object, th, D)))
+    est <- pick(.iord_probs_design(object, object$theta, D))
+    G <- numDeriv::jacobian(f, object$theta)
+    se <- sqrt(pmax(rowSums((G %*% object$vcov_raw) * G), 0))
+    se <- if (is.matrix(est)) matrix(se, nrow(est), ncol(est), dimnames = dimnames(est)) else se
+    return(list(fit = est, se.fit = se))
+  }
   pr <- .iord_probs(object, newdata = newdata, offset = offset, offset_inflation = offset_inflation)
   switch(type,
     prob = pr$prob,

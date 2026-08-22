@@ -17,6 +17,8 @@ iop(
   nAGQ = 15,
   fe = NULL,
   fe_inflation = FALSE,
+  fe_correction = c("none", "jackknife"),
+  time = NULL,
   weights = NULL,
   offset = NULL,
   offset_inflation = NULL,
@@ -37,6 +39,8 @@ iol(
   nAGQ = 15,
   fe = NULL,
   fe_inflation = FALSE,
+  fe_correction = c("none", "jackknife"),
+  time = NULL,
   weights = NULL,
   offset = NULL,
   offset_inflation = NULL,
@@ -62,8 +66,12 @@ label or, for a numeric response, a value).}
 the inflation- and outcome-equation errors.}
 
 \item{parallel}{\code{TRUE} (default; all effects parallel), \code{FALSE} (all
-effects category-specific), or a one-sided formula naming the terms that
-are held parallel, e.g. \code{parallel = ~ . - x2}.}
+effects category-specific), a one-sided formula naming the terms that
+are held parallel, e.g. \code{parallel = ~ . - x2}, or \code{"auto"}: starting from
+the all-parallel fit, relax the term whose parallel restriction has the
+smallest likelihood-ratio p-value while that p-value is below 0.05 (a
+forward version of Stata's \verb{gologit2, autofit}; the steps are stored in
+\code{object$autofit}). See also \code{\link[=parallel_test]{parallel_test()}}.}
 
 \item{re}{Optional column name in \code{data} identifying units that receive a
 random intercept in the outcome equation.}
@@ -90,6 +98,19 @@ throughout when pooled, and within 0.3 percent at every T with the
 
 \item{fe_inflation}{Logical: with \code{fe}, also give the inflation equation unit
 dummies; units never or always in the inflated category are then dropped.}
+
+\item{fe_correction}{With \code{fe}, \code{"jackknife"} applies the split-panel
+jackknife of Dhaene and Jochmans (2015): the model is refit on the two
+half-panels of every unit (first and second half of the observations
+ordered by \code{time}, or by row order if \code{time} is missing) and the common
+parameters are bias-corrected as \code{2 * full - (half1 + half2) / 2},
+removing the leading incidental-parameters bias; the uncorrected
+estimates are kept in \code{object$coefficients_uncorrected} and the
+full-sample covariance is reported. Units with a single observation do
+not enter the half-panels.}
+
+\item{time}{Optional column name ordering the observations within units
+(used by \code{fe_correction = "jackknife"}).}
 
 \item{weights}{Optional prior (survey/frequency) weights: a column name in
 \code{data} or a numeric vector aligned to its rows.}

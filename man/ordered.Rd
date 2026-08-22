@@ -13,6 +13,8 @@ oprobit(
   re = NULL,
   nAGQ = 15,
   fe = NULL,
+  fe_correction = c("none", "jackknife"),
+  time = NULL,
   weights = NULL,
   offset = NULL,
   se = c("analytic", "robust", "cluster", "none"),
@@ -29,6 +31,8 @@ ologit(
   re = NULL,
   nAGQ = 15,
   fe = NULL,
+  fe_correction = c("none", "jackknife"),
+  time = NULL,
   weights = NULL,
   offset = NULL,
   se = c("analytic", "robust", "cluster", "none"),
@@ -46,8 +50,12 @@ numeric/integer vector (sorted unique values define the order).}
 \item{data}{A data frame.}
 
 \item{parallel}{\code{TRUE} (default; all effects parallel), \code{FALSE} (all
-effects category-specific), or a one-sided formula naming the terms that
-are held parallel, e.g. \code{parallel = ~ . - x2}.}
+effects category-specific), a one-sided formula naming the terms that
+are held parallel, e.g. \code{parallel = ~ . - x2}, or \code{"auto"}: starting from
+the all-parallel fit, relax the term whose parallel restriction has the
+smallest likelihood-ratio p-value while that p-value is below 0.05 (a
+forward version of Stata's \verb{gologit2, autofit}; the steps are stored in
+\code{object$autofit}). See also \code{\link[=parallel_test]{parallel_test()}}.}
 
 \item{re}{Optional column name in \code{data} identifying units that receive a
 random intercept in the outcome equation.}
@@ -68,6 +76,19 @@ dummies, +21 / +11 / +6 / +3 percent with a random intercept, +12 percent
 throughout when pooled, and within 0.3 percent at every T with the
 \code{\link[=mundlak]{mundlak()}} device -- the recommended route for short panels; reserve
 \verb{fe =} for long ones.}
+
+\item{fe_correction}{With \code{fe}, \code{"jackknife"} applies the split-panel
+jackknife of Dhaene and Jochmans (2015): the model is refit on the two
+half-panels of every unit (first and second half of the observations
+ordered by \code{time}, or by row order if \code{time} is missing) and the common
+parameters are bias-corrected as \code{2 * full - (half1 + half2) / 2},
+removing the leading incidental-parameters bias; the uncorrected
+estimates are kept in \code{object$coefficients_uncorrected} and the
+full-sample covariance is reported. Units with a single observation do
+not enter the half-panels.}
+
+\item{time}{Optional column name ordering the observations within units
+(used by \code{fe_correction = "jackknife"}).}
 
 \item{weights}{Optional prior (survey/frequency) weights: a column name in
 \code{data} or a numeric vector aligned to its rows.}
@@ -165,6 +186,9 @@ models for ordinal dependent variables. \emph{Stata Journal}, 6, 58-82.
 Greene, W. (2004). The behaviour of the maximum likelihood estimator of
 limited dependent variable models in the presence of fixed effects.
 \emph{Econometrics Journal}, 7, 98-119.
+
+Dhaene, G. and Jochmans, K. (2015). Split-panel jackknife estimation of
+fixed-effect models. \emph{Review of Economic Studies}, 82, 991-1030.
 }
 \seealso{
 \code{\link[=iop]{iop()}}, \code{\link[=iol]{iol()}}, \code{\link[=predict.iord]{predict.iord()}}, \code{\link[=first_difference]{first_difference()}}, \code{\link[=vuong]{vuong()}},
