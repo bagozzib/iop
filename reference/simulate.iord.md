@@ -54,6 +54,7 @@ from a chosen data-generating process,
 [`predict.iord()`](https://bagozzib.github.io/iop/reference/predict.iord.md).
 
 Other simulation and diagnostics:
+[`iord-distribution`](https://bagozzib.github.io/iop/reference/iord-distribution.md),
 [`residuals.iord()`](https://bagozzib.github.io/iop/reference/residuals.iord.md),
 [`riop()`](https://bagozzib.github.io/iop/reference/riop.md)
 

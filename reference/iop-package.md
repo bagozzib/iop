@@ -126,7 +126,13 @@ violence, zero-inflated),
 [repression](https://bagozzib.github.io/iop/reference/repression.md)
 (repression of nonviolent campaigns, top-inflated);
 [`riop()`](https://bagozzib.github.io/iop/reference/riop.md) draws data
-from the model's own data-generating process.
+from the model's own data-generating process;
+[`diord()`](https://bagozzib.github.io/iop/reference/iord-distribution.md),
+[`piord()`](https://bagozzib.github.io/iop/reference/iord-distribution.md),
+[`qiord()`](https://bagozzib.github.io/iop/reference/iord-distribution.md),
+[`riord()`](https://bagozzib.github.io/iop/reference/iord-distribution.md)
+are the probability mass, cumulative probability, quantile, and
+random-draw functions of the (inflated) ordered response.
 
 ## Vignettes
 

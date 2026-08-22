@@ -144,7 +144,7 @@ predict(m, newdata = nd, type = "inflated", se.fit = TRUE)
 #> [1] 4.629630e-13 4.038893e-03 9.673703e-01
 #> 
 #> $se.fit
-#> [1] 3.742466e-12 9.159496e-03 3.618732e-02
+#> [1] 3.742467e-12 9.159497e-03 3.618732e-02
 ```
 
 ## First differences
@@ -258,6 +258,54 @@ plot(a)
 
 ![](quantities_files/figure-html/ame-1.png)
 
+Like
+[`first_difference()`](https://bagozzib.github.io/iop/reference/first_difference.md),
+[`ame()`](https://bagozzib.github.io/iop/reference/ame.md) can move a
+covariate in one equation only (`stage = "outcome"` or `"inflation"`);
+the two stage-specific effects add up to the total effect to first
+order, and a covariate absent from the selected equation has a zero
+effect there:
+
+``` r
+
+ame(m, vars = "loggdppc", stage = "inflation")
+#> Average marginal effects (delta-method intervals; derivatives for continuous covariates, discrete changes otherwise; inflation equation only)
+#>  variable contrast         component estimate   lower   upper
+#>  loggdppc    dP/dx       P(y = none)   0.0681  0.0347  0.1015
+#>  loggdppc    dP/dx P(y = repression)  -0.0472 -0.0693 -0.0250
+#>  loggdppc    dP/dx  P(y = civil war)  -0.0209 -0.0328 -0.0091
+#>  loggdppc    dP/dx P(ordered regime)  -0.1938 -0.2610 -0.1266
+```
+
+## The response distribution: `diord`, `piord`, `qiord`, `riord`
+
+The probability mass, cumulative probability, quantile, and random-draw
+functions of the (inflated) ordered response are available in the usual
+`d/p/q/r` form, either from explicit parameters – the outcome linear
+predictor `eta`, the cutpoints `tau`, and for inflated models the split
+predictor `a`, the inflated category `k`, and `rho` – or from a fitted
+model at the estimation data or at `newdata`:
+
+``` r
+
+diord(0:2, eta = 0.3, tau = c(-0.5, 0.8), a = 0.4, k = 0)        # P(y = j) at one profile
+#> [1] 0.4834329 0.3143449 0.2022222
+piord("repression", object = m, newdata = bp[1:3, ])              # P(y <= repression)
+#> [1] 0.9895497 0.9905932 0.9926016
+qiord(0.5, object = m, newdata = bp[1:3, ])                       # median category
+#> [1] none none none
+#> Levels: none < repression < civil war
+table(riord(nrow(bp), object = m))                                # one draw per observation
+#> 
+#>       none repression  civil war 
+#>       1448        384        152
+```
+
+[`riop()`](https://bagozzib.github.io/iop/reference/riop.md) remains the
+full data-generating simulator (it also draws the covariates);
+[`simulate()`](https://rdrr.io/r/stats/simulate.html) draws replicate
+responses for a fit.
+
 ## Regression tables
 
 `tidy()`, `glance()`, and `augment()` methods are registered with
@@ -271,10 +319,10 @@ distinct.
 
 broom::tidy(m, conf.int = TRUE)[1:4, ]
 #>         term     estimate  std.error   statistic      p.value component
-#> 1   loggdppc  0.001604483 0.05769493  0.02780978 9.778139e-01   outcome
+#> 1   loggdppc  0.001604483 0.05769494  0.02780978 9.778139e-01   outcome
 #> 2 parliament -0.095933570 0.16898335 -0.56771018 5.702318e-01   outcome
-#> 3   disaster  0.273731556 0.03281743  8.34104272 7.363829e-17   outcome
-#> 4  major_oil  1.900762272 0.45019319  4.22210354 2.420329e-05   outcome
+#> 3   disaster  0.273731556 0.03281743  8.34104268 7.363831e-17   outcome
+#> 4  major_oil  1.900762272 0.45019319  4.22210353 2.420329e-05   outcome
 #>     conf.low conf.high
 #> 1 -0.1114755 0.1146845
 #> 2 -0.4271349 0.2352677

@@ -4,16 +4,18 @@ category probability and, for inflated models, on the probability of the
 ordered regime (one per split equation under a category-specific split).
 Numeric covariates get a derivative (central difference
 averaged over observations); 0/1 covariates get the discrete change 0 -&amp;gt; 1;
-factors get each level against the base level. A covariate is moved in
-every equation in which it appears (the total effect). Intervals are by the
-delta method."><meta property="og:description" content="Average (over the estimation data) effect of each covariate on every
+factors get each level against the base level. By default a covariate is
+moved in every equation in which it appears (the total effect); stage
+restricts the move to the outcome or the inflation equation, as in
+first_difference(). Intervals are by the delta method."><meta property="og:description" content="Average (over the estimation data) effect of each covariate on every
 category probability and, for inflated models, on the probability of the
 ordered regime (one per split equation under a category-specific split).
 Numeric covariates get a derivative (central difference
 averaged over observations); 0/1 covariates get the discrete change 0 -&amp;gt; 1;
-factors get each level against the base level. A covariate is moved in
-every equation in which it appears (the total effect). Intervals are by the
-delta method."></head><body>
+factors get each level against the base level. By default a covariate is
+moved in every equation in which it appears (the total effect); stage
+restricts the move to the outcome or the inflation equation, as in
+first_difference(). Intervals are by the delta method."></head><body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
 
 
@@ -61,9 +63,10 @@ category probability and, for inflated models, on the probability of the
 ordered regime (one per split equation under a category-specific split).
 Numeric covariates get a derivative (central difference
 averaged over observations); 0/1 covariates get the discrete change 0 -&gt; 1;
-factors get each level against the base level. A covariate is moved in
-every equation in which it appears (the total effect). Intervals are by the
-delta method.</p>
+factors get each level against the base level. By default a covariate is
+moved in every equation in which it appears (the total effect); <code>stage</code>
+restricts the move to the outcome or the inflation equation, as in
+<code><a href="first_difference.html">first_difference()</a></code>. Intervals are by the delta method.</p>
     </div>
 
     <div class="section level2">
@@ -74,7 +77,8 @@ delta method.</p>
 <span>  level <span class="op">=</span> <span class="fl">0.95</span>,</span>
 <span>  ci <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"delta"</span>, <span class="st">"none"</span><span class="op">)</span>,</span>
 <span>  eps <span class="op">=</span> <span class="fl">1e-04</span>,</span>
-<span>  decompose <span class="op">=</span> <span class="cn">FALSE</span></span>
+<span>  decompose <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  stage <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"both"</span>, <span class="st">"outcome"</span>, <span class="st">"inflation"</span><span class="op">)</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -109,6 +113,13 @@ SD).</p></dd>
 components of the inflated-category probability – through the inflation
 process and through the ordered stage (Harris and Zhao 2007; see
 <code>predict(type = "zeros")</code>).</p></dd>
+
+
+<dt id="arg-stage">stage<a class="anchor" aria-label="anchor" href="#arg-stage"></a></dt>
+<dd><p>For inflated models: move each covariate in <code>"both"</code>
+equations (default, the total effect), in the <code>"outcome"</code> equation only,
+or in the <code>"inflation"</code> equation only. A covariate absent from the
+selected equation has a zero effect.</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -161,6 +172,13 @@ process and through the ordered stage (Harris and Zhao 2007; see
 <span class="r-out co"><span class="r-pr">#&gt;</span>        z1    dP/dx   P(ordered regime)   0.2756  0.2422  0.3090</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>        z1    dP/dx P(y = 0: inflation)  -0.2756 -0.3090 -0.2422</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>        z1    dP/dx   P(y = 0: ordered)   0.0745  0.0537  0.0953</span>
+<span class="r-in"><span><span class="fu">ame</span><span class="op">(</span><span class="va">m</span>, vars <span class="op">=</span> <span class="st">"z1"</span>, stage <span class="op">=</span> <span class="st">"inflation"</span><span class="op">)</span>           <span class="co"># through the split equation only</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Average marginal effects (delta-method intervals; derivatives for continuous covariates, discrete changes otherwise; inflation equation only)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>  variable contrast         component estimate   lower   upper</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>        z1    dP/dx          P(y = 0)  -0.2011 -0.2276 -0.1747</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>        z1    dP/dx          P(y = 1)   0.1137  0.0940  0.1334</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>        z1    dP/dx          P(y = 2)   0.0874  0.0724  0.1025</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>        z1    dP/dx P(ordered regime)   0.2756  0.2422  0.3090</span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

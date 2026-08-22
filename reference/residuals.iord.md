@@ -43,6 +43,7 @@ for simulated-residual diagnostics with DHARMa;
 category probabilities.
 
 Other simulation and diagnostics:
+[`iord-distribution`](https://bagozzib.github.io/iop/reference/iord-distribution.md),
 [`riop()`](https://bagozzib.github.io/iop/reference/riop.md),
 [`simulate.iord()`](https://bagozzib.github.io/iop/reference/simulate.iord.md)
 

@@ -64,7 +64,7 @@ confint(m)
 #> 0|1               -1.63981240  0.98935551
 #> 1|2               -1.06279791  1.56376264
 #> 2|3               -0.48678027  2.15209639
-#> 3|4                0.15790426  2.82960387
+#> 3|4                0.15790427  2.82960387
 #> infl_(Intercept)   2.84006366  6.02996786
 #> infl_gdp           0.12962004  0.43075830
 #> infl_democracy   -11.94579254 -8.75588835
@@ -77,7 +77,7 @@ mc <- iop(flexibility ~ depth + democracy + gdp | gdp + democracy, data = pta,
           inflate = "top", correlated = TRUE)
 #> The inflation equation contains no covariate that is excluded from the outcome equation; the split is then identified by functional form alone. An exclusion restriction is advisable.
 confint(mc, parm = "rho")                      # formed on the atanh scale
-#>          2.5%    97.5%
-#> rho 0.1030959 0.846301
+#>          2.5%     97.5%
+#> rho 0.1030989 0.8463017
 # }
 ```

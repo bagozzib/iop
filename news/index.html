@@ -66,6 +66,10 @@
 <li>
 <code><a href="../reference/classification.html">classification()</a></code>: confusion table, share correctly classified, Brier and ranked probability scores, mean log score, and per-category precision, recall, and adjusted noise-to-signal ratio (Dale and Sirchenko’s <code>ziopclassification</code>), on the estimation data or on new data.</li>
 <li>
+<code>ame(stage = "outcome" | "inflation")</code>: stage-specific average marginal effects, matching <code>first_difference(stage =)</code>.</li>
+<li>
+<code><a href="../reference/iord-distribution.html">diord()</a></code>, <code><a href="../reference/iord-distribution.html">piord()</a></code>, <code><a href="../reference/iord-distribution.html">qiord()</a></code>, <code><a href="../reference/iord-distribution.html">riord()</a></code>: the d/p/q/r family of the (inflated) ordered response – probability mass, cumulative probability, quantile, random draws – from explicit parameters (<code>eta</code>, <code>tau</code>, <code>a</code>, <code>k</code>, <code>link</code>, <code>rho</code>, including the category-specific split) or from a fitted model at <code>newdata</code>.</li>
+<li>
 <code>se = "bootstrap"</code> (with <code>nboot</code>, <code>cores</code>) on every estimator: nonparametric bootstrap over rows, clusters (<code>cluster =</code>), or random-intercept units, with relabelled duplicates; replicate estimates in <code>$boot</code>; <code>confint(type = "percentile")</code>. Recommended by Dale and Sirchenko for the error correlation in small samples.</li>
 </ul></div>
 <div class="section level3">

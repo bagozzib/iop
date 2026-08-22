@@ -102,7 +102,11 @@ only; a covariate absent from an equation simply has no effect there.</p>
 
 <dt id="arg-newdata">newdata<a class="anchor" aria-label="anchor" href="#arg-newdata"></a></dt>
 <dd><p>Optional one-row data frame giving the profile of the other
-covariates; default is the typical profile described above.</p></dd>
+covariates; default is the typical profile described above. For a
+fixed-effects fit the default profile sits at the modal unit (ties go to
+the first level); <code>average = TRUE</code> evaluates every unit at its own
+fixed effect, which is usually the more natural summary there. For a
+random-intercept fit the probabilities are marginal over the intercept.</p></dd>
 
 
 <dt id="arg-average">average<a class="anchor" aria-label="anchor" href="#arg-average"></a></dt>

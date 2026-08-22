@@ -61,10 +61,15 @@ One formula interface (`y ~ x | z`), one class, one set of methods.
 - [`mundlak()`](https://bagozzib.github.io/iop/reference/mundlak.md) :
   Mundlak (correlated random effects) device
 
-## Simulation and diagnostics
+## Simulation, distribution functions, and diagnostics
 
 - [`riop()`](https://bagozzib.github.io/iop/reference/riop.md) :
   Simulate data from an (inflated) ordered probit or logit process
+- [`diord()`](https://bagozzib.github.io/iop/reference/iord-distribution.md)
+  [`piord()`](https://bagozzib.github.io/iop/reference/iord-distribution.md)
+  [`qiord()`](https://bagozzib.github.io/iop/reference/iord-distribution.md)
+  [`riord()`](https://bagozzib.github.io/iop/reference/iord-distribution.md)
+  : Distribution functions of the (inflated) ordered response
 - [`simulate(`*`<iord>`*`)`](https://bagozzib.github.io/iop/reference/simulate.iord.md)
   : Simulate responses from a fitted ordered / inflated ordered model
 - [`residuals(`*`<iord>`*`)`](https://bagozzib.github.io/iop/reference/residuals.iord.md)

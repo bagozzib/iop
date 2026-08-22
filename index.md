@@ -41,9 +41,12 @@ engine. It provides:
   type of zero (with delta-method `se.fit`),
   [`first_difference()`](https://bagozzib.github.io/iop/reference/first_difference.md)
   and [`ame()`](https://bagozzib.github.io/iop/reference/ame.md)
-  (average marginal effects, with the two-types-of-zeros decomposition)
-  and their [`plot()`](https://rdrr.io/r/graphics/plot.default.html)
-  methods,
+  (average marginal effects, by stage – outcome equation, inflation
+  equation, or both – and with the two-types-of-zeros decomposition) and
+  their [`plot()`](https://rdrr.io/r/graphics/plot.default.html)
+  methods, the
+  [`diord()`](https://bagozzib.github.io/iop/reference/iord-distribution.md)/[`piord()`](https://bagozzib.github.io/iop/reference/iord-distribution.md)/[`qiord()`](https://bagozzib.github.io/iop/reference/iord-distribution.md)/[`riord()`](https://bagozzib.github.io/iop/reference/iord-distribution.md)
+  distribution family of the response,
   [`vuong()`](https://bagozzib.github.io/iop/reference/vuong.md),
   [`lr_test()`](https://bagozzib.github.io/iop/reference/lr_test.md),
   [`inflation_test()`](https://bagozzib.github.io/iop/reference/inflation_test.md)

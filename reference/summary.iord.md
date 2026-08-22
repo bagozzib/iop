@@ -82,8 +82,8 @@ s
 #> logLik = -1392.86   AIC = 2803.72   BIC = 2854.05   df = 9
 s$coefficients[s$block == "inflation", ]
 #>                    Estimate Std. Error   z value     Pr(>|z|)
-#> infl_(Intercept) 19.4106697  3.5153429  5.521700 3.357349e-08
-#> infl_loggdppc    -2.1231474  0.3762778 -5.642500 1.675987e-08
+#> infl_(Intercept) 19.4106697  3.5153428  5.521700 3.357347e-08
+#> infl_loggdppc    -2.1231474  0.3762778 -5.642500 1.675986e-08
 #> infl_parliament  -0.4271020  0.3735361 -1.143402 2.528717e-01
 #> infl_disaster    -0.1203971  0.1411580 -0.852924 3.937014e-01
 ```

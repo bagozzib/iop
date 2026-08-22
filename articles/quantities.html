@@ -233,7 +233,7 @@ errors for every probability type:</p>
 <span><span class="co">#&gt; [1] 4.629630e-13 4.038893e-03 9.673703e-01</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; $se.fit</span></span>
-<span><span class="co">#&gt; [1] 3.742466e-12 9.159496e-03 3.618732e-02</span></span></code></pre></div>
+<span><span class="co">#&gt; [1] 3.742467e-12 9.159497e-03 3.618732e-02</span></span></code></pre></div>
 </div>
 </div>
 <div class="section level2">
@@ -327,6 +327,47 @@ factors. A covariate is moved in every equation in which it appears.</p>
 <span><span class="co">#&gt;  major_oil   0 -&gt; 1 P(ordered regime)  -0.5427 -10.3794  9.2941</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">a</span><span class="op">)</span></span></code></pre></div>
 <p><img src="quantities_files/figure-html/ame-1.png" class="r-plt" alt="" width="576"></p>
+<p>Like <code><a href="../reference/first_difference.html">first_difference()</a></code>, <code><a href="../reference/ame.html">ame()</a></code> can move a
+covariate in one equation only (<code>stage = "outcome"</code> or
+<code>"inflation"</code>); the two stage-specific effects add up to the
+total effect to first order, and a covariate absent from the selected
+equation has a zero effect there:</p>
+<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/ame.html">ame</a></span><span class="op">(</span><span class="va">m</span>, vars <span class="op">=</span> <span class="st">"loggdppc"</span>, stage <span class="op">=</span> <span class="st">"inflation"</span><span class="op">)</span></span>
+<span><span class="co">#&gt; Average marginal effects (delta-method intervals; derivatives for continuous covariates, discrete changes otherwise; inflation equation only)</span></span>
+<span><span class="co">#&gt;  variable contrast         component estimate   lower   upper</span></span>
+<span><span class="co">#&gt;  loggdppc    dP/dx       P(y = none)   0.0681  0.0347  0.1015</span></span>
+<span><span class="co">#&gt;  loggdppc    dP/dx P(y = repression)  -0.0472 -0.0693 -0.0250</span></span>
+<span><span class="co">#&gt;  loggdppc    dP/dx  P(y = civil war)  -0.0209 -0.0328 -0.0091</span></span>
+<span><span class="co">#&gt;  loggdppc    dP/dx P(ordered regime)  -0.1938 -0.2610 -0.1266</span></span></code></pre></div>
+</div>
+<div class="section level2">
+<h2 id="the-response-distribution-diord-piord-qiord-riord">The response distribution: <code>diord</code>, <code>piord</code>,
+<code>qiord</code>, <code>riord</code><a class="anchor" aria-label="anchor" href="#the-response-distribution-diord-piord-qiord-riord"></a>
+</h2>
+<p>The probability mass, cumulative probability, quantile, and
+random-draw functions of the (inflated) ordered response are available
+in the usual <code>d/p/q/r</code> form, either from explicit parameters
+– the outcome linear predictor <code>eta</code>, the cutpoints
+<code>tau</code>, and for inflated models the split predictor
+<code>a</code>, the inflated category <code>k</code>, and
+<code>rho</code> – or from a fitted model at the estimation data or at
+<code>newdata</code>:</p>
+<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/iord-distribution.html">diord</a></span><span class="op">(</span><span class="fl">0</span><span class="op">:</span><span class="fl">2</span>, eta <span class="op">=</span> <span class="fl">0.3</span>, tau <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="op">-</span><span class="fl">0.5</span>, <span class="fl">0.8</span><span class="op">)</span>, a <span class="op">=</span> <span class="fl">0.4</span>, k <span class="op">=</span> <span class="fl">0</span><span class="op">)</span>        <span class="co"># P(y = j) at one profile</span></span>
+<span><span class="co">#&gt; [1] 0.4834329 0.3143449 0.2022222</span></span>
+<span><span class="fu"><a href="../reference/iord-distribution.html">piord</a></span><span class="op">(</span><span class="st">"repression"</span>, object <span class="op">=</span> <span class="va">m</span>, newdata <span class="op">=</span> <span class="va">bp</span><span class="op">[</span><span class="fl">1</span><span class="op">:</span><span class="fl">3</span>, <span class="op">]</span><span class="op">)</span>              <span class="co"># P(y &lt;= repression)</span></span>
+<span><span class="co">#&gt; [1] 0.9895497 0.9905932 0.9926016</span></span>
+<span><span class="fu"><a href="../reference/iord-distribution.html">qiord</a></span><span class="op">(</span><span class="fl">0.5</span>, object <span class="op">=</span> <span class="va">m</span>, newdata <span class="op">=</span> <span class="va">bp</span><span class="op">[</span><span class="fl">1</span><span class="op">:</span><span class="fl">3</span>, <span class="op">]</span><span class="op">)</span>                       <span class="co"># median category</span></span>
+<span><span class="co">#&gt; [1] none none none</span></span>
+<span><span class="co">#&gt; Levels: none &lt; repression &lt; civil war</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/table.html" class="external-link">table</a></span><span class="op">(</span><span class="fu"><a href="../reference/iord-distribution.html">riord</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">bp</span><span class="op">)</span>, object <span class="op">=</span> <span class="va">m</span><span class="op">)</span><span class="op">)</span>                                <span class="co"># one draw per observation</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt;       none repression  civil war </span></span>
+<span><span class="co">#&gt;       1448        384        152</span></span></code></pre></div>
+<p><code><a href="../reference/riop.html">riop()</a></code> remains the full data-generating simulator (it
+also draws the covariates); <code><a href="https://rdrr.io/r/stats/simulate.html" class="external-link">simulate()</a></code> draws replicate
+responses for a fit.</p>
 </div>
 <div class="section level2">
 <h2 id="regression-tables">Regression tables<a class="anchor" aria-label="anchor" href="#regression-tables"></a>
@@ -338,13 +379,13 @@ is served by an <code>extract()</code> method. Inflation coefficients
 keep an <code>infl_</code> prefix in <code>tidy()</code> and are
 labelled “Inflation: …” in <code>texreg</code>, so the two equations
 stay distinct.</p>
-<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu">broom</span><span class="fu">::</span><span class="fu"><a href="https://generics.r-lib.org/reference/tidy.html" class="external-link">tidy</a></span><span class="op">(</span><span class="va">m</span>, conf.int <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">[</span><span class="fl">1</span><span class="op">:</span><span class="fl">4</span>, <span class="op">]</span></span>
 <span><span class="co">#&gt;         term     estimate  std.error   statistic      p.value component</span></span>
-<span><span class="co">#&gt; 1   loggdppc  0.001604483 0.05769493  0.02780978 9.778139e-01   outcome</span></span>
+<span><span class="co">#&gt; 1   loggdppc  0.001604483 0.05769494  0.02780978 9.778139e-01   outcome</span></span>
 <span><span class="co">#&gt; 2 parliament -0.095933570 0.16898335 -0.56771018 5.702318e-01   outcome</span></span>
-<span><span class="co">#&gt; 3   disaster  0.273731556 0.03281743  8.34104272 7.363829e-17   outcome</span></span>
-<span><span class="co">#&gt; 4  major_oil  1.900762272 0.45019319  4.22210354 2.420329e-05   outcome</span></span>
+<span><span class="co">#&gt; 3   disaster  0.273731556 0.03281743  8.34104268 7.363831e-17   outcome</span></span>
+<span><span class="co">#&gt; 4  major_oil  1.900762272 0.45019319  4.22210353 2.420329e-05   outcome</span></span>
 <span><span class="co">#&gt;     conf.low conf.high</span></span>
 <span><span class="co">#&gt; 1 -0.1114755 0.1146845</span></span>
 <span><span class="co">#&gt; 2 -0.4271349 0.2352677</span></span>
@@ -353,7 +394,7 @@ stay distinct.</p>
 <span><span class="fu">broom</span><span class="fu">::</span><span class="fu"><a href="https://generics.r-lib.org/reference/glance.html" class="external-link">glance</a></span><span class="op">(</span><span class="va">m</span><span class="op">)</span></span>
 <span><span class="co">#&gt;      logLik      AIC      BIC df nobs inflate share_inflated</span></span>
 <span><span class="co">#&gt; 1 -1384.256 2794.511 2867.219 13 1984    none      0.7162298</span></span></code></pre></div>
-<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">m_op</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ordered.html">oprobit</a></span><span class="op">(</span><span class="va">violence</span> <span class="op">~</span> <span class="va">loggdppc</span> <span class="op">+</span> <span class="va">parliament</span> <span class="op">+</span> <span class="va">disaster</span> <span class="op">+</span> <span class="va">major_oil</span> <span class="op">+</span> <span class="va">major_primary</span>, data <span class="op">=</span> <span class="va">bp</span><span class="op">)</span></span>
 <span><span class="fu">texreg</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/texreg/man/screenreg.html" class="external-link">screenreg</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="va">m_op</span>, <span class="va">m</span><span class="op">)</span>, custom.model.names <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Ordered probit"</span>, <span class="st">"ZiOP"</span><span class="op">)</span>,</span>
 <span>                  include.cutpoints <span class="op">=</span> <span class="cn">FALSE</span>, digits <span class="op">=</span> <span class="fl">3</span><span class="op">)</span></span>
@@ -391,7 +432,7 @@ stay distinct.</p>
 <span><span class="co">#&gt; Share in inflated cat.                        0.716    </span></span>
 <span><span class="co">#&gt; =======================================================</span></span>
 <span><span class="co">#&gt; *** p &lt; 0.001; ** p &lt; 0.01; * p &lt; 0.05</span></span></code></pre></div>
-<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu">modelsummary</span><span class="fu">::</span><span class="fu"><a href="https://modelsummary.com/man/modelsummary.html" class="external-link">modelsummary</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="st">"Ordered probit"</span> <span class="op">=</span> <span class="va">m_op</span>, <span class="st">"ZiOP"</span> <span class="op">=</span> <span class="va">m</span><span class="op">)</span>, output <span class="op">=</span> <span class="st">"markdown"</span>,</span>
 <span>                           stars <span class="op">=</span> <span class="cn">TRUE</span>, gof_map <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"nobs"</span>, <span class="st">"logLik"</span>, <span class="st">"AIC"</span>, <span class="st">"BIC"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 <table style="width:72%;" class="table">
@@ -575,7 +616,7 @@ correctly classified, the Brier score and the ranked probability score
 per-category precision, recall, and adjusted noise-to-signal ratio – the
 suite Dale and Sirchenko (2021) use to compare ordered and inflated
 fits. It works on the estimation data or on new data:</p>
-<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">m_op</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ordered.html">oprobit</a></span><span class="op">(</span><span class="va">violence</span> <span class="op">~</span> <span class="va">loggdppc</span> <span class="op">+</span> <span class="va">parliament</span> <span class="op">+</span> <span class="va">disaster</span> <span class="op">+</span> <span class="va">major_oil</span> <span class="op">+</span> <span class="va">major_primary</span>, data <span class="op">=</span> <span class="va">bp</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/classification.html">classification</a></span><span class="op">(</span><span class="va">m</span><span class="op">)</span></span>
 <span><span class="co">#&gt; Classification and accuracy: Inflated ordered probit (inflated category: none) </span></span>
@@ -606,7 +647,7 @@ offers the observed-minus-expected category index
 check is simulation: <code><a href="https://rdrr.io/r/stats/simulate.html" class="external-link">simulate()</a></code> draws replicate response
 vectors from the fitted probabilities, which feed <a href="https://CRAN.R-project.org/package=DHARMa" class="external-link">DHARMa</a>’s
 simulated-residual diagnostics:</p>
-<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">sims</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/simulate.html" class="external-link">simulate</a></span><span class="op">(</span><span class="va">m</span>, nsim <span class="op">=</span> <span class="fl">250</span><span class="op">)</span></span>
 <span><span class="va">res</span> <span class="op">&lt;-</span> <span class="fu">DHARMa</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/DHARMa/man/createDHARMa.html" class="external-link">createDHARMa</a></span><span class="op">(</span>simulatedResponse <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">as.matrix</a></span><span class="op">(</span><span class="va">sims</span><span class="op">)</span>, observedResponse <span class="op">=</span> <span class="va">m</span><span class="op">$</span><span class="va">y</span>,</span>
 <span>                            fittedPredictedResponse <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/numeric.html" class="external-link">as.numeric</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/fitted.values.html" class="external-link">fitted</a></span><span class="op">(</span><span class="va">m</span><span class="op">)</span> <span class="op"><a href="https://rdrr.io/r/base/matmult.html" class="external-link">%*%</a></span> <span class="op">(</span><span class="fl">0</span><span class="op">:</span><span class="fl">2</span><span class="op">)</span><span class="op">)</span>,</span>

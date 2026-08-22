@@ -95,6 +95,7 @@ the first element of `gamma`), unless `X` / `Z` matrices are supplied.
 [`simulate.iord()`](https://bagozzib.github.io/iop/reference/simulate.iord.md)
 
 Other simulation and diagnostics:
+[`iord-distribution`](https://bagozzib.github.io/iop/reference/iord-distribution.md),
 [`residuals.iord()`](https://bagozzib.github.io/iop/reference/residuals.iord.md),
 [`simulate.iord()`](https://bagozzib.github.io/iop/reference/simulate.iord.md)
 

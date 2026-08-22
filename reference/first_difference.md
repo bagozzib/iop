@@ -46,7 +46,12 @@ first_difference(
 - newdata:
 
   Optional one-row data frame giving the profile of the other
-  covariates; default is the typical profile described above.
+  covariates; default is the typical profile described above. For a
+  fixed-effects fit the default profile sits at the modal unit (ties go
+  to the first level); `average = TRUE` evaluates every unit at its own
+  fixed effect, which is usually the more natural summary there. For a
+  random-intercept fit the probabilities are marginal over the
+  intercept.
 
 - average:
 
