@@ -1,6 +1,7 @@
 # iop: Inflated Ordered Probit and Logit Models
 
 <!-- badges: start -->
+[![R-CMD-check](https://github.com/bagozzib/iop/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/bagozzib/iop/actions/workflows/R-CMD-check.yaml)
 <!-- badges: end -->
 
 `iop` estimates ordered probit and ordered logit models whose outcome contains
