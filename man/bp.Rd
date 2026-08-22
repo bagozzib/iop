@@ -37,6 +37,14 @@ countries that are at risk but happened not to experience violence that
 year: a zero-inflated ordered outcome. Rows are the complete cases of the
 published specification.
 }
+\section{Provenance and terms}{
+
+Taken from the public replication archive of the cited article and
+redistributed here, with the variables renamed and recoded as documented in
+\code{data-raw/make_data.R}, so that the published results can be reproduced;
+the archive states the original terms of use.
+}
+
 \examples{
 data(bp)
 table(bp$violence)

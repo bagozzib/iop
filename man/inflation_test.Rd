@@ -10,7 +10,15 @@ inflation_test(object, boot = 0, cores = 1)
 \item{object}{An \code{"iop"} or \code{"iol"} fit.}
 
 \item{boot}{Number of parametric-bootstrap replications for the
-likelihood-ratio test (0, the default, skips it).}
+likelihood-ratio test (0, the default, skips it).
+Each replication refits both models, so the cost is \code{boot} inflated fits
+and grows with the sample size (a few minutes for \code{bp} with \code{boot = 199}
+on one core; tens of minutes for samples of several thousand rows):
+use \verb{cores =} to parallelize. A seed set before the call (\code{set.seed()})
+makes the replications reproducible; sequential and parallel runs use
+different random streams. The simulated data sets are drawn independently
+from the fitted ordered model; a \verb{cluster =} structure of the fit is not
+reproduced in the reference distribution.}
 
 \item{cores}{Number of parallel workers for the bootstrap refits.}
 }

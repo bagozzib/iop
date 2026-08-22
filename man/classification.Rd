@@ -17,7 +17,8 @@ used for the estimation data).}
 }
 \value{
 An object of class \code{"iop_classification"}: a list with \code{table}
-(observed in rows, predicted in columns), \code{correct} (share correctly
+(observed in rows, predicted in columns; with weights, sums of weights
+per cell, so that it agrees with the weighted scores), \code{correct} (share correctly
 classified), \code{brier}, \code{rps} (ranked probability score), \code{by_category}
 (precision, recall, noise-to-signal, and the observed share per
 category), \code{n}, and \code{loglik} (the per-observation mean log score,
@@ -37,6 +38,12 @@ probabilities they apply identically to every model in the package and to
 new data.
 }
 \details{
+The modal-class accuracy measures (share correctly classified,
+precision, recall) can look poor for a minority category even when the
+model is well specified: the modal category of a probability vector is
+rarely a minority category, so its recall is often zero; the proper
+scoring rules (Brier, ranked probability, log score) are the better
+summaries of fit.
 The Brier score is \eqn{\frac{1}{n}\sum_i \sum_j (P_{ij} -
   I_{ij})^2} and the ranked probability score \eqn{\frac{1}{n}\sum_i
   \sum_j (Q_{ij} - D_{ij})^2} with \eqn{Q} and \eqn{D} the cumulative

@@ -38,6 +38,14 @@ outcome analyzed in the appendix of Bagozzi, Joo and Mukherjee (2024).
 Rows are campaign-years with nonviolent campaign activity and complete
 cases of that specification.
 }
+\section{Provenance and terms}{
+
+Taken from the public replication archive of the cited article and
+redistributed here, with the variables renamed and recoded as documented in
+\code{data-raw/make_data.R}, so that the published results can be reproduced;
+the archive states the original terms of use.
+}
+
 \examples{
 data(repression)
 table(repression$repression)

@@ -48,6 +48,7 @@
 // node locations as fixed, the standard practice) and validated against numDeriv.
 #include <Rcpp.h>
 #include <cmath>
+#include <cfloat>
 #include <vector>
 #include <algorithm>
 #include "iop_bvn.h"
@@ -356,7 +357,7 @@ NumericVector iord_grad_cpp(NumericVector theta, NumericMatrix Xp, NumericMatrix
   for (int i = 0; i < s.n; i++) {
     double P = cell_prob_grad(i, y[i], theta.begin(), s, Xp, Xnp, Z, offx[i], offz[i], tau, true, gi.data(), de, da, bad);
     if (bad) { std::fill(g.begin(), g.end(), 0.0); return g; }
-    double f = w[i] / P;
+    double f = w[i] / std::max(P, DBL_MIN);   // a subnormal P would send w/P to Inf and Inf * 0 to NaN
     for (int m = 0; m < s.npar; m++) g[m] -= f * gi[m];
   }
   return g;
@@ -373,7 +374,7 @@ NumericMatrix iord_scores_cpp(NumericVector theta, NumericMatrix Xp, NumericMatr
   NumericMatrix S(s.n, s.npar); std::vector<double> gi(s.npar); double de, da; bool bad = false;
   for (int i = 0; i < s.n; i++) {
     double P = cell_prob_grad(i, y[i], theta.begin(), s, Xp, Xnp, Z, offx[i], offz[i], tau, true, gi.data(), de, da, bad);
-    double f = bad ? NA_REAL : w[i] / P;
+    double f = bad ? NA_REAL : w[i] / std::max(P, DBL_MIN);
     for (int m = 0; m < s.npar; m++) S(i, m) = f * gi[m];
     bad = false;
   }
@@ -457,7 +458,7 @@ double unit_h(int g, double sv, double tv, double sig_u, double sig_v, bool re_i
     double P = cell_prob_grad(i, y[i], theta, s, Xp, Xnp, Z, offx[i] + sig_u * sv, offz[i] + (re_infl ? sig_v * tv : 0.0),
                               tau, true, gi.data(), de, da, bad);
     if (bad) return R_NegInf;
-    double f = w[i] / P;
+    double f = w[i] / std::max(P, DBL_MIN);   // a subnormal P would send w/P to Inf and Inf * 0 to NaN
     h += w[i] * std::log(P);
     dh_ds += f * de * sig_u;
     if (re_infl) dh_dt += f * da * sig_v;

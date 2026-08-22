@@ -47,6 +47,7 @@ ranef.iord <- function(object, ...) {
 #' @export
 print.iord <- function(x, digits = 4, ...) {
   cat(.model_title(x), "\n")
+  cat("Response levels (in order):", paste(x$levels, collapse = " < "), "\n")
   if (length(x$nonparallel_terms))
     cat("Non-parallel (category-specific) terms:", paste(x$nonparallel_terms, collapse = ", "), "\n")
   cat("Call:  ", paste(deparse(x$call), collapse = "\n"), "\n\n", sep = "")
@@ -221,8 +222,8 @@ summary.iord <- function(object, ...) {
                  mean_regime = if (!object$inflated) NA else if (isTRUE(object$nsplit > 1L))
                    apply(object$regime, 2L, stats::weighted.mean, w = object$weights) else stats::weighted.mean(object$regime, object$weights),
                  nsplit = if (is.null(object$nsplit)) 1L else object$nsplit, split_levels = object$split_levels,
-                 loglik = object$loglik, df = object$df, n = object$n, nobs_weighted = object$nobs_weighted,
-                 aic = -2 * object$loglik + 2 * object$df, bic = -2 * object$loglik + log(object$n) * object$df,
+                 levels = object$levels, loglik = object$loglik, df = object$df, n = object$n, nobs_weighted = object$nobs_weighted,
+                 aic = -2 * object$loglik + 2 * object$df, bic = -2 * object$loglik + log(if (is.null(object$nobs_weighted)) object$n else object$nobs_weighted) * object$df,
                  se.type = object$se.type, n_clusters = object$n_clusters, converged = object$converged,
                  flat_hessian = isTRUE(object$flat_hessian), boundary = isTRUE(object$boundary),
                  boundary_messages = object$boundary_messages, ill_conditioned = isTRUE(object$ill_conditioned),
@@ -236,6 +237,7 @@ summary.iord <- function(object, ...) {
 print.summary.iord <- function(x, digits = max(3L, getOption("digits") - 3L), ...) {
   cat("\n", x$title, "\n", sep = "")
   cat("Call:  ", paste(deparse(x$call), collapse = "\n"), "\n", sep = "")
+  cat("Response levels (in order):", paste(x$levels, collapse = " < "), "\n")
   cat("N =", x$n, if (!is.na(x$nobs_weighted) && abs(x$nobs_weighted - x$n) > 1e-8) paste0("(weighted ", format(round(x$nobs_weighted, 1)), ")"),
       "  inference:", x$se.type,
       if (x$se.type == "cluster" && !is.na(x$n_clusters)) paste0(" (", x$n_clusters, " clusters)"),
@@ -368,6 +370,13 @@ confint.iord <- function(object, parm, level = 0.95, type = c("wald", "percentil
   if (length(miss))
     stop("'newdata' is missing required variable(s): ", paste(miss, collapse = ", "),
          ". Supply every predictor in the model.")
+  ## an all-NA column arrives as logical (data.frame(x = NA)); model.matrix would
+  ## treat it as a two-level factor and the fitted column would not be found --
+  ## give it the fitted type so the row becomes an NA prediction instead
+  for (v in need)
+    if (is.logical(newdata[[v]]) && all(is.na(newdata[[v]])))
+      newdata[[v]] <- if (!is.null(object$xlevels) && v %in% names(object$xlevels))
+        factor(rep(NA_character_, nrow(newdata)), levels = object$xlevels[[v]]) else rep(NA_real_, nrow(newdata))
   ## the fixed-effects unit column was coerced to a factor at fitting time; do the
   ## same here (units dropped at fitting time, or unseen, give NA predictions)
   if (!is.null(object$fe) && object$fe %in% names(newdata) && !is.factor(newdata[[object$fe]]))
@@ -597,7 +606,12 @@ predict.iord <- function(object, newdata = NULL,
 #' @param ... further arguments to the estimator, replacing those in the
 #'   stored call (`data = `, `se = `, `inflate = `, ...).
 #' @param evaluate if `FALSE`, return the modified call unevaluated.
-#' @return the refitted model (or the modified call).
+#' @return the refitted model (or the modified call). As with every `update()`
+#'   method, the refit evaluates the stored call in the calling environment, so
+#'   the data object named in the original call must exist there; a fit
+#'   restored with `readRDS()` in a fresh session can be updated only once that
+#'   object is available again (`predict()`, `summary()`, and the table methods
+#'   need nothing beyond the fit itself).
 #' @examples
 #' data(bp)
 #' m <- oprobit(violence ~ loggdppc + parliament, data = bp)

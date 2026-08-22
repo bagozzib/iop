@@ -55,8 +55,9 @@ test_that("formulas with transformed terms fit and predict correctly", {
   expect_equal(max(abs(predict(m, newdata = d) - fitted(m))), 0, tolerance = 1e-10)
   m2 <- oprobit(y ~ scale(x1) + splines::ns(x2, 3), d)
   expect_equal(max(abs(predict(m2, newdata = d[1:50, ]) - fitted(m2)[1:50, ])), 0, tolerance = 1e-10)
-  m3 <- oprobit(as.character(y) ~ x1, d)                                     # response as an expression
+  m3 <- oprobit(factor(y, levels = 0:3) ~ x1, d)                             # response as an expression
   expect_equal(m3$levels, c("0", "1", "2", "3"))
+  expect_error(oprobit(as.character(y) ~ x1, d), "character vector")        # character responses are refused
   fd <- first_difference(m, "x1", 0, 1, average = TRUE)
   expect_equal(nrow(fd), 5L)
   ## unused factor levels are dropped; constant / collinear covariates are rejected

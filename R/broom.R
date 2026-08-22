@@ -52,7 +52,7 @@ tidy.iord <- function(x, conf.int = FALSE, conf.level = 0.95, ...) {
 #' @family broom methods
 #' @exportS3Method broom::glance
 glance.iord <- function(x, ...) {
-  out <- data.frame(logLik = x$loglik, AIC = -2 * x$loglik + 2 * x$df, BIC = -2 * x$loglik + log(x$n) * x$df,
+  out <- data.frame(logLik = x$loglik, AIC = -2 * x$loglik + 2 * x$df, BIC = -2 * x$loglik + log(if (is.null(x$nobs_weighted)) x$n else x$nobs_weighted) * x$df,
                     df = x$df, nobs = x$n, row.names = NULL)
   if (x$inflated) { out$inflate <- x$inflate; out$share_inflated <- stats::weighted.mean(x$y == x$k, x$weights) }
   if (x$correlated) out$rho <- x$rho

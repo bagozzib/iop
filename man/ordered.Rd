@@ -116,8 +116,15 @@ noisy and the corrected estimate inherits that noise -- inspect
 \item{time}{Optional column name ordering the observations within units
 (used by \code{fe_correction = "jackknife"}).}
 
-\item{weights}{Optional prior (survey/frequency) weights: a column name in
-\code{data} or a numeric vector aligned to its rows.}
+\item{weights}{Optional weights: a column name in \code{data} or a numeric
+vector aligned to its rows. They enter as frequency weights: a fit with
+weight 2 equals a fit on duplicated rows, in the estimates, the
+model-based standard errors, the information criteria (whose \code{n} is the
+weight total), the Vuong statistics, and the averaged quantities of
+interest. Survey (sampling, probability) weights are not frequency
+weights: with them the default model-based standard errors are not the
+design-based ones, so use \code{se = "robust"} (the pseudo-maximum-likelihood
+sandwich) or \verb{cluster =} for the primary sampling units.}
 
 \item{offset}{Optional offset on the latent scale of the outcome equation: a
 column name in \code{data} or a numeric vector.}
@@ -134,7 +141,10 @@ or \code{"none"}. The bootstrap is not available with \code{fe}. Replicates whos
 split equation (or \code{rho}) runs to a boundary are counted in
 \code{object$boot$n_boundary} and trigger a warning: their estimates inflate
 the bootstrap standard errors of the affected block, for which the
-percentile intervals are the more robust summary.}
+percentile intervals are the more robust summary.
+For \code{"bootstrap"}, a seed set before the call (\code{set.seed()}) makes the
+resamples reproducible; runs with \code{cores = 1} and \code{cores > 1} use
+different random streams.}
 
 \item{cluster}{Optional cluster identifier (a column name in \code{data} or a
 vector aligned to its rows); supplying it selects \code{se = "cluster"} unless

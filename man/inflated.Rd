@@ -150,8 +150,15 @@ noisy and the corrected estimate inherits that noise -- inspect
 \item{time}{Optional column name ordering the observations within units
 (used by \code{fe_correction = "jackknife"}).}
 
-\item{weights}{Optional prior (survey/frequency) weights: a column name in
-\code{data} or a numeric vector aligned to its rows.}
+\item{weights}{Optional weights: a column name in \code{data} or a numeric
+vector aligned to its rows. They enter as frequency weights: a fit with
+weight 2 equals a fit on duplicated rows, in the estimates, the
+model-based standard errors, the information criteria (whose \code{n} is the
+weight total), the Vuong statistics, and the averaged quantities of
+interest. Survey (sampling, probability) weights are not frequency
+weights: with them the default model-based standard errors are not the
+design-based ones, so use \code{se = "robust"} (the pseudo-maximum-likelihood
+sandwich) or \verb{cluster =} for the primary sampling units.}
 
 \item{offset}{Optional offset on the latent scale of the outcome equation: a
 column name in \code{data} or a numeric vector.}
@@ -171,7 +178,10 @@ or \code{"none"}. The bootstrap is not available with \code{fe}. Replicates whos
 split equation (or \code{rho}) runs to a boundary are counted in
 \code{object$boot$n_boundary} and trigger a warning: their estimates inflate
 the bootstrap standard errors of the affected block, for which the
-percentile intervals are the more robust summary.}
+percentile intervals are the more robust summary.
+For \code{"bootstrap"}, a seed set before the call (\code{set.seed()}) makes the
+resamples reproducible; runs with \code{cores = 1} and \code{cores > 1} use
+different random streams.}
 
 \item{cluster}{Optional cluster identifier (a column name in \code{data} or a
 vector aligned to its rows); supplying it selects \code{se = "cluster"} unless
@@ -307,6 +317,12 @@ The flags also travel with \code{glance()} and the \pkg{texreg} GOF block.
 \code{object$converged}
 is \code{FALSE} when the Newton decrement at the optimum exceeds 1e-6 and the
 gradient (per observation) exceeds 1e-6 or the Hessian is indefinite;
+\code{object$max_grad} is the largest gradient component at the optimum in the
+optimizer's standardized parameterization (the units the convergence rule
+uses; the raw gradient scales with the covariates' units). \code{converged} is
+a statement about the optimizer -- the returned point is a stationary point
+of the likelihood -- while the boundary flags are statements about that
+point; a quasi-separated fit can be converged in this sense, so check both.
 \code{object$flat_hessian} marks a converged optimum with a near-flat direction
 (relative eigenvalue of the final scaled Hessian below 1e-10, weak
 identification; every ill-conditioned fit is flat, a flat fit whose

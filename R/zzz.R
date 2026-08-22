@@ -15,7 +15,8 @@
   nm <- ifelse(bl == "inflation", paste0("Inflation: ", sub("^infl_", "", nm)),
                ifelse(bl == "cutpoint", paste0("Cut ", nm),
                ifelse(bl == "random", paste0("SD ", nm), nm)))
-  gof <- c(-2 * model$loglik + 2 * model$df, -2 * model$loglik + log(model$n) * model$df, model$loglik, model$n)
+  nw <- if (is.null(model$nobs_weighted)) model$n else model$nobs_weighted
+  gof <- c(-2 * model$loglik + 2 * model$df, -2 * model$loglik + log(nw) * model$df, model$loglik, model$n)
   gofn <- c("AIC", "BIC", "Log Likelihood", "Num. obs.")
   gofd <- c(TRUE, TRUE, TRUE, FALSE)
   if (model$inflated) {

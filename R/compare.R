@@ -9,6 +9,21 @@
   object$weights * log(object$fitted.values[cbind(seq_len(object$n), object$y + 1L)])
 }
 
+## Vuong statistics (raw, AIC- and BIC-corrected) from two vectors of WEIGHTED
+## per-observation log-likelihood contributions. The weights are frequency
+## weights: the statistic equals the one computed on the duplicated rows, so
+## the effective sample size is the weight total N, the per-row difference is
+## the unweighted d_i = (l1_i - l2_i) / w_i, and its mean and variance are
+## weighted (variance with the duplicated-rows divisor N - 1).
+.vuong_stat <- function(l1, l2, w, ddf) {
+  keep <- w > 0
+  w <- w[keep]; d <- (l1[keep] - l2[keep]) / w
+  N <- sum(w); mu <- sum(w * d) / N
+  v <- sum(w * (d - mu)^2) / (N - 1)
+  adj <- c(raw = 0, AIC = ddf, BIC = ddf * log(N) / 2)
+  list(stat = vapply(adj, function(a) (N * mu - a) / sqrt(N * v), numeric(1)), N = N)
+}
+
 #' Vuong test for non-nested (or boundary-nested) model comparison
 #'
 #' The Vuong (1989) test compares two models fit to the same observations by
@@ -40,11 +55,9 @@ vuong <- function(m1, m2) {
   if (!inherits(m1, "iord") || !inherits(m2, "iord")) stop("'m1' and 'm2' must be fitted iop-package models.")
   if (m1$n != m2$n || !identical(m1$y, m2$y) || !identical(rownames(m1$data), rownames(m2$data)))
     stop("The two models must be fit to the same observations (same data rows and response).")
-  l1 <- .iord_lli(m1); l2 <- .iord_lli(m2); n <- m1$n
-  m <- l1 - l2
-  adj <- c(raw = 0, AIC = (m1$df - m2$df), BIC = (m1$df - m2$df) * log(n) / 2)
-  stat <- vapply(adj, function(a) (sum(m) - a) / (sqrt(n) * stats::sd(m)), numeric(1))
-  out <- data.frame(correction = names(adj), statistic = stat,
+  vs <- .vuong_stat(.iord_lli(m1), .iord_lli(m2), m1$weights, m1$df - m2$df)
+  stat <- vs$stat
+  out <- data.frame(correction = names(stat), statistic = stat,
                     p_m1_better = stats::pnorm(stat, lower.tail = FALSE),
                     p_m2_better = stats::pnorm(stat),
                     p_two_sided = 2 * stats::pnorm(-abs(stat)), row.names = NULL)
@@ -154,6 +167,14 @@ print.lr_test <- function(x, digits = 4, ...) {
 #' @param object An `"iop"` or `"iol"` fit.
 #' @param boot Number of parametric-bootstrap replications for the
 #'   likelihood-ratio test (0, the default, skips it).
+#'   Each replication refits both models, so the cost is `boot` inflated fits
+#'   and grows with the sample size (a few minutes for `bp` with `boot = 199`
+#'   on one core; tens of minutes for samples of several thousand rows):
+#'   use `cores =` to parallelize. A seed set before the call (`set.seed()`)
+#'   makes the replications reproducible; sequential and parallel runs use
+#'   different random streams. The simulated data sets are drawn independently
+#'   from the fitted ordered model; a `cluster =` structure of the fit is not
+#'   reproduced in the reference distribution.
 #' @param cores Number of parallel workers for the bootstrap refits.
 #' @return A list of class `"inflation_test"` with the Vuong table (`vuong`),
 #'   the log-likelihoods and information criteria of both models (`fit`), the
@@ -183,19 +204,20 @@ inflation_test <- function(object, boot = 0, cores = 1) {
   n <- object$n
   l1 <- .iord_lli(object)
   l2 <- object$weights * log(u$prob[cbind(seq_len(n), object$y + 1L)])
-  m <- l1 - l2
-  adj <- c(raw = 0, AIC = (object$df - u$df), BIC = (object$df - u$df) * log(n) / 2)
-  stat <- vapply(adj, function(a) (sum(m) - a) / (sqrt(n) * stats::sd(m)), numeric(1))
-  vt <- data.frame(correction = names(adj), statistic = stat,
+  vs <- .vuong_stat(l1, l2, object$weights, object$df - u$df)
+  stat <- vs$stat; N <- vs$N
+  vt <- data.frame(correction = names(stat), statistic = stat,
                    p_inflated_better = stats::pnorm(stat, lower.tail = FALSE),
                    p_ordered_better = stats::pnorm(stat), p_two_sided = 2 * stats::pnorm(-abs(stat)), row.names = NULL)
   fit <- data.frame(model = c(.model_title(object), paste(if (object$link == "probit") "Ordered probit" else "Ordered logit", "(uninflated)")),
                     logLik = c(object$loglik, u$loglik), df = c(object$df, u$df),
                     AIC = c(-2 * object$loglik + 2 * object$df, -2 * u$loglik + 2 * u$df),
-                    BIC = c(-2 * object$loglik + log(n) * object$df, -2 * u$loglik + log(n) * u$df), row.names = NULL)
+                    BIC = c(-2 * object$loglik + log(N) * object$df, -2 * u$loglik + log(N) * u$df), row.names = NULL)
   out <- list(vuong = vt, fit = fit, inflate = object$inflate,
               share = stats::weighted.mean(object$y == object$k, object$weights))
   boot <- as.integer(boot)
+  if (boot > 0L && isTRUE(object$clustered))
+    message("inflation_test(boot = ): the parametric bootstrap draws independent observations from the fitted ordered model; the cluster structure of the fit is not reproduced in the reference distribution.")
   if (boot > 0L) {
     if (!is.null(object$re)) stop("The bootstrap likelihood-ratio test is not available for random-intercept fits.")
     lr_obs <- max(2 * (object$loglik - u$loglik), 0)
@@ -228,13 +250,20 @@ inflation_test <- function(object, boot = 0, cores = 1) {
     max(2 * (f$loglik - f$loglik_uninflated), 0)
   }
   cores <- max(1L, as.integer(cores))
+  ## time one replicate and say how long the rest will take when it is long
+  t0 <- proc.time()[["elapsed"]]; first <- one(1L); t1 <- proc.time()[["elapsed"]] - t0
+  if (t1 * (boot - 1L) / cores > 60)
+    message(sprintf("inflation_test(boot = %d): about %.0f seconds per refit; expect roughly %.0f minutes%s.",
+                    boot, t1, t1 * (boot - 1L) / cores / 60, if (cores == 1L) " (cores = parallelizes the refits)" else ""))
+  if (boot == 1L) return(first)
+  boot_rest <- boot - 1L
   if (cores > 1L && requireNamespace("parallel", quietly = TRUE)) {
-    cl <- parallel::makeCluster(min(cores, boot)); on.exit(parallel::stopCluster(cl), add = TRUE)
+    cl <- parallel::makeCluster(min(cores, boot_rest)); on.exit(parallel::stopCluster(cl), add = TRUE)
     parallel::clusterSetRNGStream(cl, iseed = sample.int(.Machine$integer.max, 1L))
     parallel::clusterEvalQ(cl, library(iop))
     parallel::clusterExport(cl, c("object", "cum", "n", "J", "to_response", "yname", "lev", "orig"), envir = environment())
-    unlist(parallel::parLapply(cl, seq_len(boot), one))
-  } else vapply(seq_len(boot), one, numeric(1))
+    c(first, unlist(parallel::parLapply(cl, seq_len(boot_rest), one)))
+  } else c(first, vapply(seq_len(boot_rest), one, numeric(1)))
 }
 
 #' @export

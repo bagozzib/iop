@@ -25,12 +25,19 @@
 #' @param weights Optional prior weights for `newdata` (the fit's weights are
 #'   used for the estimation data).
 #' @return An object of class `"iop_classification"`: a list with `table`
-#'   (observed in rows, predicted in columns), `correct` (share correctly
+#'   (observed in rows, predicted in columns; with weights, sums of weights
+#'   per cell, so that it agrees with the weighted scores), `correct` (share correctly
 #'   classified), `brier`, `rps` (ranked probability score), `by_category`
 #'   (precision, recall, noise-to-signal, and the observed share per
 #'   category), `n`, and `loglik` (the per-observation mean log score,
 #'   another proper scoring rule).
-#' @details The Brier score is \eqn{\frac{1}{n}\sum_i \sum_j (P_{ij} -
+#' @details The modal-class accuracy measures (share correctly classified,
+#'   precision, recall) can look poor for a minority category even when the
+#'   model is well specified: the modal category of a probability vector is
+#'   rarely a minority category, so its recall is often zero; the proper
+#'   scoring rules (Brier, ranked probability, log score) are the better
+#'   summaries of fit.
+#' The Brier score is \eqn{\frac{1}{n}\sum_i \sum_j (P_{ij} -
 #'   I_{ij})^2} and the ranked probability score \eqn{\frac{1}{n}\sum_i
 #'   \sum_j (Q_{ij} - D_{ij})^2} with \eqn{Q} and \eqn{D} the cumulative
 #'   predicted probabilities and the cumulative indicator; both are
@@ -73,7 +80,11 @@ classification <- function(object, newdata = NULL, weights = NULL) {
   }
   J <- object$J; lev <- object$levels; n <- length(y)
   pred <- max.col(P, ties.method = "first") - 1L
-  tab <- table(observed = factor(lev[y + 1L], levels = lev), predicted = factor(lev[pred + 1L], levels = lev))
+  ## the table carries the weights too (sums of weights per cell), so that it
+  ## agrees with the weighted share correctly classified printed under it
+  tab <- stats::xtabs(w ~ observed + predicted,
+                      data.frame(w = w, observed = factor(lev[y + 1L], levels = lev), predicted = factor(lev[pred + 1L], levels = lev)))
+  tab <- unclass(tab); attr(tab, "call") <- NULL; class(tab) <- "table"
   wsum <- sum(w)
   correct <- sum(w * (pred == y)) / wsum
   I <- matrix(0, n, J); I[cbind(seq_len(n), y + 1L)] <- 1

@@ -339,3 +339,86 @@ test_that("the cross-field vignette examples fit cleanly", {
   expect_equal(mn$inflate, "average")
   a <- ame(mn, vars = c("chronic", "insurance")); expect_true(all(is.finite(a$estimate)))
 })
+
+## ---- second referee panel ----
+
+test_that("vuong() and inflation_test() are frequency-weight consistent (Reviewer G)", {
+  set.seed(201)
+  d <- riop(200, beta = c(0.8, -0.5), tau = c(-0.6, 0.7), gamma = c(0.3, 1), inflate = "bottom")
+  w <- sample(1:3, 200, TRUE)
+  dd <- d[rep(seq_len(200), w), ]
+  m1w <- iop(y ~ x1 + x2 | z1, d, inflate = "bottom", weights = w); m0w <- oprobit(y ~ x1 + x2, d, weights = w)
+  m1d <- iop(y ~ x1 + x2 | z1, dd, inflate = "bottom");             m0d <- oprobit(y ~ x1 + x2, dd)
+  vw <- vuong(m1w, m0w); vd <- vuong(m1d, m0d)
+  expect_equal(vw$statistic, vd$statistic, tolerance = 1e-6)
+  iw <- inflation_test(m1w); id <- inflation_test(m1d)
+  expect_equal(iw$vuong$statistic, id$vuong$statistic, tolerance = 1e-6)
+  expect_equal(iw$fit$BIC, id$fit$BIC, tolerance = 1e-6)
+  expect_equal(summary(m1w)$bic, summary(m1d)$bic, tolerance = 1e-6)
+  expect_equal(broom::glance(m1w)$BIC, broom::glance(m1d)$BIC, tolerance = 1e-6)
+  ## the weighted confusion table sums to the weight total and agrees with the weighted accuracy
+  cl <- classification(m1w)
+  expect_equal(sum(cl$table), sum(w))
+  expect_equal(sum(diag(cl$table)) / sum(cl$table), cl$correct, tolerance = 1e-12)
+  expect_equal(unname(cl$table), unname(classification(m1d)$table))
+})
+
+test_that("a subnormal cell probability does not poison the gradient (Reviewer I)", {
+  set.seed(202)
+  d <- riop(300, beta = c(0.8, -0.5), tau = c(-0.6, 0.7), gamma = c(0.3, 1), inflate = "bottom")
+  m <- oprobit(y ~ x1 + x2, d)
+  off <- rep(0, 300); off[1] <- 38                         # pushes one observation into the subnormal zone
+  D <- list(Xp = m$Xp, Xnp = m$Xnp, Z = m$Z, y = m$y, w = m$weights, offx = off, offz = m$offset_inflation)
+  fn <- iop:::.iord_fns(D, m$spec)
+  g <- fn$grad(m$theta)
+  expect_true(all(is.finite(g)))
+  expect_true(is.finite(fn$nll(m$theta)))
+  ## random intercept, large unit variance, many nodes: finite gradient at the outer nodes
+  G <- 40; Tn <- 8; unit <- rep(seq_len(G), each = Tn)
+  alpha <- rnorm(G, sd = 4); x <- rnorm(G * Tn)
+  dd <- data.frame(y = findInterval(0.8 * x + alpha[unit] + rnorm(G * Tn), c(-1, 1)), x, unit)
+  mr <- suppressWarnings(oprobit(y ~ x, dd, re = "unit", nAGQ = 9))
+  th <- mr$theta; th[length(th)] <- log(12)                # sigma_u = 12 at nAGQ = 51
+  sp <- mr$spec
+  gh <- iop:::.gh_nodes(51L)
+  args <- list(mr$Xp, mr$Xnp, mr$Z, mr$y, mr$weights, mr$offset, mr$offset_inflation, mr$J, 0L, mr$k, mr$correlated,
+               mr$tau_incr, 1L, mr$unit_index, mr$n_units, sp$re_infl, gh$x, gh$w)
+  gr <- do.call(iop:::iord_re_grad_cpp, c(list(th), args))
+  expect_true(all(is.finite(gr)))
+})
+
+test_that("character responses are refused with the alphabetical order named; print shows the level order (Reviewers E, H)", {
+  set.seed(203)
+  d <- riop(300, beta = c(0.8, -0.5), tau = c(-0.6, 0.7), gamma = c(0.3, 1), inflate = "bottom")
+  d$ychar <- c("low", "medium", "high")[d$y + 1L]
+  expect_error(oprobit(ychar ~ x1 + x2, d), "high < low < medium")
+  d$yf <- factor(d$ychar, levels = c("low", "medium", "high"))
+  m <- oprobit(yf ~ x1 + x2, d)
+  expect_equal(m$levels, c("low", "medium", "high"))
+  expect_true(any(grepl("low < medium < high", capture.output(print(m)))))
+  expect_true(any(grepl("low < medium < high", capture.output(print(summary(m))))))
+})
+
+test_that("predict() gives NA rows for an all-NA logical column and no-complete-case data errors clearly (Reviewers E, H)", {
+  set.seed(204)
+  d <- riop(300, beta = c(0.8, -0.5), tau = c(-0.6, 0.7), gamma = c(0.3, 1), inflate = "bottom")
+  d$g <- factor(sample(c("a", "b"), 300, TRUE))
+  m <- iop(y ~ x1 + g | z1, d, inflate = "bottom")
+  p <- predict(m, newdata = data.frame(x1 = NA, g = "a", z1 = 0))     # logical NA
+  expect_equal(dim(p), c(1L, 3L)); expect_true(all(is.na(p)))
+  p2 <- predict(m, newdata = data.frame(x1 = 0, g = NA, z1 = 0))     # all-NA factor column
+  expect_true(all(is.na(p2)))
+  p3 <- predict(m, newdata = data.frame(x1 = c(NA, 0.5), g = c("a", "b"), z1 = c(0, 1)))
+  expect_true(all(is.na(p3[1, ])) && all(is.finite(p3[2, ])))
+  d$x1 <- NA_real_
+  expect_error(iop(y ~ x1 + g | z1, d, inflate = "bottom"), "No complete cases")
+})
+
+test_that("max_grad is reported in standardized units (Reviewer I)", {
+  set.seed(205)
+  d <- riop(600, beta = c(0.8, -0.5), tau = c(-0.6, 0.7), gamma = c(0.3, 1), inflate = "bottom")
+  d$x1b <- d$x1 * 1e6
+  m0 <- oprobit(y ~ x1 + x2, d); m1 <- oprobit(y ~ x1b + x2, d)
+  expect_lt(m1$max_grad, 1e-3)
+  expect_lt(abs(log10(m1$max_grad + 1e-12) - log10(m0$max_grad + 1e-12)), 3)
+})

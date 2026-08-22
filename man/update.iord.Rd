@@ -18,7 +18,12 @@ stored call (\verb{data = }, \verb{se = }, \verb{inflate = }, ...).}
 \item{evaluate}{if \code{FALSE}, return the modified call unevaluated.}
 }
 \value{
-the refitted model (or the modified call).
+the refitted model (or the modified call). As with every \code{update()}
+method, the refit evaluates the stored call in the calling environment, so
+the data object named in the original call must exist there; a fit
+restored with \code{readRDS()} in a fresh session can be updated only once that
+object is available again (\code{predict()}, \code{summary()}, and the table methods
+need nothing beyond the fit itself).
 }
 \description{
 \code{update()} modifies the stored call and refits. For the two-part formulas

@@ -8,6 +8,11 @@
 #' year: a zero-inflated ordered outcome. Rows are the complete cases of the
 #' published specification.
 #'
+#' @section Provenance and terms:
+#' Taken from the public replication archive of the cited article and
+#' redistributed here, with the variables renamed and recoded as documented in
+#' `data-raw/make_data.R`, so that the published results can be reproduced;
+#' the archive states the original terms of use.
 #' @format A data frame with 1984 rows and 8 variables:
 #' \describe{
 #'   \item{country}{Country name.}
@@ -52,6 +57,11 @@ NULL
 #' outcome analyzed by Bagozzi, Joo and Mukherjee (2024, Table 1). Rows are
 #' the complete cases of that specification.
 #'
+#' @section Provenance and terms:
+#' Taken from the public replication archive of the cited article and
+#' redistributed here, with the variables renamed and recoded as documented in
+#' `data-raw/make_data.R`, so that the published results can be reproduced;
+#' the archive states the original terms of use.
 #' @format A data frame with 559 rows and 11 variables:
 #' \describe{
 #'   \item{agreement}{Agreement name.}
@@ -103,6 +113,11 @@ NULL
 #' Rows are campaign-years with nonviolent campaign activity and complete
 #' cases of that specification.
 #'
+#' @section Provenance and terms:
+#' Taken from the public replication archive of the cited article and
+#' redistributed here, with the variables renamed and recoded as documented in
+#' `data-raw/make_data.R`, so that the published results can be reproduced;
+#' the archive states the original terms of use.
 #' @format A data frame with 367 rows and 8 variables:
 #' \describe{
 #'   \item{campaign}{Campaign name.}

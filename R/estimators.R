@@ -121,8 +121,15 @@
 #'   `object$jackknife$half_coefficients` before reporting it.
 #' @param time Optional column name ordering the observations within units
 #'   (used by `fe_correction = "jackknife"`).
-#' @param weights Optional prior (survey/frequency) weights: a column name in
-#'   `data` or a numeric vector aligned to its rows.
+#' @param weights Optional weights: a column name in `data` or a numeric
+#'   vector aligned to its rows. They enter as frequency weights: a fit with
+#'   weight 2 equals a fit on duplicated rows, in the estimates, the
+#'   model-based standard errors, the information criteria (whose `n` is the
+#'   weight total), the Vuong statistics, and the averaged quantities of
+#'   interest. Survey (sampling, probability) weights are not frequency
+#'   weights: with them the default model-based standard errors are not the
+#'   design-based ones, so use `se = "robust"` (the pseudo-maximum-likelihood
+#'   sandwich) or `cluster =` for the primary sampling units.
 #' @param offset Optional offset on the latent scale of the outcome equation: a
 #'   column name in `data` or a numeric vector.
 #' @param se Standard errors: `"analytic"` (inverse observed information,
@@ -138,6 +145,9 @@
 #'   `object$boot$n_boundary` and trigger a warning: their estimates inflate
 #'   the bootstrap standard errors of the affected block, for which the
 #'   percentile intervals are the more robust summary.
+#'   For `"bootstrap"`, a seed set before the call (`set.seed()`) makes the
+#'   resamples reproducible; runs with `cores = 1` and `cores > 1` use
+#'   different random streams.
 #' @param cluster Optional cluster identifier (a column name in `data` or a
 #'   vector aligned to its rows); supplying it selects `se = "cluster"` unless
 #'   `se` is given explicitly (with `se = "bootstrap"` it defines the
@@ -326,6 +336,12 @@ ologit <- function(formula, data, parallel = TRUE, re = NULL, nAGQ = 15, fe = NU
 #' `object$converged`
 #' is `FALSE` when the Newton decrement at the optimum exceeds 1e-6 and the
 #' gradient (per observation) exceeds 1e-6 or the Hessian is indefinite;
+#' `object$max_grad` is the largest gradient component at the optimum in the
+#' optimizer's standardized parameterization (the units the convergence rule
+#' uses; the raw gradient scales with the covariates' units). `converged` is
+#' a statement about the optimizer -- the returned point is a stationary point
+#' of the likelihood -- while the boundary flags are statements about that
+#' point; a quasi-separated fit can be converged in this sense, so check both.
 #' `object$flat_hessian` marks a converged optimum with a near-flat direction
 #' (relative eigenvalue of the final scaled Hessian below 1e-10, weak
 #' identification; every ill-conditioned fit is flat, a flat fit whose

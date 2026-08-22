@@ -45,6 +45,14 @@ flexibility at once for protectionist reasons: the top-inflated ordered
 outcome analyzed by Bagozzi, Joo and Mukherjee (2024, Table 1). Rows are
 the complete cases of that specification.
 }
+\section{Provenance and terms}{
+
+Taken from the public replication archive of the cited article and
+redistributed here, with the variables renamed and recoded as documented in
+\code{data-raw/make_data.R}, so that the published results can be reproduced;
+the archive states the original terms of use.
+}
+
 \examples{
 data(pta)
 table(pta$flexibility)

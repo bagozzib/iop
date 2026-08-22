@@ -556,6 +556,9 @@
                                   if (length(tl_all)) paste(tl_all, collapse = " + ") else "1"))
   environment(allf) <- environment(formula)
   mf <- stats::model.frame(allf, data, na.action = stats::na.omit)
+  if (nrow(mf) == 0L)
+    stop("No complete cases: every row of 'data' has a missing value in at least one model variable (",
+         paste(vars, collapse = ", "), ").")
   rows <- match(rownames(mf), rownames(data))
   data_est <- data[rows, , drop = FALSE]
   ## factor levels unused on the estimation rows would create all-zero dummy
@@ -568,7 +571,11 @@
   if (has_fe) fe_units <- levels(data_est[[fe]])
   mfx <- stats::model.frame(fx, data_est, na.action = stats::na.pass)
   yraw <- stats::model.response(mfx)
-  if (is.character(yraw)) yraw <- factor(yraw)
+  if (is.character(yraw))
+    stop("The response is a character vector; its categories would be ordered alphabetically (",
+         paste(sort(unique(yraw)), collapse = " < "), "), which is rarely the intended order. ",
+         "Supply a factor whose levels are in the intended order, e.g. factor(y, levels = c(...), ordered = TRUE), ",
+         "or integer codes.")
   if (is.logical(yraw)) yraw <- factor(yraw, levels = c(FALSE, TRUE))
   yf <- if (is.factor(yraw)) droplevels(yraw) else factor(yraw, levels = sort(unique(yraw)))
   lev <- levels(yf); J <- length(lev)
@@ -897,7 +904,9 @@
     ord_share <- sum(w * pk_ord) / sum(w * pk_tot)
   }
   if (boundary) warning(model_label, ": ", paste(boundary_msg, collapse = "; "), ".")
-  gmax <- max(abs(fn$grad(theta)))
+  ## largest gradient component in the optimizer's standardized parameterization
+  ## (the units the convergence decision uses; the raw gradient scales with the covariates)
+  gmax <- max(abs(.scale_mult(sp, sx, sxn, sz) * fn$grad(theta)))
   if (best$convergence != 0)
     warning(sprintf("The optimizer did not reach a clean optimum (Newton decrement %.2g, max |gradient| %.2g); inspect the fit and consider simplifying the specification.",
                     best$newton_decrement, gmax))
