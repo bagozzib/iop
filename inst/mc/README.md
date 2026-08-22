@@ -22,3 +22,20 @@ incidental-parameters bias that fades with T (Greene 2004), and the Mundlak
 device is essentially unbiased at every T -- is why the documentation
 recommends `mundlak()` (or `re` with Mundlak means) for short panels and
 reserves `fe` for long ones.
+
+## Audit (`fe_bias_verify.R`, log in `fe_bias_verify.log`)
+
+* The pooled estimator's bias has a closed form under this DGP
+  (coefficient 1.2/sqrt(1.8) = 0.894, +11.8 percent); the MC means are
+  0.893-0.895 at every T.
+* On identical draws, `oprobit(fe =)` equals `ordinal::clm()` with unit
+  dummies to 1e-10 (same log-likelihood), `oprobit(re =)` equals
+  `ordinal::clmm()` to 1e-6 (same sigma), and `mundlak()` + `re` equals
+  `clmm()` with hand-computed unit means to 1e-6.
+* The dummy bias is invariant to the number of units (T = 4: +28 percent at
+  G = 100, +26 percent at G = 300) and a split-panel jackknife (Dhaene and
+  Jochmans 2015) removes it (T = 8: +13 percent -> -3 percent): the
+  incidental-parameters signature.
+* Dropping units without identifying variation does not bias anything: the
+  Mundlak estimator on the FE-retained sample (88 percent of observations at
+  T = 4) is unbiased (-0.2 percent).

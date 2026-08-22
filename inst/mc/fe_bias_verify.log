@@ -1,0 +1,23 @@
+== 1. closed-form pooled bias ==
+predicted pooled x1 coefficient 0.8944 (bias +11.8%); MC means 0.8954 / 0.8925 / 0.8934 / 0.8941 at T = 4/8/16/32
+predicted pooled x2 coefficient -0.3727
+
+== 2. estimators vs independent implementations (one draw per T) ==
+T= 4 FE   : iop 0.93851  clm 0.93851  (diff 8.2e-10; 87/100 units kept; logLik -271.710 vs -271.710)
+T= 4 RE   : iop 0.92788  clmm 0.92788  (diff 7.3e-07; sigma 0.9097 vs 0.9097; logLik -390.403 vs -390.403)
+T= 4 MUND : iop 0.75485  clmm 0.75485  (diff 1.8e-06)
+T= 8 FE   : iop 0.89401  clm 0.89401  (diff 2.5e-11; 95/100 units kept; logLik -622.975 vs -622.975)
+T= 8 RE   : iop 0.89288  clmm 0.89288  (diff 2.9e-06; sigma 0.9315 vs 0.9315; logLik -764.538 vs -764.538)
+T= 8 MUND : iop 0.81326  clmm 0.81325  (diff 7.6e-06)
+T=16 FE   : iop 0.88319  clm 0.88319  (diff 1.7e-11; 100/100 units kept; logLik -1304.812 vs -1304.812)
+T=16 RE   : iop 0.88256  clmm 0.88256  (diff 1.4e-06; sigma 0.8787 vs 0.8787; logLik -1467.871 vs -1467.871)
+T=16 MUND : iop 0.84297  clmm 0.84297  (diff 7.6e-07)
+
+== 3. incidental-parameters signature ==
+FE bias at T=4: G=100 +28.1%   G=300 +26.3%   (incidental-parameters bias is O(1/T), not O(1/G))
+T=8 FE bias +13.0% ; split-panel jackknife bias -2.7%  (jackknife should remove most of an O(1/T) bias)
+
+== 4. does dropping no-variation units bias anything? Mundlak on the FE-retained sample ==
+T=4: FE keeps 88% of observations; Mundlak on the retained sample: bias -0.2%
+
+DONE
