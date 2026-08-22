@@ -1,0 +1,25 @@
+## Re-run the Feb-2020 TiOP/TiOPC scripts (the code behind FPA 2024 Table 1) on the
+## Baccini escape-flexibility data, Model-3 specification; save estimates as the oracle.
+t0 <- Sys.time()
+library(foreign); library(mvtnorm)
+A <- "C:/Users/bagoz/Dropbox/Methods Projects/Underdispersion/Ordered/TIOP/Replication Files/Appendix"
+source(file.path(A, "OP_Model.R")); source(file.path(A, "ZMTIOP_Model.R")); source(file.path(A, "ZMTIOPC_Model.R"))
+data1 <- read.dta(file.path(A, "flexibility_depth_compatable.dta"))
+cat("rows:", nrow(data1), "\n")
+set.seed(9)
+fo <- EscapeFlexibility~Depth+GDP+GDPpc+Trade+Regime_di1+Regime_di1*Depth+GATTWTO+NoMembers+Democratization
+res <- list()
+res$op <- op(fo, data = data1)
+cat("OP done:", Sys.time() - t0, "\n"); print(summary(res$op))
+res$tiop1 <- iop(EscapeFlexibility~Depth+GDP+GDPpc+Trade+Regime_di1+Regime_di1*Depth+GATTWTO+NoMembers+Democratization|GDP+GDPpc+Regime_di1+Democratization, data=data1, type=c('tiop'))
+cat("TiOP1 done:", Sys.time() - t0, "\n"); print(summary(res$tiop1))
+res$tiop2 <- iop(EscapeFlexibility~Depth+GDP+GDPpc+Trade+Regime_di1+Regime_di1*Depth+GATTWTO+NoMembers+Democratization|Depth+GDP+GDPpc+Trade+Regime_di1+Regime_di1*Depth+GATTWTO+NoMembers+Democratization, data=data1, type=c('tiop'))
+cat("TiOP2 done:", Sys.time() - t0, "\n"); print(summary(res$tiop2))
+saveRDS(res, "old_tiop_results.rds")
+res$tiopc1 <- iopc(EscapeFlexibility~Depth+GDP+GDPpc+Trade+Regime_di1+Regime_di1*Depth+GATTWTO+NoMembers+Democratization|GDP+GDPpc+Regime_di1+Democratization, data=data1, type=c('tiopc'))
+cat("TiOPC1 done:", Sys.time() - t0, "\n"); print(summary(res$tiopc1))
+saveRDS(res, "old_tiop_results.rds")
+res$tiopc2 <- iopc(EscapeFlexibility~Depth+GDP+GDPpc+Trade+Regime_di1+Regime_di1*Depth+GATTWTO+NoMembers+Democratization|Depth+GDP+GDPpc+Trade+Regime_di1+Regime_di1*Depth+GATTWTO+NoMembers+Democratization, data=data1, type=c('tiopc'))
+cat("TiOPC2 done:", Sys.time() - t0, "\n"); print(summary(res$tiopc2))
+saveRDS(res, "old_tiop_results.rds")
+cat("ALL DONE\n")

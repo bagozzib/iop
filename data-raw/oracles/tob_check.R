@@ -1,0 +1,8 @@
+suppressMessages(library(iop)); tb <- read.csv("tobacco.csv"); print(table(tb$cig_count)); print(sapply(tb, class)); cat("n", nrow(tb), "\n")
+p <- MASS::polr(factor(cig_count) ~ age + grade + gender_dum, data = tb, method = "probit"); cat("polr logLik:", logLik(p), "\n"); print(coef(p)); print(p$zeta)
+m <- oprobit(cig_count ~ age + grade + gender_dum, tb); cat("iop logLik:", m$loglik, "\n"); print(coef(m))
+b <- c(1.64447, -0.70411, -1.76218, -0.65816); tau <- cumsum(c(b[1], exp(b[-1]))); cat("idcempy taus:", tau, "\n")
+X <- as.matrix(tb[, c("age","grade","gender_dum")]); beta <- c(-0.02179, 0.18750, 0.16061)
+eta <- as.numeric(X %*% beta); y <- as.integer(factor(tb$cig_count))
+Fm <- cbind(0, pnorm(outer(eta, tau, function(e, t) t - e)), 1)
+pr <- Fm[cbind(seq_along(y), y + 1)] - Fm[cbind(seq_along(y), y)]; cat("loglik at idcempy OP params (our likelihood):", sum(log(pr)), "\n")

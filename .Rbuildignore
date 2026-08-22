@@ -1,0 +1,6 @@
+^data-raw$
+^\.gitignore$
+^inst/mc/.*\.log$
+^inst/mc/fe_bias_results\.csv$
+^.*\.Rproj$
+^\.Rproj\.user$
