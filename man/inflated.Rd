@@ -123,8 +123,9 @@ this); for panels with many hundreds of units prefer \verb{re =} or
 dummies; units never or always in the inflated category are then dropped.
 A unit whose inflated-category observations are all absorbed by the ordered
 stage still has an inflation dummy at the boundary (regime probability 1);
-the fit flags it (\verb{$boundary}, \verb{$se_na}) and reports its standard error as
-\code{NA}.}
+the fit reports that dummy's standard error as \code{NA} (\verb{$se_na}) and flags
+the conditioning (\verb{$ill_conditioned}); like the outcome-equation dummies,
+the inflation dummies are exempt from the quasi-separation signatures.}
 
 \item{fe_correction}{With \code{fe}, \code{"jackknife"} applies the split-panel
 jackknife of Dhaene and Jochmans (2015): the model is refit on the two

@@ -379,8 +379,9 @@ ologit <- function(formula, data, parallel = TRUE, re = NULL, nAGQ = 15, fe = NU
 #'   dummies; units never or always in the inflated category are then dropped.
 #'   A unit whose inflated-category observations are all absorbed by the ordered
 #'   stage still has an inflation dummy at the boundary (regime probability 1);
-#'   the fit flags it (`$boundary`, `$se_na`) and reports its standard error as
-#'   `NA`.
+#'   the fit reports that dummy's standard error as `NA` (`$se_na`) and flags
+#'   the conditioning (`$ill_conditioned`); like the outcome-equation dummies,
+#'   the inflation dummies are exempt from the quasi-separation signatures.
 #' @param offset_inflation Optional offset on the latent scale of the inflation
 #'   equation: a column name in `data` or a numeric vector.
 #' @return An object of class `c("iop", "iord")` or `c("iol", "iord")`, as for

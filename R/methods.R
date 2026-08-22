@@ -292,7 +292,7 @@ print.summary.iord <- function(x, digits = max(3L, getOption("digits") - 3L), ..
   big <- is.finite(x$coefficients[, 2L]) & x$coefficients[, 2L] * x$se_scale > 50
   if (any(big))
     cat("Note: very large standard error(s) for ", paste(rownames(x$coefficients)[big], collapse = ", "),
-        " (above 50 on the standardized scale) -- the likelihood is nearly flat in that direction (often quasi-separation in the inflation stage).\n", sep = "")
+        " (above 50 on the standardized scale) -- the likelihood is nearly flat in that direction (often quasi-separation in the inflation or outcome equation).\n", sep = "")
   invisible(x)
 }
 

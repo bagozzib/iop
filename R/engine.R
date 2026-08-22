@@ -843,14 +843,18 @@
     ## graded quasi-separation signature on the standardized split coefficients
     is_int <- colnames(D$Z) == "(Intercept)"
     scaled <- abs(G_hat) * ifelse(is_int, 1, sz)               # pz x nsplit
-    big_slope <- apply(scaled[!is_int, , drop = FALSE], 2L, function(v) if (length(v)) max(v) else 0) > 10
+    ## inflation-equation unit dummies are exempt, as on the outcome side: a
+    ## unit with few observations can legitimately sit at a large value, and the
+    ## incidental-parameters warning and the conditioning flag already speak
+    excl_z <- is_int | (if (length(fe_cols_z)) fe_cols_z else FALSE)
+    big_slope <- apply(scaled[!excl_z, , drop = FALSE], 2L, function(v) if (length(v)) max(v) else 0) > 10
     big_int <- if (any(is_int)) abs(G_hat[is_int, ]) > 40 else rep(FALSE, nsplit)
     sep_c <- (big_slope | big_int) & !degenerate
     if (any(sep_c)) {
       boundary <- TRUE
       boundary_msg <- c(boundary_msg, if (nsplit == 1L)
         sprintf("the inflation equation is quasi-separated: its standardized coefficients are implausibly large (max slope %.1f, intercept %.1f on the probit/logit index scale), i.e. the split acts as a step function and its maximum-likelihood estimate may not be finite (or is numerically unbounded); the reported split coefficients and their standard errors are not interpretable -- simplify the inflation equation or drop the near-deterministic covariate",
-                max(scaled[!is_int, 1L], 0), abs(G_hat[is_int, 1L]))
+                max(scaled[!excl_z, 1L], 0), abs(G_hat[is_int, 1L]))
         else sprintf("the split equation%s for categor%s %s %s quasi-separated (standardized coefficients implausibly large; the split acts as a step function and its estimate may not be finite) -- consider split = \"common\"",
                      if (sum(sep_c) > 1L) "s" else "", if (sum(sep_c) > 1L) "ies" else "y",
                      paste(split_levels[sep_c], collapse = ", "), if (sum(sep_c) > 1L) "are" else "is"))
@@ -939,7 +943,8 @@
   if (inflated && !is.null(vn)) {
     gse <- sqrt(pmax(diag(vn)[idx$gamma], 0)); gco <- abs(theta[idx$gamma])
     gse_std <- gse * rep(ifelse(is_int, 1, sz), each = nsplit)
-    degenerate_se <- any(gse_std > 50) || any(gse > 0 & gse < 1e-6 * pmax(gco, 1))
+    keep_g <- !(idx$gamma %in% fe_pos)                          # inflation dummies exempt
+    degenerate_se <- any(gse_std[keep_g] > 50) || any(gse[keep_g] > 0 & gse[keep_g] < 1e-6 * pmax(gco[keep_g], 1))
     if (degenerate_se && !boundary) {
       boundary <- TRUE
       boundary_msg <- c(boundary_msg, "the inflation equation's standard errors are degenerate (above 50 on the standardized scale, or vanishing relative to coefficients in the hundreds): the split is quasi-separated and its coefficients are not interpretable -- simplify the inflation equation")

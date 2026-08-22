@@ -265,3 +265,28 @@ test_that("covariates measured in billionths are standardized like any other", {
   expect_equal(unname(summary(m1)$coefficients["x1s", 2]) * 1e-9, unname(summary(m0)$coefficients["x1", 2]), tolerance = 1e-5)
   expect_equal(unname(summary(m1)$coefficients["x2b", 2]) * 1e9, unname(summary(m0)$coefficients["x2", 2]), tolerance = 1e-5)
 })
+
+test_that("name collisions with the fe variable are handled in the inflation equation and by the jackknife (Reviewer A's scenarios)", {
+  set.seed(104)
+  G <- 40; Tn <- 15; n <- G * Tn
+  unit <- rep(seq_len(G), each = Tn); alpha <- rnorm(G)
+  unit_income <- rnorm(n); x1 <- rnorm(n); unit_share <- rnorm(n)
+  ystar <- 0.8 * x1 + 0.4 * unit_income + alpha[unit] + rnorm(n)
+  y <- findInterval(ystar, c(-0.8, 0.8))
+  s <- rbinom(n, 1, pnorm(0.5 + unit_share))                   # inflation process
+  y[s == 0] <- 0L
+  d <- data.frame(y, x1, unit_income, unit_share, unit, t = rep(seq_len(Tn), G))
+  ## fe_inflation = TRUE with colliding names on both sides
+  m <- suppressWarnings(suppressMessages(iop(y ~ x1 + unit_income | unit_share, d, inflate = "bottom", fe = "unit", fe_inflation = TRUE)))
+  fe_names <- names(coef(m))[m$fe_index]
+  expect_false(any(c("unit_income", "infl_unit_share") %in% fe_names))
+  expect_true(all(grepl("^unit[0-9]+$|^infl_unit[0-9]+$", fe_names)))
+  expect_equal(unname(summary(m)$block[names(coef(m)) == "unit_income"]), "outcome")
+  expect_equal(unname(summary(m)$block[names(coef(m)) == "infl_unit_share"]), "inflation")
+  ## the jackknife corrects the colliding covariate like any other common parameter
+  mj <- suppressWarnings(suppressMessages(oprobit(y ~ x1 + unit_income, d, fe = "unit", fe_correction = "jackknife", time = "t")))
+  expect_true("unit_income" %in% colnames(mj$jackknife$half_coefficients))
+  expect_false("unit_income" %in% names(coef(mj))[mj$fe_index])
+  expect_false(isTRUE(all.equal(coef(mj)[["unit_income"]], mj$coefficients_uncorrected[["unit_income"]])))
+})
+
