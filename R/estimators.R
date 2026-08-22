@@ -60,7 +60,14 @@
 #'   finite fixed effect and are dropped with a message. Maximum-likelihood
 #'   unit dummies carry incidental-parameters bias when units have few
 #'   observations (Greene 2004); the fit warns when the median unit has fewer
-#'   than 10, and `re =` or [mundlak()] are the recommended alternatives.
+#'   than 10. In the package's Monte Carlo (`system.file("mc", package =
+#'   "iop")`: ordered probit, 100 units, a covariate correlated with a N(0,1)
+#'   unit effect, 100 replications) the bias of that covariate's coefficient
+#'   is +26 / +11 / +5 / +2.5 percent at T = 4 / 8 / 16 / 32 with unit
+#'   dummies, +21 / +11 / +6 / +3 percent with a random intercept, +12 percent
+#'   throughout when pooled, and within 0.3 percent at every T with the
+#'   [mundlak()] device -- the recommended route for short panels; reserve
+#'   `fe =` for long ones.
 #' @param nAGQ Number of adaptive Gauss--Hermite quadrature nodes per random
 #'   intercept (default 15).
 #' @param weights Optional prior (survey/frequency) weights: a column name in

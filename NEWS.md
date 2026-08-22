@@ -45,7 +45,11 @@ one engine with one set of methods.
   conditional predictions), unit fixed effects as dummies (`fe =`,
   `fe_inflation = TRUE`; units without identifying variation dropped with a
   message; incidental-parameters warning for short panels), and the
-  `mundlak()` correlated-random-effects helper (both equations).
+  `mundlak()` correlated-random-effects helper (both equations). A Monte
+  Carlo (`inst/mc/`) documents the trade-off: with a covariate correlated with
+  the unit effect, unit dummies are biased +26/+11/+5/+2.5 percent at T =
+  4/8/16/32, a random intercept +21/+11/+6/+3 percent, pooled +12 percent,
+  Mundlak within 0.3 percent.
 * broom `tidy()`/`glance()`/`augment()`; texreg `extract()`.
 
 ## Data

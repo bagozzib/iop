@@ -61,7 +61,13 @@ equation. Units whose response is constant at an extreme category have no
 finite fixed effect and are dropped with a message. Maximum-likelihood
 unit dummies carry incidental-parameters bias when units have few
 observations (Greene 2004); the fit warns when the median unit has fewer
-than 10, and \verb{re =} or \code{\link[=mundlak]{mundlak()}} are the recommended alternatives.}
+than 10. In the package's Monte Carlo (\code{system.file("mc", package = "iop")}: ordered probit, 100 units, a covariate correlated with a N(0,1)
+unit effect, 100 replications) the bias of that covariate's coefficient
+is +26 / +11 / +5 / +2.5 percent at T = 4 / 8 / 16 / 32 with unit
+dummies, +21 / +11 / +6 / +3 percent with a random intercept, +12 percent
+throughout when pooled, and within 0.3 percent at every T with the
+\code{\link[=mundlak]{mundlak()}} device -- the recommended route for short panels; reserve
+\verb{fe =} for long ones.}
 
 \item{weights}{Optional prior (survey/frequency) weights: a column name in
 \code{data} or a numeric vector aligned to its rows.}
