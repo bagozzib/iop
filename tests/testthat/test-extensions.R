@@ -79,8 +79,9 @@ test_that("split-panel jackknife for fixed effects reduces the incidental-parame
   alpha <- rnorm(G)[unit]; x1 <- rnorm(n) + 0.5 * alpha; x2 <- rnorm(n)
   y <- findInterval(0.8 * x1 - 0.5 * x2 + alpha + rnorm(n), c(-0.8, 0.6, 1.8))
   d <- data.frame(y, x1, x2, unit, t = rep(seq_len(T), G))
-  m0 <- suppressMessages(oprobit(y ~ x1 + x2, d, fe = "unit"))
-  mj <- suppressMessages(oprobit(y ~ x1 + x2, d, fe = "unit", fe_correction = "jackknife", time = "t"))
+  ## T = 8 triggers the short-panel incidental-parameters warning by design
+  m0 <- suppressWarnings(suppressMessages(oprobit(y ~ x1 + x2, d, fe = "unit")))
+  mj <- suppressWarnings(suppressMessages(oprobit(y ~ x1 + x2, d, fe = "unit", fe_correction = "jackknife", time = "t")))
   expect_equal(mj$fe_correction, "jackknife")
   expect_equal(unname(mj$coefficients_uncorrected[c("x1", "x2")]), unname(coef(m0)[c("x1", "x2")]), tolerance = 1e-8)
   expect_lt(abs(coef(mj)[["x1"]] - 0.8), abs(coef(m0)[["x1"]] - 0.8))     # corrected closer to the truth
