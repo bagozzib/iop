@@ -27,7 +27,10 @@ predict(
 - newdata:
 
   Optional data frame of covariate profiles; if omitted, the estimation
-  data are used.
+  data are used. Every covariate of both equations must be present (a
+  missing one is an error); extra columns are ignored; a factor level
+  not seen at estimation is an error; rows with missing covariate values
+  give `NA` predictions.
 
 - type:
 

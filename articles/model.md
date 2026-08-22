@@ -121,7 +121,7 @@ m_tiopc <- iop(f, data = pta, inflate = "top", correlated = TRUE)
 #> The inflation equation contains no covariate that is excluded from the outcome equation; the split is then identified by functional form alone. An exclusion restriction is advisable.
 c(rho = coef(m_tiopc)["rho"], confint(m_tiopc, parm = "rho"))
 #>     rho.rho                         
-#> -0.01486497 -0.92973339  0.92558848
+#> -0.01486501 -0.92973330  0.92558838
 lr_test(m_tiop, m_tiopc)
 #> Likelihood-ratio test
 #>   LR = 0.0003 on 1 df, p = 0.9861
@@ -166,6 +166,10 @@ f_bp <- violence ~ loggdppc + parliament + disaster + major_oil + major_primary 
   loggdppc + parliament
 m_common   <- iop(f_bp, data = bp, inflate = "bottom")
 m_category <- iop(f_bp, data = bp, inflate = "bottom", split = "category")
+#> Warning in .iord_fit(formula, data, link = "probit", inflate = inflate, : iop:
+#> the split equation for category civil war is quasi-separated (standardized
+#> coefficients implausibly large; the split acts as a step function and its
+#> estimate is not finite) -- consider split = "common".
 compare_models(common = m_common, category = m_category)
 #>      model
 #> 1   common
@@ -178,6 +182,7 @@ compare_models(common = m_common, category = m_category)
 #> 2 -1357.391 13 2740.782 2813.489 1984
 split_test(m_common)
 #> Test of a common split equation against category-specific split equations (Brown, Harris and Spencer 2020)
+#> LM information: outer product of gradients (Brown, Harris and Spencer); a local screening statistic -- report the LR when they disagree
 #>  test statistic df  p.value logLik_common logLik_category
 #>    LM   266.797  3 1.52e-57      -1385.91              NA
 #>    LR    57.036  3 2.52e-12      -1385.91        -1357.39
@@ -199,16 +204,25 @@ m_category
 #> loggdppc       -1.7225  -12.1321
 #> parliament     -0.9057    3.1979
 #> 
-#> logLik: -1357.39   N: 1984
+#> logLik: -1357.39   N: 1984 
+#> WARNING: boundary fit -- the split equation for category civil war is quasi-separated (standardized coefficients implausibly large; the split acts as a step function and its estimate is not finite) -- consider split = "common".
 ```
 
-Both tests reject the common split decisively, and the fitted split
-equations say why: the split that governs whether a country can
-experience *repression* is the familiar gradual one, while the split
-that governs whether it can experience *civil war* is far steeper in
-income – civil war is effectively ruled out above a threshold of log GDP
-per capita, an empirical regularity the common split had to average
-over. Under a category-specific split the coefficients are named
+Both tests reject the common split decisively. The LM is a *local* test
+evaluated at the common-split estimates – correctly sized under the null
+in simulation (with either the outer-product information of Brown,
+Harris and Spencer, the default, or the observed information,
+`information = "hessian"`), but far from the LR when the restriction is
+strongly violated, as here (267 versus 57; the observed information is
+not even positive definite at that point, so the Hessian form is
+reported as `NA`). Treat the LM as a screen and report the LR. The
+fitted split equations say why the common split is rejected: the split
+that governs whether a country can experience *repression* is the
+familiar gradual one, while the split that governs whether it can
+experience *civil war* is far steeper in income – civil war is
+effectively ruled out above a threshold of log GDP per capita, an
+empirical regularity the common split had to average over. Under a
+category-specific split the coefficients are named
 `infl_<term>:<category>`, and `predict(type = "regime")` and the regime
 rows of
 [`first_difference()`](https://bagozzib.github.io/iop/reference/first_difference.md)
@@ -283,7 +297,7 @@ m_ziop <- iop(violence ~ loggdppc + parliament + disaster + major_oil + major_pr
               data = bp, inflate = "bottom")
 sort(round(m_ziop$start_logliks, 2), decreasing = TRUE)
 #> [1] -1384.26 -1384.26 -1390.35 -1390.35 -1390.35 -1390.38 -1390.39 -1401.75
-#> [9] -1412.93
+#> [9] -1412.92
 ```
 
 Several starts reach a local optimum near -1390; the reported fit is the
@@ -324,18 +338,53 @@ c(inflated = m0$loglik, ordered = m0$loglik_uninflated)
 #> -438.8916 -438.8916
 ```
 
-A second boundary has the opposite look: a few observations in the
-inflated category are predicted to be inflated *with certainty* (regime
-probability 0) and the rest to be ordered with certainty, so the split
-is quasi-separated and its coefficients run off to infinity (standard
-errors in the hundreds). The flag names that case too, and the remedy is
-a simpler inflation equation. The same `$boundary` flag marks a
-correlation estimate at $`|\rho| > 0.985`$ – report the uncorrelated fit
-– and a random-intercept standard deviation at zero – there is no unit
-heterogeneity in that equation. Very large standard errors in the
-inflation equation without a flag, which
-[`summary()`](https://rdrr.io/r/base/summary.html) notes, point to
-near-separation in the split rather than to a boundary.
+A second boundary has the opposite look: the split acts as a step
+function – a split covariate that classifies units almost perfectly, or
+a few observations in the inflated category predicted to be inflated
+*with certainty* – so the split coefficients run off to infinity
+(standardized coefficients in the tens or hundreds, standard errors in
+the hundreds or, once the curvature collapses, numerically zero). The
+flag catches this graded case too, by the size of the standardized split
+coefficients (slope above 10, intercept above 40; the sharpest
+legitimate splits in the package’s applications reach 6 and 21) and by
+degenerate split standard errors, and the remedy is a simpler inflation
+equation. The same `$boundary` flag marks a correlation estimate at
+$`|\rho| > 0.985`$ – report the uncorrelated fit – and a
+random-intercept standard deviation at zero – there is no unit
+heterogeneity in that equation.
+
+A third boundary belongs to the cutpoints rather than the split. The
+ordered stage can empty the inflated category: the inflation process
+absorbs every observation in it, the ordered-stage probability of that
+category goes to zero for every unit, and the fit is a hurdle-type split
+– the adjacent cutpoint runs to $`-\infty`$ (bottom-inflated) or
+$`+\infty`$ (top-inflated), or the two cutpoints bracketing a middle
+category coincide. The likelihood is flat in that direction, the finite
+cutpoint the optimizer stops at is an artifact of the stopping rule, and
+a generalized inverse would hand it a reassuring standard error. The
+flag fires when the ordered stage supplies less than 1e-6 of the
+inflated category’s fitted probability mass (`predict(type = "zeros")`
+shows the two components), names the cutpoint, and reports its standard
+error as `NA`; the other parameters are unaffected. Our stress battery
+found this case on data with no genuine inflation (a top-inflated fit to
+`AER::BankWages`, where every manager is attributed to the split), which
+is the situation in which it should be expected.
+
+Two further fields complete the picture and are printed by
+[`summary()`](https://rdrr.io/r/base/summary.html): `$ill_conditioned`
+(the information matrix has reciprocal condition number below 1e-12 in
+the optimizer’s scaled parameterization, with every covariate column
+standardized so that the units of the covariates play no role:
+near-collinear covariates or a near-flat split direction; those standard
+errors are unreliable) and `$flat_hessian` (a converged optimum with a
+near-flat direction: weak identification, typically an inflation
+equation without an exclusion restriction). A delta-method variance that
+is not positive at such an optimum is reported as an `NA` standard
+error, never as zero. All of these thresholds are fixed by design and
+listed in [`?iop`](https://bagozzib.github.io/iop/reference/inflated.md)
+(“Diagnostics and fixed thresholds”); they were set so that every
+legitimate fit in the package’s applications and stress tests passes and
+every constructed boundary case is caught.
 
 ## Which test for which comparison
 

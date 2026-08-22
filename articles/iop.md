@@ -134,6 +134,7 @@ inflation_test(m_ziop)
 #>         raw     5.256             0.000            1.000       0.000
 #>         AIC     4.599             0.000            1.000       0.000
 #>         BIC     2.761             0.003            0.997       0.006
+#> (The plain model is nested at the boundary of the inflated one, so the Vuong test is contested for this comparison; for a reported test add the parametric-bootstrap LR with boot = 199 or more.)
 compare_models(op = m_op, ziop = m_ziop)
 #>   model                                              type    logLik df      AIC
 #> 1    op                                    Ordered probit -1432.241  7 2878.483

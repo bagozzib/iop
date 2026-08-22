@@ -95,6 +95,7 @@ inflation_test(m)
 #>         raw     7.967                 0                1           0
 #>         AIC     7.808                 0                1           0
 #>         BIC     7.445                 0                1           0
+#> (The plain model is nested at the boundary of the inflated one, so the Vuong test is contested for this comparison; for a reported test add the parametric-bootstrap LR with boot = 199 or more.)
 # \donttest{
 inflation_test(m, boot = 99)       # parametric-bootstrap likelihood-ratio test
 #> Inflation test: inflated category "2" (observed share 0.587)

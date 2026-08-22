@@ -75,7 +75,11 @@ iol(
 
   A model formula `y ~ x1 + x2`. The response may be an ordered factor,
   a factor (level order taken as the ordinal order), or a
-  numeric/integer vector (sorted unique values define the order).
+  numeric/integer vector (sorted unique values define the order). The
+  outcome equation has no intercept (the cutpoints absorb it), so an
+  explicit `0 +` / `- 1` is ignored with a message and factors are coded
+  as with an intercept; a set of columns that sums to a constant is
+  rejected as rank deficient.
 
 - data:
 
@@ -145,12 +149,22 @@ iol(
   within 0.3 percent at every T with the
   [`mundlak()`](https://bagozzib.github.io/iop/reference/mundlak.md)
   device – the recommended route for short panels; reserve `fe =` for
-  long ones.
+  long ones. Computationally the dummies enter the parameter vector one
+  per unit, and the exact-Hessian Newton polish and the covariance cost
+  grow roughly with the square of the number of parameters (about 0.5 s
+  at 20 units, 3 s at 100, 18 s at 300 for a plain ordered probit on
+  4,000 rows; the multistart of an inflated model multiplies this); for
+  panels with many hundreds of units prefer `re =` or
+  [`mundlak()`](https://bagozzib.github.io/iop/reference/mundlak.md).
 
 - fe_inflation:
 
   Logical: with `fe`, also give the inflation equation unit dummies;
-  units never or always in the inflated category are then dropped.
+  units never or always in the inflated category are then dropped. A
+  unit whose inflated-category observations are all absorbed by the
+  ordered stage still has an inflation dummy at the boundary (regime
+  probability 1); the fit flags it (`$boundary`, `$se_na`) and reports
+  its standard error as `NA`.
 
 - fe_correction:
 
@@ -162,12 +176,18 @@ iol(
   removing the leading incidental-parameters bias; the uncorrected
   estimates are kept in `object$coefficients_uncorrected`, the
   half-panel estimates and log-likelihoods in `object$jackknife`, and
-  the full-sample covariance is reported. Units with a single
-  observation do not enter the half-panels. The correction is only as
-  good as the half-panel fits: when a covariate is identified mainly by
-  a within-unit trend, or the half-panels are very short, the half-panel
-  estimates are noisy and the corrected estimate inherits that noise –
-  inspect `object$jackknife$half_coefficients` before reporting it.
+  the full-sample covariance is reported: Dhaene and Jochmans (2015,
+  Section 2) show that the split-panel jackknife removes the leading
+  bias without changing the first-order asymptotic variance, so the
+  full-sample covariance is the asymptotically valid one for the
+  corrected estimator (its finite-sample variance is somewhat larger,
+  which `se = "bootstrap"` cannot assess under `fe`; treat the intervals
+  as approximate). Units with a single observation do not enter the
+  half-panels. The correction is only as good as the half-panel fits:
+  when a covariate is identified mainly by a within-unit trend, or the
+  half-panels are very short, the half-panel estimates are noisy and the
+  corrected estimate inherits that noise – inspect
+  `object$jackknife$half_coefficients` before reporting it.
 
 - time:
 
@@ -217,7 +237,10 @@ iol(
 
 - nboot:
 
-  Number of bootstrap refits for `se = "bootstrap"` (default 200).
+  Number of bootstrap refits for `se = "bootstrap"` (default 200). Each
+  refit costs about one fit of the model (roughly a third of a second
+  per refit for the bundled `bp` ZiOP), so budget a minute or two at the
+  default on data of that size, and use `cores`.
 
 - cores:
 
@@ -231,9 +254,12 @@ iol(
 
 - maxit, reltol:
 
-  Optimizer controls passed to
-  [`stats::optim()`](https://rdrr.io/r/stats/optim.html) (BFGS with the
-  analytic gradient, followed by an exact-Hessian Newton polish).
+  Controls for the BFGS stage of the optimizer, passed to
+  [`stats::optim()`](https://rdrr.io/r/stats/optim.html); the
+  exact-Hessian Newton polish that follows runs up to 25 further
+  iterations regardless of `maxit` (so `maxit` bounds the quasi-Newton
+  phase, not the total). Results are insensitive to `maxit` above a few
+  hundred; `maxit = 0` is reported as non-converged.
 
 ## Value
 
@@ -307,6 +333,46 @@ Random intercepts (`re`) enter the outcome equation; with
 `re_inflation = TRUE` an independent random intercept also enters the
 inflation equation, integrated by two-dimensional adaptive Gauss–Hermite
 quadrature (`nAGQ^2` nodes per unit).
+
+## Diagnostics and fixed thresholds
+
+Every fit carries programmatic diagnostics that
+[`summary()`](https://rdrr.io/r/base/summary.html) and
+[`print()`](https://rdrr.io/r/base/print.html) also report.
+`object$boundary` (with `object$boundary_messages`) is `TRUE` when (i) a
+split equation is degenerate – every fitted regime probability within
+1e-6 of 0 or 1 (collapse to the plain ordered model, or a perfect
+split); (ii) a split equation is quasi-separated: a standardized split
+slope (coefficient times the covariate's SD) above 10 or a split
+intercept above 40 in absolute value, i.e. the split acts as a step
+function and its maximum-likelihood estimate is not finite (legitimately
+sharp splits in the package's applications stay below 6 and 21), or a
+split standard error above 50 or below 1e-6 times its coefficient; (iii)
+`rho` beyond 0.985 in absolute value; (iv) a random-intercept SD below
+1e-3; (v) the ordered stage supplies less than 1e-6 of the inflated
+category's fitted probability mass – the inflation process absorbs every
+observation in that category (a hurdle-type split), so the adjacent
+cutpoint is at \\-\infty\\ (bottom) or \\+\infty\\ (top), or the two
+cutpoints bracketing a middle category coincide; the finite value the
+optimizer stops at is an artifact and that cutpoint's standard error is
+reported as `NA`. `object$converged` is `FALSE` when the Newton
+decrement at the optimum exceeds 1e-6 and the gradient (per observation)
+exceeds 1e-6 or the Hessian is indefinite; `object$flat_hessian` marks a
+converged optimum with a near-flat direction (relative eigenvalue of the
+final scaled Hessian below 1e-10, weak identification; every
+ill-conditioned fit is flat, a flat fit whose information matrix still
+inverts has computable but large standard errors);
+`object$ill_conditioned` marks an information matrix with reciprocal
+condition number below 1e-12 (near-collinear covariates or a near-flat
+split), computed in the optimizer's scaled parameterization – every
+covariate column standardized – so that the units of the covariates do
+not affect it; `object$se_na` lists parameters whose delta-method
+variance is not positive (reported as `NA`, never as 0). These
+thresholds are fixed by design (they are not tuning parameters) and were
+chosen from the package's applications and stress tests so that every
+legitimate fit in them passes and every constructed boundary case is
+caught; see
+[`vignette("model")`](https://bagozzib.github.io/iop/articles/model.md).
 
 **Category-specific split equations.** With `split = "category"` every
 non-inflated category \\j\\ gets its own split equation \\s\_{ij}^\* =

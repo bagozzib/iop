@@ -214,7 +214,7 @@ is a standard one-degree-of-freedom test:</p>
 <span><span class="co">#&gt; The inflation equation contains no covariate that is excluded from the outcome equation; the split is then identified by functional form alone. An exclusion restriction is advisable.</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>rho <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/coef.html" class="external-link">coef</a></span><span class="op">(</span><span class="va">m_tiopc</span><span class="op">)</span><span class="op">[</span><span class="st">"rho"</span><span class="op">]</span>, <span class="fu"><a href="https://rdrr.io/r/stats/confint.html" class="external-link">confint</a></span><span class="op">(</span><span class="va">m_tiopc</span>, parm <span class="op">=</span> <span class="st">"rho"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt;     rho.rho                         </span></span>
-<span><span class="co">#&gt; -0.01486497 -0.92973339  0.92558848</span></span>
+<span><span class="co">#&gt; -0.01486501 -0.92973330  0.92558838</span></span>
 <span><span class="fu"><a href="../reference/lr_test.html">lr_test</a></span><span class="op">(</span><span class="va">m_tiop</span>, <span class="va">m_tiopc</span><span class="op">)</span></span>
 <span><span class="co">#&gt; Likelihood-ratio test</span></span>
 <span><span class="co">#&gt;   LR = 0.0003 on 1 df, p = 0.9861</span></span></code></pre></div>
@@ -262,6 +262,10 @@ democracy):</p>
 <span>  <span class="va">loggdppc</span> <span class="op">+</span> <span class="va">parliament</span></span>
 <span><span class="va">m_common</span>   <span class="op">&lt;-</span> <span class="fu"><a href="../reference/inflated.html">iop</a></span><span class="op">(</span><span class="va">f_bp</span>, data <span class="op">=</span> <span class="va">bp</span>, inflate <span class="op">=</span> <span class="st">"bottom"</span><span class="op">)</span></span>
 <span><span class="va">m_category</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/inflated.html">iop</a></span><span class="op">(</span><span class="va">f_bp</span>, data <span class="op">=</span> <span class="va">bp</span>, inflate <span class="op">=</span> <span class="st">"bottom"</span>, split <span class="op">=</span> <span class="st">"category"</span><span class="op">)</span></span>
+<span><span class="co">#&gt; Warning in .iord_fit(formula, data, link = "probit", inflate = inflate, : iop:</span></span>
+<span><span class="co">#&gt; the split equation for category civil war is quasi-separated (standardized</span></span>
+<span><span class="co">#&gt; coefficients implausibly large; the split acts as a step function and its</span></span>
+<span><span class="co">#&gt; estimate is not finite) -- consider split = "common".</span></span>
 <span><span class="fu"><a href="../reference/compare_models.html">compare_models</a></span><span class="op">(</span>common <span class="op">=</span> <span class="va">m_common</span>, category <span class="op">=</span> <span class="va">m_category</span><span class="op">)</span></span>
 <span><span class="co">#&gt;      model</span></span>
 <span><span class="co">#&gt; 1   common</span></span>
@@ -274,6 +278,7 @@ democracy):</p>
 <span><span class="co">#&gt; 2 -1357.391 13 2740.782 2813.489 1984</span></span>
 <span><span class="fu"><a href="../reference/split_test.html">split_test</a></span><span class="op">(</span><span class="va">m_common</span><span class="op">)</span></span>
 <span><span class="co">#&gt; Test of a common split equation against category-specific split equations (Brown, Harris and Spencer 2020)</span></span>
+<span><span class="co">#&gt; LM information: outer product of gradients (Brown, Harris and Spencer); a local screening statistic -- report the LR when they disagree</span></span>
 <span><span class="co">#&gt;  test statistic df  p.value logLik_common logLik_category</span></span>
 <span><span class="co">#&gt;    LM   266.797  3 1.52e-57      -1385.91              NA</span></span>
 <span><span class="co">#&gt;    LR    57.036  3 2.52e-12      -1385.91        -1357.39</span></span>
@@ -295,14 +300,23 @@ democracy):</p>
 <span><span class="co">#&gt; loggdppc       -1.7225  -12.1321</span></span>
 <span><span class="co">#&gt; parliament     -0.9057    3.1979</span></span>
 <span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; logLik: -1357.39   N: 1984</span></span></code></pre></div>
-<p>Both tests reject the common split decisively, and the fitted split
-equations say why: the split that governs whether a country can
-experience <em>repression</em> is the familiar gradual one, while the
-split that governs whether it can experience <em>civil war</em> is far
-steeper in income – civil war is effectively ruled out above a threshold
-of log GDP per capita, an empirical regularity the common split had to
-average over. Under a category-specific split the coefficients are named
+<span><span class="co">#&gt; logLik: -1357.39   N: 1984 </span></span>
+<span><span class="co">#&gt; WARNING: boundary fit -- the split equation for category civil war is quasi-separated (standardized coefficients implausibly large; the split acts as a step function and its estimate is not finite) -- consider split = "common".</span></span></code></pre></div>
+<p>Both tests reject the common split decisively. The LM is a
+<em>local</em> test evaluated at the common-split estimates – correctly
+sized under the null in simulation (with either the outer-product
+information of Brown, Harris and Spencer, the default, or the observed
+information, <code>information = "hessian"</code>), but far from the LR
+when the restriction is strongly violated, as here (267 versus 57; the
+observed information is not even positive definite at that point, so the
+Hessian form is reported as <code>NA</code>). Treat the LM as a screen
+and report the LR. The fitted split equations say why the common split
+is rejected: the split that governs whether a country can experience
+<em>repression</em> is the familiar gradual one, while the split that
+governs whether it can experience <em>civil war</em> is far steeper in
+income – civil war is effectively ruled out above a threshold of log GDP
+per capita, an empirical regularity the common split had to average
+over. Under a category-specific split the coefficients are named
 <code>infl_&lt;term&gt;:&lt;category&gt;</code>, and
 <code>predict(type = "regime")</code> and the regime rows of
 <code><a href="../reference/first_difference.html">first_difference()</a></code> / <code><a href="../reference/ame.html">ame()</a></code> report one
@@ -374,7 +388,7 @@ real example of two modes:</p>
 <span>              data <span class="op">=</span> <span class="va">bp</span>, inflate <span class="op">=</span> <span class="st">"bottom"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/sort.html" class="external-link">sort</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="va">m_ziop</span><span class="op">$</span><span class="va">start_logliks</span>, <span class="fl">2</span><span class="op">)</span>, decreasing <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] -1384.26 -1384.26 -1390.35 -1390.35 -1390.35 -1390.38 -1390.39 -1401.75</span></span>
-<span><span class="co">#&gt; [9] -1412.93</span></span></code></pre></div>
+<span><span class="co">#&gt; [9] -1412.92</span></span></code></pre></div>
 <p>Several starts reach a local optimum near -1390; the reported fit is
 the mode at -1384.26 (Table 1 of Bagozzi et al. 2015). A spread of
 several units across starts is the signature of multimodality;
@@ -409,19 +423,55 @@ flagged:</p>
 <span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>inflated <span class="op">=</span> <span class="va">m0</span><span class="op">$</span><span class="va">loglik</span>, ordered <span class="op">=</span> <span class="va">m0</span><span class="op">$</span><span class="va">loglik_uninflated</span><span class="op">)</span></span>
 <span><span class="co">#&gt;  inflated   ordered </span></span>
 <span><span class="co">#&gt; -438.8916 -438.8916</span></span></code></pre></div>
-<p>A second boundary has the opposite look: a few observations in the
-inflated category are predicted to be inflated <em>with certainty</em>
-(regime probability 0) and the rest to be ordered with certainty, so the
-split is quasi-separated and its coefficients run off to infinity
-(standard errors in the hundreds). The flag names that case too, and the
-remedy is a simpler inflation equation. The same <code>$boundary</code>
-flag marks a correlation estimate at
+<p>A second boundary has the opposite look: the split acts as a step
+function – a split covariate that classifies units almost perfectly, or
+a few observations in the inflated category predicted to be inflated
+<em>with certainty</em> – so the split coefficients run off to infinity
+(standardized coefficients in the tens or hundreds, standard errors in
+the hundreds or, once the curvature collapses, numerically zero). The
+flag catches this graded case too, by the size of the standardized split
+coefficients (slope above 10, intercept above 40; the sharpest
+legitimate splits in the package’s applications reach 6 and 21) and by
+degenerate split standard errors, and the remedy is a simpler inflation
+equation. The same <code>$boundary</code> flag marks a correlation
+estimate at
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">|</mo><mi>ρ</mi><mo stretchy="false" form="prefix">|</mo><mo>&gt;</mo><mn>0.985</mn></mrow><annotation encoding="application/x-tex">|\rho| &gt; 0.985</annotation></semantics></math>
 – report the uncorrelated fit – and a random-intercept standard
-deviation at zero – there is no unit heterogeneity in that equation.
-Very large standard errors in the inflation equation without a flag,
-which <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> notes, point to near-separation in the
-split rather than to a boundary.</p>
+deviation at zero – there is no unit heterogeneity in that equation.</p>
+<p>A third boundary belongs to the cutpoints rather than the split. The
+ordered stage can empty the inflated category: the inflation process
+absorbs every observation in it, the ordered-stage probability of that
+category goes to zero for every unit, and the fit is a hurdle-type split
+– the adjacent cutpoint runs to
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>−</mi><mi>∞</mi></mrow><annotation encoding="application/x-tex">-\infty</annotation></semantics></math>
+(bottom-inflated) or
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>+</mi><mi>∞</mi></mrow><annotation encoding="application/x-tex">+\infty</annotation></semantics></math>
+(top-inflated), or the two cutpoints bracketing a middle category
+coincide. The likelihood is flat in that direction, the finite cutpoint
+the optimizer stops at is an artifact of the stopping rule, and a
+generalized inverse would hand it a reassuring standard error. The flag
+fires when the ordered stage supplies less than 1e-6 of the inflated
+category’s fitted probability mass (<code>predict(type = "zeros")</code>
+shows the two components), names the cutpoint, and reports its standard
+error as <code>NA</code>; the other parameters are unaffected. Our
+stress battery found this case on data with no genuine inflation (a
+top-inflated fit to <code>AER::BankWages</code>, where every manager is
+attributed to the split), which is the situation in which it should be
+expected.</p>
+<p>Two further fields complete the picture and are printed by
+<code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code>: <code>$ill_conditioned</code> (the information
+matrix has reciprocal condition number below 1e-12 in the optimizer’s
+scaled parameterization, with every covariate column standardized so
+that the units of the covariates play no role: near-collinear covariates
+or a near-flat split direction; those standard errors are unreliable)
+and <code>$flat_hessian</code> (a converged optimum with a near-flat
+direction: weak identification, typically an inflation equation without
+an exclusion restriction). A delta-method variance that is not positive
+at such an optimum is reported as an <code>NA</code> standard error,
+never as zero. All of these thresholds are fixed by design and listed in
+<code><a href="../reference/inflated.html">?iop</a></code> (“Diagnostics and fixed thresholds”); they were set so
+that every legitimate fit in the package’s applications and stress tests
+passes and every constructed boundary case is caught.</p>
 </div>
 </div>
 <div class="section level2">

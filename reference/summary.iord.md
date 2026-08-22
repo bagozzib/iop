@@ -74,7 +74,7 @@ s
 #> Inflation equation (P(ordered regime); inflated category "none", observed share 0.716, mean fitted P(ordered regime) 0.783):
 #>             Estimate Std. Error z value Pr(>|z|)    
 #> (Intercept)  19.4107     3.5153   5.522 3.36e-08 ***
-#> loggdppc     -2.1231     0.3763  -5.642 1.68e-08 ***
+#> loggdppc     -2.1231     0.3763  -5.643 1.68e-08 ***
 #> parliament   -0.4271     0.3735  -1.143    0.253    
 #> disaster     -0.1204     0.1412  -0.853    0.394    
 #> ---
@@ -82,8 +82,8 @@ s
 #> logLik = -1392.86   AIC = 2803.72   BIC = 2854.05   df = 9
 s$coefficients[s$block == "inflation", ]
 #>                    Estimate Std. Error   z value     Pr(>|z|)
-#> infl_(Intercept) 19.4106697  3.5153428  5.521700 3.357347e-08
-#> infl_loggdppc    -2.1231474  0.3762778 -5.642500 1.675986e-08
+#> infl_(Intercept) 19.4106697  3.5153426  5.521701 3.357342e-08
+#> infl_loggdppc    -2.1231474  0.3762778 -5.642500 1.675983e-08
 #> infl_parliament  -0.4271020  0.3735361 -1.143402 2.528717e-01
 #> infl_disaster    -0.1203971  0.1411580 -0.852924 3.937014e-01
 ```

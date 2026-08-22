@@ -144,7 +144,7 @@ predict(m, newdata = nd, type = "inflated", se.fit = TRUE)
 #> [1] 4.629630e-13 4.038893e-03 9.673703e-01
 #> 
 #> $se.fit
-#> [1] 3.742467e-12 9.159497e-03 3.618732e-02
+#> [1] 3.742466e-12 9.159496e-03 3.618732e-02
 ```
 
 ## First differences
@@ -190,10 +190,12 @@ first_difference(m, "loggdppc", from = 7, to = 9, stage = "inflation")
 ```
 
 Averaging over the estimation data instead of fixing a profile
-(`average = TRUE`) lets every observation keep its own other covariates,
-and `ci = "sim"` replaces the delta method by simulation from the
-asymptotic distribution of the parameters (Krinsky and Robb 1986; King,
-Tomz and Wittenberg 2000):
+(`average = TRUE`) lets every observation keep its own other covariates
+(the average honours the fit’s `weights`, as does
+[`ame()`](https://bagozzib.github.io/iop/reference/ame.md)), and
+`ci = "sim"` replaces the delta method by simulation from the asymptotic
+distribution of the parameters (Krinsky and Robb 1986; King, Tomz and
+Wittenberg 2000):
 
 ``` r
 
@@ -319,10 +321,10 @@ distinct.
 
 broom::tidy(m, conf.int = TRUE)[1:4, ]
 #>         term     estimate  std.error   statistic      p.value component
-#> 1   loggdppc  0.001604483 0.05769494  0.02780978 9.778139e-01   outcome
+#> 1   loggdppc  0.001604483 0.05769493  0.02780978 9.778139e-01   outcome
 #> 2 parliament -0.095933570 0.16898335 -0.56771018 5.702318e-01   outcome
-#> 3   disaster  0.273731556 0.03281743  8.34104268 7.363831e-17   outcome
-#> 4  major_oil  1.900762272 0.45019319  4.22210353 2.420329e-05   outcome
+#> 3   disaster  0.273731556 0.03281743  8.34104273 7.363828e-17   outcome
+#> 4  major_oil  1.900762272 0.45019319  4.22210354 2.420329e-05   outcome
 #>     conf.low conf.high
 #> 1 -0.1114755 0.1146845
 #> 2 -0.4271349 0.2352677

@@ -92,7 +92,11 @@ the first element of `gamma`), unless `X` / `Z` matrices are supplied.
 
 [`iop()`](https://bagozzib.github.io/iop/reference/inflated.md),
 [`iol()`](https://bagozzib.github.io/iop/reference/inflated.md),
-[`simulate.iord()`](https://bagozzib.github.io/iop/reference/simulate.iord.md)
+[`simulate.iord()`](https://bagozzib.github.io/iop/reference/simulate.iord.md);
+[`riord()`](https://bagozzib.github.io/iop/reference/iord-distribution.md)
+is the low-level response sampler given linear predictors (the d/p/q/r
+family), whereas `riop()` draws whole data sets including the
+covariates.
 
 Other simulation and diagnostics:
 [`iord-distribution`](https://bagozzib.github.io/iop/reference/iord-distribution.md),

@@ -142,6 +142,7 @@ probit models. <em>Stata Journal</em>, 21, 3-38.</p>
 <span class="r-out co"><span class="r-pr">#&gt;</span>         raw     7.967                 0                1           0</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>         AIC     7.808                 0                1           0</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>         BIC     7.445                 0                1           0</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> (The plain model is nested at the boundary of the inflated one, so the Vuong test is contested for this comparison; for a reported test add the parametric-bootstrap LR with boot = 199 or more.)</span>
 <span class="r-in"><span><span class="co"># \donttest{</span></span></span>
 <span class="r-in"><span><span class="fu">inflation_test</span><span class="op">(</span><span class="va">m</span>, boot <span class="op">=</span> <span class="fl">99</span><span class="op">)</span>       <span class="co"># parametric-bootstrap likelihood-ratio test</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Inflation test: inflated category "2" (observed share 0.587)</span>

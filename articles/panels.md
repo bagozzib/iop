@@ -202,8 +202,21 @@ rbind(uncorrected = m_jk$coefficients_uncorrected[c("x1", "x2")],
 #> truth       0.8000000 -0.5000000
 ```
 
-The correction is only as good as the two half-panel fits, which are
-stored in `m_jk$jackknife`. When a covariate is identified mainly by a
+The reported covariance after the correction is the full-sample one:
+Dhaene and Jochmans (2015) show that the split-panel jackknife removes
+the leading bias without changing the first-order asymptotic variance,
+so it is the asymptotically valid covariance for the corrected estimator
+([`summary()`](https://rdrr.io/r/base/summary.html) says so); in finite
+samples the corrected estimator is somewhat noisier, so treat its
+intervals as approximate. A computational note: the dummies enter the
+parameter vector one per unit, and the exact-Hessian steps cost roughly
+the square of the parameter count (about 0.5 s at 20 units, 3 s at 100,
+18 s at 300 for an ordered probit on 4,000 rows, more for an inflated
+model’s multistart), so for panels with many hundreds of units prefer
+`re =` or
+[`mundlak()`](https://bagozzib.github.io/iop/reference/mundlak.md). The
+correction is only as good as the two half-panel fits, which are stored
+in `m_jk$jackknife`. When a covariate is identified mainly by a
 within-unit trend – as log GDP per capita is in `bp`, where 99 percent
 of its within-country variation is linear in time – the half-panels
 barely identify it, their estimates are far from the full-sample one,

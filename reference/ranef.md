@@ -48,10 +48,10 @@ m <- oprobit(y ~ x1 + x2, d, re = "unit", nAGQ = 7)
 #> Warning: oprobit: a random-intercept standard deviation is at zero: the data show no unit-level heterogeneity in that equation.
 head(ranef(m))
 #>   unit             u       u_sd
-#> 1    1 -2.339408e-11 3.1621e-06
+#> 1    1 -2.339409e-11 3.1621e-06
 #> 2    2  1.595808e-11 3.1621e-06
 #> 3    3  2.199489e-11 3.1621e-06
-#> 4    4  5.633958e-11 3.1621e-06
+#> 4    4  5.633959e-11 3.1621e-06
 #> 5    5 -1.857501e-11 3.1621e-06
 #> 6    6 -2.565354e-11 3.1621e-06
 ## marginal (population-averaged) vs conditional (u = 0) probabilities

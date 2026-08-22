@@ -281,14 +281,25 @@ incidental-parameters bias:</p>
 <span><span class="co">#&gt; uncorrected 1.0148638 -0.6726296</span></span>
 <span><span class="co">#&gt; jackknife   0.8556086 -0.5460368</span></span>
 <span><span class="co">#&gt; truth       0.8000000 -0.5000000</span></span></code></pre></div>
-<p>The correction is only as good as the two half-panel fits, which are
-stored in <code>m_jk$jackknife</code>. When a covariate is identified
-mainly by a within-unit trend – as log GDP per capita is in
-<code>bp</code>, where 99 percent of its within-country variation is
-linear in time – the half-panels barely identify it, their estimates are
-far from the full-sample one, and the “correction” inherits that noise.
-Inspect the half-panel coefficients before reporting a jackknifed
-estimate:</p>
+<p>The reported covariance after the correction is the full-sample one:
+Dhaene and Jochmans (2015) show that the split-panel jackknife removes
+the leading bias without changing the first-order asymptotic variance,
+so it is the asymptotically valid covariance for the corrected estimator
+(<code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> says so); in finite samples the corrected
+estimator is somewhat noisier, so treat its intervals as approximate. A
+computational note: the dummies enter the parameter vector one per unit,
+and the exact-Hessian steps cost roughly the square of the parameter
+count (about 0.5 s at 20 units, 3 s at 100, 18 s at 300 for an ordered
+probit on 4,000 rows, more for an inflated model’s multistart), so for
+panels with many hundreds of units prefer <code>re =</code> or
+<code><a href="../reference/mundlak.html">mundlak()</a></code>. The correction is only as good as the two
+half-panel fits, which are stored in <code>m_jk$jackknife</code>. When a
+covariate is identified mainly by a within-unit trend – as log GDP per
+capita is in <code>bp</code>, where 99 percent of its within-country
+variation is linear in time – the half-panels barely identify it, their
+estimates are far from the full-sample one, and the “correction”
+inherits that noise. Inspect the half-panel coefficients before
+reporting a jackknifed estimate:</p>
 <div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">m_jk</span><span class="op">$</span><span class="va">jackknife</span><span class="op">$</span><span class="va">half_coefficients</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"x1"</span>, <span class="st">"x2"</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="co">#&gt;             x1         x2</span></span>

@@ -139,7 +139,11 @@ and optionally also in the inflation equation.</p>
 <dl><dt id="arg-formula">formula<a class="anchor" aria-label="anchor" href="#arg-formula"></a></dt>
 <dd><p>A model formula <code>y ~ x1 + x2</code>. The response may be an
 ordered factor, a factor (level order taken as the ordinal order), or a
-numeric/integer vector (sorted unique values define the order).</p></dd>
+numeric/integer vector (sorted unique values define the order). The
+outcome equation has no intercept (the cutpoints absorb it), so an
+explicit <code>0 +</code> / <code>- 1</code> is ignored with a message and factors are coded as
+with an intercept; a set of columns that sums to a constant is rejected as
+rank deficient.</p></dd>
 
 
 <dt id="arg-data">data<a class="anchor" aria-label="anchor" href="#arg-data"></a></dt>
@@ -204,12 +208,22 @@ is +26 / +11 / +5 / +2.5 percent at T = 4 / 8 / 16 / 32 with unit
 dummies, +21 / +11 / +6 / +3 percent with a random intercept, +12 percent
 throughout when pooled, and within 0.3 percent at every T with the
 <code><a href="mundlak.html">mundlak()</a></code> device – the recommended route for short panels; reserve
-<code>fe =</code> for long ones.</p></dd>
+<code>fe =</code> for long ones. Computationally the dummies enter the parameter
+vector one per unit, and the exact-Hessian Newton polish and the
+covariance cost grow roughly with the square of the number of parameters
+(about 0.5 s at 20 units, 3 s at 100, 18 s at 300 for a plain ordered
+probit on 4,000 rows; the multistart of an inflated model multiplies
+this); for panels with many hundreds of units prefer <code>re =</code> or
+<code><a href="mundlak.html">mundlak()</a></code>.</p></dd>
 
 
 <dt id="arg-fe-inflation">fe_inflation<a class="anchor" aria-label="anchor" href="#arg-fe-inflation"></a></dt>
 <dd><p>Logical: with <code>fe</code>, also give the inflation equation unit
-dummies; units never or always in the inflated category are then dropped.</p></dd>
+dummies; units never or always in the inflated category are then dropped.
+A unit whose inflated-category observations are all absorbed by the ordered
+stage still has an inflation dummy at the boundary (regime probability 1);
+the fit flags it (<code>$boundary</code>, <code>$se_na</code>) and reports its standard error as
+<code>NA</code>.</p></dd>
 
 
 <dt id="arg-fe-correction">fe_correction<a class="anchor" aria-label="anchor" href="#arg-fe-correction"></a></dt>
@@ -221,8 +235,13 @@ parameters are bias-corrected as <code>2 * full - (half1 + half2) / 2</code>,
 removing the leading incidental-parameters bias; the uncorrected
 estimates are kept in <code>object$coefficients_uncorrected</code>, the half-panel
 estimates and log-likelihoods in <code>object$jackknife</code>, and the
-full-sample covariance is reported. Units with a single observation do
-not enter the half-panels. The correction is only as good as the
+full-sample covariance is reported: Dhaene and Jochmans (2015, Section
+2) show that the split-panel jackknife removes the leading bias without
+changing the first-order asymptotic variance, so the full-sample
+covariance is the asymptotically valid one for the corrected estimator
+(its finite-sample variance is somewhat larger, which <code>se = "bootstrap"</code>
+cannot assess under <code>fe</code>; treat the intervals as approximate). Units with
+a single observation do not enter the half-panels. The correction is only as good as the
 half-panel fits: when a covariate is identified mainly by a within-unit
 trend, or the half-panels are very short, the half-panel estimates are
 noisy and the corrected estimate inherits that noise – inspect
@@ -275,7 +294,9 @@ units.</p></dd>
 
 <dt id="arg-nboot">nboot<a class="anchor" aria-label="anchor" href="#arg-nboot"></a></dt>
 <dd><p>Number of bootstrap refits for <code>se = "bootstrap"</code> (default
-200).</p></dd>
+200). Each refit costs about one fit of the model (roughly a third of a
+second per refit for the bundled <code>bp</code> ZiOP), so budget a minute or two
+at the default on data of that size, and use <code>cores</code>.</p></dd>
 
 
 <dt id="arg-cores">cores<a class="anchor" aria-label="anchor" href="#arg-cores"></a></dt>
@@ -289,8 +310,11 @@ cluster via the <span class="pkg">parallel</span> package; default 1).</p></dd>
 
 
 <dt id="arg-maxit-reltol">maxit, reltol<a class="anchor" aria-label="anchor" href="#arg-maxit-reltol"></a></dt>
-<dd><p>Optimizer controls passed to <code><a href="https://rdrr.io/r/stats/optim.html" class="external-link">stats::optim()</a></code> (BFGS with
-the analytic gradient, followed by an exact-Hessian Newton polish).</p></dd>
+<dd><p>Controls for the BFGS stage of the optimizer, passed to
+<code><a href="https://rdrr.io/r/stats/optim.html" class="external-link">stats::optim()</a></code>; the exact-Hessian Newton polish that follows runs up to
+25 further iterations regardless of <code>maxit</code> (so <code>maxit</code> bounds the
+quasi-Newton phase, not the total). Results are insensitive to <code>maxit</code>
+above a few hundred; <code>maxit = 0</code> is reported as non-converged.</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -356,6 +380,44 @@ correlation) process, or an over-rich split equation.</p>
 <code>re_inflation = TRUE</code> an independent random intercept also enters the
 inflation equation, integrated by two-dimensional adaptive Gauss–Hermite
 quadrature (<code>nAGQ^2</code> nodes per unit).</p>
+    </div>
+    <div class="section level2">
+    <h2 id="diagnostics-and-fixed-thresholds">Diagnostics and fixed thresholds<a class="anchor" aria-label="anchor" href="#diagnostics-and-fixed-thresholds"></a></h2>
+
+
+<p>Every fit carries programmatic diagnostics that <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> and <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code>
+also report. <code>object$boundary</code> (with <code>object$boundary_messages</code>) is <code>TRUE</code>
+when (i) a split equation is degenerate – every fitted regime probability
+within 1e-6 of 0 or 1 (collapse to the plain ordered model, or a perfect
+split); (ii) a split equation is quasi-separated: a standardized split
+slope (coefficient times the covariate's SD) above 10 or a split intercept
+above 40 in absolute value, i.e. the split acts as a step function and its
+maximum-likelihood estimate is not finite (legitimately sharp splits in the
+package's applications stay below 6 and 21), or a split standard error
+above 50 or below 1e-6 times its coefficient; (iii) <code>rho</code> beyond 0.985 in
+absolute value; (iv) a random-intercept SD below 1e-3; (v) the ordered
+stage supplies less than 1e-6 of the inflated category's fitted
+probability mass – the inflation process absorbs every observation in
+that category (a hurdle-type split), so the adjacent cutpoint is at
+\(-\infty\) (bottom) or \(+\infty\) (top), or the two cutpoints
+bracketing a middle category coincide; the finite value the optimizer
+stops at is an artifact and that cutpoint's standard error is reported
+as <code>NA</code>. <code>object$converged</code>
+is <code>FALSE</code> when the Newton decrement at the optimum exceeds 1e-6 and the
+gradient (per observation) exceeds 1e-6 or the Hessian is indefinite;
+<code>object$flat_hessian</code> marks a converged optimum with a near-flat direction
+(relative eigenvalue of the final scaled Hessian below 1e-10, weak
+identification; every ill-conditioned fit is flat, a flat fit whose
+information matrix still inverts has computable but large standard errors);
+<code>object$ill_conditioned</code> marks an information matrix with reciprocal
+condition number below 1e-12 (near-collinear covariates or a near-flat
+split), computed in the optimizer's scaled parameterization – every
+covariate column standardized – so that the units of the covariates do not
+affect it; <code>object$se_na</code> lists parameters whose delta-method variance is not
+positive (reported as <code>NA</code>, never as 0). These thresholds are fixed by
+design (they are not tuning parameters) and were chosen from the package's
+applications and stress tests so that every legitimate fit in them passes
+and every constructed boundary case is caught; see <code><a href="../articles/model.html">vignette("model")</a></code>.</p>
 <p><strong>Category-specific split equations.</strong> With <code>split = "category"</code>
 every non-inflated category \(j\) gets its own split equation
 \(s_{ij}^* = z_i'\gamma_j + u_{ij}\) (and, with <code>correlated = TRUE</code>, its

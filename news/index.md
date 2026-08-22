@@ -27,6 +27,79 @@ models, on one engine with one set of methods.
   quasi-Newton optimization with an exact-Hessian Newton polish, and one
   S3 class (`"iord"`) for every method.
 
+### Referee round 1 (2026-08-22)
+
+- [`ame()`](https://bagozzib.github.io/iop/reference/ame.md) and
+  `first_difference(average = TRUE)` now honour the fit’s `weights` when
+  averaging over the estimation data (they equal the duplicated-rows fit
+  exactly); previously the averages were unweighted.
+- Boundary diagnostics are graded and surfaced: `$boundary` also flags a
+  quasi-separated split (standardized split slope above 10 or intercept
+  above 40, or degenerate split standard errors), not only the
+  all-at-0/1 case; `$boundary_messages`, `$ill_conditioned` (information
+  matrix with reciprocal condition number below 1e-12 in the optimizer’s
+  scaled parameterization, so that covariate units play no role, or a
+  generalized inverse needed), and `$se_na` (non-positive delta-method
+  variances, reported as NA rather than 0) are stored and printed by
+  [`summary()`](https://rdrr.io/r/base/summary.html) and
+  [`print()`](https://rdrr.io/r/base/print.html); the thresholds are
+  listed in
+  [`?iop`](https://bagozzib.github.io/iop/reference/inflated.md)
+  (“Diagnostics and fixed thresholds”).
+- The Newton polish and the covariance use a central-difference Jacobian
+  of the analytic gradient (2p gradient evaluations) instead of
+  numDeriv’s Richardson extrapolation (about 8p), a 3-4x saving that
+  matters for fits with many unit dummies; the documented scaling of
+  `fe =` is now explicit.
+- `split_test(information = "opg" | "hessian")`: the outer-product LM of
+  Brown, Harris and Spencer stays the default (correctly sized under the
+  null in simulation, always defined); the observed-information form is
+  available and is reported as `NA` with a note when the Hessian is not
+  positive definite at the restricted estimates. The documentation now
+  states plainly that the LM is a local screening statistic that can be
+  far from the LR under a strong alternative (267 vs 57 on `bp`) and
+  that the LR is the one to report.
+- [`update()`](https://rdrr.io/r/stats/update.html) method for `"iord"`
+  fits: two-part `formula.` arguments (`. ~ . + x3 | .`,
+  `. ~ . | . + z2`) update the outcome and inflation equations
+  separately; a one-part `formula.` changes the outcome equation and
+  keeps the inflation equation
+  ([`stats::update.formula()`](https://rdrr.io/r/stats/update.formula.html)
+  alone folds the `|` into the outcome part).
+- `print(inflation_test(...))` notes when the parametric-bootstrap LR
+  was not run;
+  [`vuong()`](https://bagozzib.github.io/iop/reference/vuong.md)/[`lr_test()`](https://bagozzib.github.io/iop/reference/lr_test.md)
+  check that the two fits use the same data rows, not only the same
+  response vector; [`update()`](https://rdrr.io/r/stats/update.html)
+  semantics, missing-value handling, and `newdata` rules are documented
+  on the estimator pages; the jackknife covariance is justified (Dhaene
+  and Jochmans 2015) and noted in
+  [`summary()`](https://rdrr.io/r/base/summary.html); `maxit`
+  documentation clarified.
+- A boundary case the split-side diagnostics did not name: the ordered
+  stage can empty the inflated category (every such observation
+  attributed to the inflation process, a hurdle-type split), leaving the
+  adjacent cutpoint at +/-Inf with no information; `$boundary` now flags
+  it (ordered-stage share of the inflated category’s probability mass
+  below 1e-6), names the cutpoint, and
+  [`summary()`](https://rdrr.io/r/base/summary.html)/[`confint()`](https://rdrr.io/r/stats/confint.html)
+  report its standard error as `NA` instead of the generalized-inverse
+  value. `$flat_hessian` is now computed from the final Hessian of every
+  fit, not only when the Newton decrement was unavailable.
+- The outcome-equation rank check now includes the constant that the
+  cutpoints absorb: a set of columns that sums to a constant (`0 + g`,
+  an interaction `x:g` without the `x` main effect next to `poly(x, 2)`)
+  is rejected with a message naming the columns, where previously it fit
+  with a singular information matrix; an explicit `0 +` / `- 1` in the
+  outcome formula is ignored with a message (factors are coded as with
+  an intercept).
+- Bootstrap relabelling of duplicated units uses a suffix guaranteed
+  absent from the original labels; `pbvn_cpp()` and friends guard empty
+  inputs;
+  [`mundlak()`](https://bagozzib.github.io/iop/reference/mundlak.md) no
+  longer uses `<<-`; `parallel` listed in Suggests; the CI workflow runs
+  the full suite (`NOT_CRAN = true`).
+
 ### Category-specific split equations, tests, scores, bootstrap (2026-08-22)
 
 - `split = "category"` in

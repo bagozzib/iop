@@ -71,7 +71,7 @@ degrees of freedom (plus <code>J - 2</code> for the correlations when
 
     <div class="section level2">
     <h2 id="ref-usage">Usage<a class="anchor" aria-label="anchor" href="#ref-usage"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">split_test</span><span class="op">(</span><span class="va">object</span>, lr <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">split_test</span><span class="op">(</span><span class="va">object</span>, lr <span class="op">=</span> <span class="cn">TRUE</span>, information <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"opg"</span>, <span class="st">"hessian"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
     </div>
 
     <div class="section level2">
@@ -87,30 +87,52 @@ default) or <code>split = "category"</code>.</p></dd>
 <dd><p>Also compute the likelihood-ratio test (refits the
 category-specific model when <code>object</code> has a common split).</p></dd>
 
+
+<dt id="arg-information">information<a class="anchor" aria-label="anchor" href="#arg-information"></a></dt>
+<dd><p>Information-matrix estimate for the LM statistic:
+<code>"opg"</code> (outer product of gradients, as in Brown, Harris and Spencer;
+default) or <code>"hessian"</code> (observed information; <code>NA</code> when it is not
+positive definite at the restricted estimates).</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>A data frame of class <code>"split_test"</code> with one row per test (<code>LM</code>,
 and <code>LR</code> when requested): <code>statistic</code>, <code>df</code>, <code>p.value</code>, and the
-log-likelihoods of the two models on the LR row.</p>
+log-likelihoods of the two models on the LR row; the <code>information</code>
+attribute records the LM variant and <code>note</code> any caveat.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p>The LM statistic is \(s' [S'S]^{-1} s\), with \(S\) the
-per-observation score matrix of the category-specific model evaluated at
-the common-split estimates (every split equation set equal to the common
-one) and \(s\) its column sums; the outer-product-of-gradients
-information is the one Brown, Harris and Spencer use. It needs no refit.
-The LR test refits the category-specific model, which is nested in the
-restricted one as an interior restriction, so the classical reference
-applies (unlike the ordered-versus-inflated comparison of
-<code><a href="inflation_test.html">inflation_test()</a></code>). The two statistics agree closely in well-behaved
-samples; a large gap between them is itself a warning about the
-category-specific fit's identification.</p>
+    <p>The LM statistic is \(s' I^{-1} s\), with \(s\) the score of
+the category-specific model evaluated at the common-split estimates
+(every split equation set equal to the common one) and \(I\) an
+estimate of the information matrix at that point. It needs no refit.
+<code>information = "opg"</code> (default) uses the outer product of the
+per-observation scores, as Brown, Harris and Spencer (2020) do;
+<code>"hessian"</code> uses the observed information (the negative Hessian of the
+category-specific log-likelihood at the restricted estimates). Under the
+null both are correctly sized (in a 120-replication simulation at
+n = 1500 both reject 4.2 percent of the time at the 5 percent level, as
+does the LR) and the Hessian form tracks the LR more closely. But the LM
+is a <em>local</em> test: it evaluates the information where the restriction
+holds, and when the restriction is strongly violated neither estimate is
+representative there – on the <code>bp</code> application the OPG statistic is 267
+where the LR is 57 (outer-product information is known to over-reject;
+Davidson and MacKinnon 1983), and the observed information is not even
+positive definite at the restricted estimates (the Hessian-form
+statistic is then reported as <code>NA</code> with a note). The LR test refits the
+category-specific model, which is nested in the restricted one as an
+interior restriction, so the classical reference applies (unlike the
+ordered-versus-inflated comparison of <code><a href="inflation_test.html">inflation_test()</a></code>). Treat the LM
+as a screening statistic and report the LR.</p>
     </div>
     <div class="section level2">
     <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>
-    <p>Brown, S., Harris, M.N. and Spencer, C. (2020). Modelling
+    <p>Davidson, R. and MacKinnon, J.G. (1983). Small sample
+properties of alternative forms of the Lagrange multiplier test.
+<em>Economics Letters</em>, 12, 269-275.</p>
+<p>Brown, S., Harris, M.N. and Spencer, C. (2020). Modelling
 category inflation with multiple inflation processes: Estimation,
 specification, and testing. <em>Oxford Bulletin of Economics and
 Statistics</em>, 82, 1342-1361.</p>
@@ -135,6 +157,7 @@ Statistics</em>, 82, 1342-1361.</p>
 <span class="r-in"><span><span class="va">m</span> <span class="op">&lt;-</span> <span class="fu"><a href="inflated.html">iop</a></span><span class="op">(</span><span class="va">y</span> <span class="op">~</span> <span class="va">x1</span> <span class="op">+</span> <span class="va">x2</span> <span class="op">|</span> <span class="va">z1</span>, <span class="va">d</span>, inflate <span class="op">=</span> <span class="st">"bottom"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu">split_test</span><span class="op">(</span><span class="va">m</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Test of a common split equation against category-specific split equations (Brown, Harris and Spencer 2020)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> LM information: outer product of gradients (Brown, Harris and Spencer); a local screening statistic -- report the LR when they disagree</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>  test statistic df p.value logLik_common logLik_category</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>    LM     0.246  2   0.884       -578.82              NA</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>    LR     0.209  2   0.901       -578.82         -578.72</span>
@@ -143,6 +166,7 @@ Statistics</em>, 82, 1342-1361.</p>
 <span class="r-in"><span><span class="va">d2</span> <span class="op">&lt;-</span> <span class="fu"><a href="riop.html">riop</a></span><span class="op">(</span><span class="fl">800</span>, beta <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.8</span>, <span class="op">-</span><span class="fl">0.5</span><span class="op">)</span>, tau <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="op">-</span><span class="fl">0.6</span>, <span class="fl">0.7</span><span class="op">)</span>, gamma <span class="op">=</span> <span class="va">G2</span>, inflate <span class="op">=</span> <span class="st">"bottom"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu">split_test</span><span class="op">(</span><span class="fu"><a href="inflated.html">iop</a></span><span class="op">(</span><span class="va">y</span> <span class="op">~</span> <span class="va">x1</span> <span class="op">+</span> <span class="va">x2</span> <span class="op">|</span> <span class="va">z1</span>, <span class="va">d2</span>, inflate <span class="op">=</span> <span class="st">"bottom"</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Test of a common split equation against category-specific split equations (Brown, Harris and Spencer 2020)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> LM information: outer product of gradients (Brown, Harris and Spencer); a local screening statistic -- report the LR when they disagree</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>  test statistic df  p.value logLik_common logLik_category</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>    LM    63.094  2 1.99e-14        -663.7              NA</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>    LR    39.371  2 2.82e-09        -663.7         -644.02</span>

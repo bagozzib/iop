@@ -70,7 +70,10 @@
 
 <dt id="arg-newdata">newdata<a class="anchor" aria-label="anchor" href="#arg-newdata"></a></dt>
 <dd><p>Optional data frame of covariate profiles; if omitted, the
-estimation data are used.</p></dd>
+estimation data are used. Every covariate of both equations must be
+present (a missing one is an error); extra columns are ignored; a factor
+level not seen at estimation is an error; rows with missing covariate
+values give <code>NA</code> predictions.</p></dd>
 
 
 <dt id="arg-type">type<a class="anchor" aria-label="anchor" href="#arg-type"></a></dt>

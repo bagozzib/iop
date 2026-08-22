@@ -24,6 +24,8 @@ One formula interface (`y ~ x | z`), one class, one set of methods.
   : Covariance matrix of an ordered / inflated ordered fit
 - [`confint(`*`<iord>`*`)`](https://bagozzib.github.io/iop/reference/confint.iord.md)
   : Confidence intervals for an ordered / inflated ordered fit
+- [`update(`*`<iord>`*`)`](https://bagozzib.github.io/iop/reference/update.iord.md)
+  : Update and refit an iord model
 - [`ranef()`](https://bagozzib.github.io/iop/reference/ranef.md) :
   Empirical-Bayes unit effects of a random-intercept fit
 

@@ -56,28 +56,30 @@ Other inference methods:
 data(pta)
 m <- iop(flexibility ~ depth + democracy + gdp | gdp + democracy, data = pta, inflate = "top")
 #> The inflation equation contains no covariate that is excluded from the outcome equation; the split is then identified by functional form alone. An exclusion restriction is advisable.
+#> Warning: iop: the information matrix is nearly singular (reciprocal condition number 4.1e-19): some parameters are not separately identified (near-collinear covariates, a near-flat split direction, or a cutpoint at the boundary); their standard errors are unreliable.
 confint(m)
 #>                          2.5%       97.5%
 #> depth              0.04220185  0.06695456
-#> democracy         -0.52145169  0.12933945
+#> democracy         -0.52145169  0.12933946
 #> gdp               -0.03889345  0.08824145
 #> 0|1               -1.63981240  0.98935551
-#> 1|2               -1.06279791  1.56376264
+#> 1|2               -1.06279791  1.56376265
 #> 2|3               -0.48678027  2.15209639
-#> 3|4                0.15790427  2.82960387
-#> infl_(Intercept)   2.84006366  6.02996786
+#> 3|4                0.15790426  2.82960388
+#> infl_(Intercept)   3.79707576  5.07295576
 #> infl_gdp           0.12962004  0.43075830
-#> infl_democracy   -11.94579254 -8.75588835
+#> infl_democracy   -12.90280460 -7.79887629
 confint(m, parm = c("depth", "infl_democracy"), level = 0.9)
 #>                          5%         95%
 #> depth            0.04419164  0.06496477
-#> infl_democracy -11.68936644 -9.01231445
+#> infl_democracy -12.49251628 -8.20916461
 # \donttest{
 mc <- iop(flexibility ~ depth + democracy + gdp | gdp + democracy, data = pta,
           inflate = "top", correlated = TRUE)
 #> The inflation equation contains no covariate that is excluded from the outcome equation; the split is then identified by functional form alone. An exclusion restriction is advisable.
+#> Warning: iop: the information matrix is nearly singular (reciprocal condition number 6.4e-22): some parameters are not separately identified (near-collinear covariates, a near-flat split direction, or a cutpoint at the boundary); their standard errors are unreliable.
 confint(mc, parm = "rho")                      # formed on the atanh scale
-#>          2.5%     97.5%
-#> rho 0.1030989 0.8463017
+#>         2.5%     97.5%
+#> rho 0.103096 0.8463009
 # }
 ```

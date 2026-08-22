@@ -61,7 +61,11 @@ ologit(
 
   A model formula `y ~ x1 + x2`. The response may be an ordered factor,
   a factor (level order taken as the ordinal order), or a
-  numeric/integer vector (sorted unique values define the order).
+  numeric/integer vector (sorted unique values define the order). The
+  outcome equation has no intercept (the cutpoints absorb it), so an
+  explicit `0 +` / `- 1` is ignored with a message and factors are coded
+  as with an intercept; a set of columns that sums to a constant is
+  rejected as rank deficient.
 
 - data:
 
@@ -108,7 +112,13 @@ ologit(
   within 0.3 percent at every T with the
   [`mundlak()`](https://bagozzib.github.io/iop/reference/mundlak.md)
   device – the recommended route for short panels; reserve `fe =` for
-  long ones.
+  long ones. Computationally the dummies enter the parameter vector one
+  per unit, and the exact-Hessian Newton polish and the covariance cost
+  grow roughly with the square of the number of parameters (about 0.5 s
+  at 20 units, 3 s at 100, 18 s at 300 for a plain ordered probit on
+  4,000 rows; the multistart of an inflated model multiplies this); for
+  panels with many hundreds of units prefer `re =` or
+  [`mundlak()`](https://bagozzib.github.io/iop/reference/mundlak.md).
 
 - fe_correction:
 
@@ -120,12 +130,18 @@ ologit(
   removing the leading incidental-parameters bias; the uncorrected
   estimates are kept in `object$coefficients_uncorrected`, the
   half-panel estimates and log-likelihoods in `object$jackknife`, and
-  the full-sample covariance is reported. Units with a single
-  observation do not enter the half-panels. The correction is only as
-  good as the half-panel fits: when a covariate is identified mainly by
-  a within-unit trend, or the half-panels are very short, the half-panel
-  estimates are noisy and the corrected estimate inherits that noise –
-  inspect `object$jackknife$half_coefficients` before reporting it.
+  the full-sample covariance is reported: Dhaene and Jochmans (2015,
+  Section 2) show that the split-panel jackknife removes the leading
+  bias without changing the first-order asymptotic variance, so the
+  full-sample covariance is the asymptotically valid one for the
+  corrected estimator (its finite-sample variance is somewhat larger,
+  which `se = "bootstrap"` cannot assess under `fe`; treat the intervals
+  as approximate). Units with a single observation do not enter the
+  half-panels. The correction is only as good as the half-panel fits:
+  when a covariate is identified mainly by a within-unit trend, or the
+  half-panels are very short, the half-panel estimates are noisy and the
+  corrected estimate inherits that noise – inspect
+  `object$jackknife$half_coefficients` before reporting it.
 
 - time:
 
@@ -170,7 +186,10 @@ ologit(
 
 - nboot:
 
-  Number of bootstrap refits for `se = "bootstrap"` (default 200).
+  Number of bootstrap refits for `se = "bootstrap"` (default 200). Each
+  refit costs about one fit of the model (roughly a third of a second
+  per refit for the bundled `bp` ZiOP), so budget a minute or two at the
+  default on data of that size, and use `cores`.
 
 - cores:
 
@@ -184,9 +203,12 @@ ologit(
 
 - maxit, reltol:
 
-  Optimizer controls passed to
-  [`stats::optim()`](https://rdrr.io/r/stats/optim.html) (BFGS with the
-  analytic gradient, followed by an exact-Hessian Newton polish).
+  Controls for the BFGS stage of the optimizer, passed to
+  [`stats::optim()`](https://rdrr.io/r/stats/optim.html); the
+  exact-Hessian Newton polish that follows runs up to 25 further
+  iterations regardless of `maxit` (so `maxit` bounds the quasi-Newton
+  phase, not the total). Results are insensitive to `maxit` above a few
+  hundred; `maxit = 0` is reported as non-converged.
 
 ## Value
 
@@ -237,6 +259,26 @@ For panels,
 [`mundlak()`](https://bagozzib.github.io/iop/reference/mundlak.md) adds
 unit means of the covariates (correlated random effects), which pairs
 naturally with `re =` or with `cluster =`.
+
+## Missing values, refits, and new data
+
+Rows with a missing value in any variable of either equation (or in
+`weights`, offsets, `cluster`, `re`, `fe`) are dropped before fitting –
+there is no `na.action` argument – and `object$data`,
+[`fitted()`](https://rdrr.io/r/stats/fitted.values.html),
+[`residuals()`](https://rdrr.io/r/stats/residuals.html), and
+[`predict()`](https://rdrr.io/r/stats/predict.html) without `newdata`
+refer to the retained rows (so they are not padded to the original row
+positions as with `na.exclude`). The stored call makes
+[`update.iord()`](https://bagozzib.github.io/iop/reference/update.iord.md)
+work as usual (`update(fit, . ~ . + x3)`, `update(fit, data = subset)`;
+for the two-part formulas `update(fit, . ~ . + x3 | .)` changes the
+outcome equation and `update(fit, . ~ . | . + z2)` the inflation
+equation). In
+[`predict.iord()`](https://bagozzib.github.io/iop/reference/predict.iord.md),
+`newdata` must contain every covariate of both equations; extra columns
+are ignored, unseen factor levels are an error, and rows with missing
+covariates give `NA` predictions.
 
 ## References
 

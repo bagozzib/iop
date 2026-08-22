@@ -149,8 +149,10 @@ data-generating simulator that also draws covariates.
 
 ## See also
 
-[`riop()`](https://bagozzib.github.io/iop/reference/riop.md) (a full
-data-generating simulator),
+[`riop()`](https://bagozzib.github.io/iop/reference/riop.md) – not the
+low-level sampler: it simulates whole data sets (covariates included)
+from a chosen data-generating process, whereas `riord()` draws the
+response given linear predictors;
 [`predict.iord()`](https://bagozzib.github.io/iop/reference/predict.iord.md),
 [`simulate.iord()`](https://bagozzib.github.io/iop/reference/simulate.iord.md)
 
