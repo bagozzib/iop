@@ -24,7 +24,7 @@
 #' @examples
 #' set.seed(3)
 #' d <- riop(600, beta = c(0.8, -0.5), tau = c(-0.5, 0.7))
-#' d$unit <- rep(1:30, each = 20); d$y <- d$y   # (no unit effect in this DGP)
+#' d$unit <- rep(1:30, each = 20)
 #' m <- oprobit(y ~ x1 + x2, d, re = "unit")
 #' head(ranef(m))
 #' @export
@@ -145,7 +145,9 @@ summary.iord <- function(object, ...) {
   if (object$inflated) block[object$idx$gamma] <- "inflation"
   if (object$correlated) block[object$idx$rho] <- "rho"
   if (length(object$idx$lsig)) block[object$idx$lsig] <- "random"
+  if (length(object$fe_index)) block[object$fe_index] <- "fixed effect"
   structure(list(call = object$call, title = .model_title(object), coefficients = ctab, block = block,
+                 fe = object$fe, fe_units = object$fe_units, fe_dropped = object$fe_dropped,
                  model = object$model, link = object$link, inflated = object$inflated,
                  inflate = object$inflate, correlated = object$correlated, rho = object$rho,
                  re = object$re, n_units = object$n_units, nAGQ = object$nAGQ,
@@ -179,6 +181,7 @@ print.summary.iord <- function(x, digits = max(3L, getOption("digits") - 3L), ..
     cat(sprintf("\nInflation equation (P(ordered regime); inflated category \"%s\", observed share %.3f, mean fitted P(ordered regime) %.3f):\n",
                 x$inflate, x$share_inflated_cat, x$mean_regime))
     tab <- x$coefficients[x$block == "inflation", , drop = FALSE]
+    if (!nrow(tab)) tab <- x$coefficients[integer(0), , drop = FALSE]
     rownames(tab) <- sub("^infl_", "", rownames(tab))
     stats::printCoefmat(tab, digits = digits, P.values = TRUE, has.Pvalue = TRUE, na.print = "NA", signif.legend = FALSE)
     if (x$correlated) {
@@ -192,6 +195,9 @@ print.summary.iord <- function(x, digits = max(3L, getOption("digits") - 3L), ..
     tab <- x$coefficients[x$block == "random", 1:2, drop = FALSE]
     print(round(tab, digits))
   }
+  if (!is.null(x$fe))
+    cat(sprintf("\nUnit fixed effects by %s: %d dummies estimated (not shown; see coef()), %d unit(s) dropped for no within-unit variation.\n",
+                x$fe, sum(x$block == "fixed effect"), x$fe_dropped))
   cat("---\nSignif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1\n")
   cat(sprintf("logLik = %.2f   AIC = %.2f   BIC = %.2f   df = %d\n", x$loglik, x$aic, x$bic, x$df))
   if (!x$converged) cat("WARNING: the optimizer did not report convergence.\n")

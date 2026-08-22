@@ -324,7 +324,7 @@
 ## ---------------------------------------------------------------------------
 .iord_fit <- function(formula, data, link = c("probit", "logit"), inflate = NULL, correlated = FALSE,
                       parallel = TRUE, weights = NULL, offset = NULL, offset_inflation = NULL,
-                      re = NULL, re_inflation = FALSE, nAGQ = 15L,
+                      re = NULL, re_inflation = FALSE, nAGQ = 15L, fe = NULL, fe_inflation = FALSE,
                       se = c("analytic", "robust", "cluster", "none"), cluster = NULL,
                       start = NULL, maxit = 1000, reltol = 1e-10, model_label, call, se_missing = FALSE) {
   link <- match.arg(link); se <- match.arg(se)
@@ -341,11 +341,56 @@
   has_re <- !is.null(re)
   if (re_inflation && !has_re) stop("'re_inflation' requires 're' (the unit identifier).")
   if (re_inflation && !inflated) stop("'re_inflation' applies only to inflated models.")
+  has_fe <- !is.null(fe)
+  if (fe_inflation && !has_fe) stop("'fe_inflation' requires 'fe' (the unit identifier).")
+  if (fe_inflation && !inflated) stop("'fe_inflation' applies only to inflated models.")
+  if (has_fe && has_re && identical(fe, re)) stop("'fe' and 're' cannot name the same unit identifier.")
   fx <- parts$outcome
   fz <- if (inflated) { if (parts$has_bar) parts$inflation else stats::update(fx[-2L], ~ .) } else NULL
   if (inflated && !parts$has_bar)
     message("No `| z` part in the formula: the inflation equation uses the outcome covariates. ",
             "Identification then rests on functional form; an exclusion restriction is advisable.")
+
+  ## unit fixed effects: dummies added to the outcome equation (and, with
+  ## fe_inflation, to the inflation equation). Units without within-unit
+  ## variation that would send a dummy to +-Inf are dropped with a message:
+  ## outcome equation -- units whose response is constant at an extreme
+  ## category; inflation equation -- units never / always in the inflated category.
+  fe_dropped <- 0L; fe_units <- NULL
+  if (has_fe) {
+    if (!is.character(fe) || length(fe) != 1L || !fe %in% names(data)) stop("'fe' must name a column in 'data'.")
+    yname <- all.vars(fx)[1L]
+    yv <- data[[yname]]
+    ylev <- if (is.factor(yv)) levels(droplevels(yv)) else sort(unique(stats::na.omit(yv)))
+    uf <- factor(data[[fe]])
+    yi <- match(as.character(yv), as.character(ylev))
+    rng <- tapply(yi, uf, function(v) { v <- v[!is.na(v)]; if (!length(v)) c(NA, NA) else range(v) })
+    drop_u <- vapply(rng, function(r) !anyNA(r) && r[1L] == r[2L] && (r[1L] == 1L || r[1L] == length(ylev)), logical(1))
+    if (fe_inflation) {
+      kk <- .resolve_inflate(inflate, as.character(ylev)) + 1L
+      ink <- tapply(yi, uf, function(v) { v <- v[!is.na(v)]; if (!length(v)) NA else mean(v == kk) })
+      drop_u <- drop_u | vapply(ink, function(m) !is.na(m) && (m == 0 || m == 1), logical(1))
+    }
+    if (any(drop_u)) {
+      keep_rows <- !(as.character(uf) %in% names(drop_u)[drop_u]) | is.na(uf)
+      fe_dropped <- sum(drop_u)
+      message(fe_dropped, " of ", nlevels(uf), " units have no within-unit variation that identifies their fixed effect",
+              " (response constant at an extreme category", if (fe_inflation) ", or never/always in the inflated category" else "",
+              "); their ", sum(!keep_rows), " observations are dropped.")
+      data <- data[keep_rows, , drop = FALSE]
+      if (!is.null(weights) && !is.character(weights)) weights <- weights[keep_rows]
+      if (!is.null(offset) && !is.character(offset)) offset <- offset[keep_rows]
+      if (!is.null(offset_inflation) && !is.character(offset_inflation)) offset_inflation <- offset_inflation[keep_rows]
+      if (!is.null(cluster) && !is.character(cluster)) cluster <- cluster[keep_rows]
+    }
+    data[[fe]] <- factor(data[[fe]])
+    fe_units <- levels(data[[fe]])
+    Tbar <- stats::median(table(data[[fe]]))
+    if (Tbar < 10)
+      warning(sprintf("Unit fixed effects with few observations per unit (median %d): maximum-likelihood dummies carry incidental-parameters bias in nonlinear models (Greene 2004); consider re = \"%s\" or mundlak() with cluster = \"%s\".", as.integer(Tbar), fe, fe))
+    fx <- stats::update(fx, stats::as.formula(paste(". ~ . +", fe)))
+    if (fe_inflation) fz <- stats::update(fz, stats::as.formula(paste("~ . +", fe)))
+  }
 
   ## one model frame over every variable used
   vars <- unique(c(all.vars(fx), if (!is.null(fz)) all.vars(fz)))
@@ -378,6 +423,7 @@
     if (length(bad)) stop("'parallel' names term(s) not in the outcome equation: ", paste(bad, collapse = ", "))
     np_terms <- setdiff(tl, ptl)
   } else if (!isTRUE(parallel)) stop("'parallel' must be TRUE, FALSE, or a one-sided formula.")
+  if (has_fe) np_terms <- setdiff(np_terms, fe)          # unit dummies are always parallel
   np_cols <- asg %in% match(np_terms, tl)
   Xp  <- Xfull[, !np_cols, drop = FALSE]
   Xnp <- Xfull[, np_cols, drop = FALSE]
@@ -540,6 +586,9 @@
     k = k, correlated = correlated, rho = if (correlated) unname(natural[idx$rho]) else NULL,
     re = if (has_re) (if (is.character(re) && length(re) == 1L) re else "unit") else NULL,
     re_inflation = re_inflation, nAGQ = sp$nAGQ,
+    fe = if (has_fe) fe else NULL, fe_inflation = fe_inflation, fe_units = fe_units, fe_dropped = fe_dropped,
+    fe_index = if (has_fe) c(which(startsWith(par_names, fe) & seq_along(par_names) %in% idx$beta),
+                             which(startsWith(par_names, paste0("infl_", fe)) & seq_along(par_names) %in% idx$gamma)) else integer(0),
     sigma_u = if (has_re) unname(natural[idx$lsig[1L]]) else NULL,
     sigma_v = if (re_inflation) unname(natural[idx$lsig[2L]]) else NULL,
     ranef = ranef, unit_index = unit_index, unit_levels = if (has_re) levels(unit_f) else NULL, n_units = G, gh = gh,

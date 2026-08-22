@@ -15,6 +15,8 @@ iop(
   re = NULL,
   re_inflation = FALSE,
   nAGQ = 15,
+  fe = NULL,
+  fe_inflation = FALSE,
   weights = NULL,
   offset = NULL,
   offset_inflation = NULL,
@@ -33,6 +35,8 @@ iol(
   re = NULL,
   re_inflation = FALSE,
   nAGQ = 15,
+  fe = NULL,
+  fe_inflation = FALSE,
   weights = NULL,
   offset = NULL,
   offset_inflation = NULL,
@@ -69,6 +73,17 @@ random intercept in the outcome equation.}
 
 \item{nAGQ}{Number of adaptive Gauss--Hermite quadrature nodes per random
 intercept (default 15).}
+
+\item{fe}{Optional column name in \code{data} identifying units that receive a
+fixed effect (a dummy per unit, reference level omitted) in the outcome
+equation. Units whose response is constant at an extreme category have no
+finite fixed effect and are dropped with a message. Maximum-likelihood
+unit dummies carry incidental-parameters bias when units have few
+observations (Greene 2004); the fit warns when the median unit has fewer
+than 10, and \verb{re =} or \code{\link[=mundlak]{mundlak()}} are the recommended alternatives.}
+
+\item{fe_inflation}{Logical: with \code{fe}, also give the inflation equation unit
+dummies; units never or always in the inflated category are then dropped.}
 
 \item{weights}{Optional prior (survey/frequency) weights: a column name in
 \code{data} or a numeric vector aligned to its rows.}

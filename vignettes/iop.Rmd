@@ -1,0 +1,171 @@
+---
+title: "Inflated ordered probit and logit models with iop"
+author: "Benjamin E. Bagozzi"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Inflated ordered probit and logit models with iop}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 6, fig.height = 4)
+```
+
+## The problem
+
+Ordered outcomes in the social sciences often have one category that is
+*too full*: a bottom category of "no violence" that holds both structurally
+peaceful countries and countries at risk that happened to stay calm; a middle
+"neither agree nor disagree" that holds genuine neutrals and face-saving
+non-responders; a top category of "maximum provisions" that holds step-by-step
+adopters and members who adopted everything at once for other reasons. A
+standard ordered probit or logit treats all of these as one homogeneous
+category and, when the mixture is real, delivers biased coefficients and
+misleading predicted probabilities.
+
+The inflated ordered models of Harris and Zhao (2007), Bagozzi and Mukherjee
+(2012), and Bagozzi, Joo and Mukherjee (2024) add a second latent equation: a
+**split (inflation) equation** that sorts units into the ordered regime or the
+inflated regime, where the inflated category is observed with certainty. `iop`
+fits these models for any single inflated category, with probit (`iop()`) or
+logit (`iol()`) links, optional correlated errors, random intercepts, and the
+same methods as the plain ordered models (`oprobit()`, `ologit()`) it also
+provides.
+
+## Zero inflation: political violence
+
+```{r bp}
+library(iop)
+data(bp)
+table(bp$violence)
+```
+
+The bottom category holds 72 percent of country-years. Fit the plain ordered
+probit and the zero-inflated ordered probit; the inflation equation goes after
+the `|`:
+
+```{r bp-fit}
+f <- violence ~ loggdppc + parliament + disaster + major_oil + major_primary |
+  loggdppc + parliament + disaster + major_oil + major_primary
+m_op   <- oprobit(violence ~ loggdppc + parliament + disaster + major_oil + major_primary, data = bp)
+m_ziop <- iop(f, data = bp, inflate = "bottom")
+summary(m_ziop)
+```
+
+The inflation coefficients predict the probability of the **ordered regime**
+(positive = more likely to be a country at risk of violence, less likely to be
+structurally peaceful); `predict(type = "inflated")` returns the complementary
+probability.
+
+Is the inflation stage needed? The plain model is the limit of the inflated one
+as the inflation intercept goes to infinity -- a point outside the parameter
+space -- so the usual likelihood-ratio test does not apply. `inflation_test()`
+refits the plain model internally and reports the Vuong test with its AIC and
+BIC corrections, together with the information criteria:
+
+```{r bp-test}
+inflation_test(m_ziop)
+compare_models(op = m_op, ziop = m_ziop)
+```
+
+### Quantities of interest by regime
+
+Predicted probabilities are available for each category, for the regime, and
+for the posterior probability that an observed zero is a structural (inflated)
+zero:
+
+```{r bp-pred}
+head(predict(m_ziop, type = "prob"), 3)
+summary(predict(m_ziop, type = "inflated"))
+summary(predict(m_ziop, type = "posterior")[bp$violence == "none"])
+```
+
+First differences move one covariate in the outcome equation, the inflation
+equation, or both, and report the change in every category probability and in
+the regime probability with delta-method intervals:
+
+```{r bp-fd}
+first_difference(m_ziop, "loggdppc", from = 7, to = 9)
+first_difference(m_ziop, "loggdppc", from = 7, to = 9, stage = "inflation")
+```
+
+### Correlated errors
+
+`correlated = TRUE` estimates the correlation between the two latent equations'
+errors (the ZiOPC model). The correlated fit starts from the uncorrelated
+solution and nests it, so a likelihood-ratio test of `rho = 0` is standard:
+
+```{r bp-corr}
+m_ziopc <- iop(f, data = bp, inflate = "bottom", correlated = TRUE)
+coef(m_ziopc)["rho"]
+lr_test(m_ziop, m_ziopc)
+```
+
+## Top inflation: escape-flexibility provisions
+
+```{r pta}
+data(pta)
+table(pta$flexibility)
+m_tiop <- iop(flexibility ~ depth * democracy + gdp + gdppc + trade + gattwto + members +
+                democratization | gdp + gdppc + democracy + democratization,
+              data = pta, inflate = "top")
+summary(m_tiop)
+```
+
+Any category can be inflated: `inflate` takes `"bottom"`, `"middle"` (odd
+number of categories), `"top"`, or a category label.
+
+## Diagnostics and tables
+
+`simulate()` draws replicate responses from the fitted model, which feeds
+DHARMa's simulated-residual diagnostics:
+
+```{r dharma, eval = requireNamespace("DHARMa", quietly = TRUE)}
+sims <- simulate(m_ziop, nsim = 200)
+res <- DHARMa::createDHARMa(simulatedResponse = as.matrix(sims), observedResponse = m_ziop$y,
+                            fittedPredictedResponse = as.numeric(fitted(m_ziop) %*% (0:2)),
+                            integerResponse = TRUE)
+plot(res)
+```
+
+broom and texreg methods are registered, so `modelsummary::modelsummary()`
+and `texreg::screenreg()` work out of the box:
+
+```{r tables, eval = requireNamespace("broom", quietly = TRUE)}
+head(broom::tidy(m_ziop))
+```
+
+## Panels: random intercepts, fixed effects, Mundlak
+
+`re = "unit"` adds a unit random intercept (adaptive Gauss--Hermite
+quadrature) to any of the four models; `fe = "unit"` adds unit dummies (with a
+warning about incidental-parameters bias in short panels); `mundlak()` adds
+unit means of the covariates (correlated random effects). Cluster-robust
+standard errors are available throughout via `cluster =`.
+
+```{r panel}
+set.seed(1)
+d <- riop(1500, beta = c(0.8, -0.5), tau = c(-0.5, 0.7), gamma = c(0.4, 1), inflate = "bottom")
+d$unit <- rep(1:50, each = 30)
+m_re <- iop(y ~ x1 + x2 | z1, d, inflate = "bottom", re = "unit", nAGQ = 9)
+coef(m_re)[c("x1", "x2", "sigma_u")]
+head(ranef(m_re), 3)
+```
+
+## References
+
+Bagozzi, B.E. and Mukherjee, B. (2012). A mixture model for middle category
+inflation in ordered survey responses. *Political Analysis*, 20, 369-386.
+
+Bagozzi, B.E., Hill, D.W., Moore, W.H. and Mukherjee, B. (2015). Modeling two
+types of peace: The zero-inflated ordered probit (ZiOP) model in conflict
+research. *Journal of Conflict Resolution*, 59, 728-752.
+
+Bagozzi, B.E., Joo, M.M. and Mukherjee, B. (2024). Top-category inflation in
+ordered international relations outcomes. *Foreign Policy Analysis*, 20,
+orae006.
+
+Harris, M.N. and Zhao, X. (2007). A zero-inflated ordered probit model, with an
+application to modelling tobacco consumption. *Journal of Econometrics*, 141,
+1073-1099.

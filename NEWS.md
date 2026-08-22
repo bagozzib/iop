@@ -39,7 +39,13 @@ one engine with one set of methods.
   delta-method or simulation intervals.
 * `simulate()` for DHARMa-style simulated-residual diagnostics; `riop()`
   draws data from the model's DGP.
-* `mundlak()` correlated-random-effects helper for panels (both equations).
+* Panels: unit random intercepts by adaptive Gauss--Hermite quadrature
+  (`re =`, optionally also in the inflation equation with `re_inflation =
+  TRUE`; `ranef()` for the empirical-Bayes unit effects, marginal and
+  conditional predictions), unit fixed effects as dummies (`fe =`,
+  `fe_inflation = TRUE`; units without identifying variation dropped with a
+  message; incidental-parameters warning for short panels), and the
+  `mundlak()` correlated-random-effects helper (both equations).
 * broom `tidy()`/`glance()`/`augment()`; texreg `extract()`.
 
 ## Data
@@ -56,7 +62,8 @@ one engine with one set of methods.
   model configuration.
 * `oprobit()`/`ologit()` reproduce `MASS::polr`, `ordinal::clm`, and
   `VGAM::vglm(cumulative(parallel = FALSE))` (coefficients, cutpoints,
-  log-likelihoods, robust and cluster-robust SEs via `sandwich`).
+  log-likelihoods, robust and cluster-robust SEs via `sandwich`); their
+  random-intercept versions reproduce `ordinal::clmm(nAGQ = 15)`.
 * `iop()` reproduces the published estimates and predicted inflation
   probabilities of Bagozzi and Mukherjee (2012; MiOP and MiOPC) and the
   log-likelihoods of Bagozzi, Joo and Mukherjee (2024; TiOP), and matches the

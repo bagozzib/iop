@@ -54,6 +54,13 @@
 #'   are held parallel, e.g. `parallel = ~ . - x2`.
 #' @param re Optional column name in `data` identifying units that receive a
 #'   random intercept in the outcome equation.
+#' @param fe Optional column name in `data` identifying units that receive a
+#'   fixed effect (a dummy per unit, reference level omitted) in the outcome
+#'   equation. Units whose response is constant at an extreme category have no
+#'   finite fixed effect and are dropped with a message. Maximum-likelihood
+#'   unit dummies carry incidental-parameters bias when units have few
+#'   observations (Greene 2004); the fit warns when the median unit has fewer
+#'   than 10, and `re =` or [mundlak()] are the recommended alternatives.
 #' @param nAGQ Number of adaptive Gauss--Hermite quadrature nodes per random
 #'   intercept (default 15).
 #' @param weights Optional prior (survey/frequency) weights: a column name in
@@ -89,6 +96,10 @@
 #'
 #' Williams, R. (2006). Generalized ordered logit/partial proportional odds
 #' models for ordinal dependent variables. \emph{Stata Journal}, 6, 58-82.
+#'
+#' Greene, W. (2004). The behaviour of the maximum likelihood estimator of
+#' limited dependent variable models in the presence of fixed effects.
+#' \emph{Econometrics Journal}, 7, 98-119.
 #' @examples
 #' set.seed(1)
 #' n <- 500; x <- rnorm(n); z <- rbinom(n, 1, 0.5)
@@ -104,22 +115,22 @@
 #'   [mundlak()], [ranef()]
 #' @name ordered
 #' @export
-oprobit <- function(formula, data, parallel = TRUE, re = NULL, nAGQ = 15, weights = NULL, offset = NULL,
+oprobit <- function(formula, data, parallel = TRUE, re = NULL, nAGQ = 15, fe = NULL, weights = NULL, offset = NULL,
                     se = c("analytic", "robust", "cluster", "none"), cluster = NULL,
                     start = NULL, maxit = 1000, reltol = 1e-10) {
   .iord_fit(formula, data, link = "probit", inflate = NULL, correlated = FALSE, parallel = parallel,
-            weights = weights, offset = offset, re = re, nAGQ = nAGQ, se = match.arg(se), cluster = cluster,
+            weights = weights, offset = offset, re = re, nAGQ = nAGQ, fe = fe, se = match.arg(se), cluster = cluster,
             start = start, maxit = maxit, reltol = reltol, model_label = "oprobit", call = match.call(),
             se_missing = missing(se))
 }
 
 #' @rdname ordered
 #' @export
-ologit <- function(formula, data, parallel = TRUE, re = NULL, nAGQ = 15, weights = NULL, offset = NULL,
+ologit <- function(formula, data, parallel = TRUE, re = NULL, nAGQ = 15, fe = NULL, weights = NULL, offset = NULL,
                    se = c("analytic", "robust", "cluster", "none"), cluster = NULL,
                    start = NULL, maxit = 1000, reltol = 1e-10) {
   .iord_fit(formula, data, link = "logit", inflate = NULL, correlated = FALSE, parallel = parallel,
-            weights = weights, offset = offset, re = re, nAGQ = nAGQ, se = match.arg(se), cluster = cluster,
+            weights = weights, offset = offset, re = re, nAGQ = nAGQ, fe = fe, se = match.arg(se), cluster = cluster,
             start = start, maxit = maxit, reltol = reltol, model_label = "ologit", call = match.call(),
             se_missing = missing(se))
 }
@@ -190,6 +201,8 @@ ologit <- function(formula, data, parallel = TRUE, re = NULL, nAGQ = 15, weights
 #'   the inflation- and outcome-equation errors.
 #' @param re_inflation Logical: with `re`, also give the inflation equation an
 #'   (independent) unit random intercept.
+#' @param fe_inflation Logical: with `fe`, also give the inflation equation unit
+#'   dummies; units never or always in the inflated category are then dropped.
 #' @param offset_inflation Optional offset on the latent scale of the inflation
 #'   equation: a column name in `data` or a numeric vector.
 #' @return An object of class `c("iop", "iord")` or `c("iol", "iord")`, as for
@@ -244,13 +257,13 @@ ologit <- function(formula, data, parallel = TRUE, re = NULL, nAGQ = 15, weights
 #' @name inflated
 #' @export
 iop <- function(formula, data, inflate, correlated = FALSE, parallel = TRUE, re = NULL, re_inflation = FALSE,
-                nAGQ = 15, weights = NULL, offset = NULL, offset_inflation = NULL,
+                nAGQ = 15, fe = NULL, fe_inflation = FALSE, weights = NULL, offset = NULL, offset_inflation = NULL,
                 se = c("analytic", "robust", "cluster", "none"), cluster = NULL,
                 start = NULL, maxit = 1000, reltol = 1e-10) {
   if (missing(inflate)) stop("'inflate' is required: \"bottom\", \"middle\", \"top\", or a response category.")
   .iord_fit(formula, data, link = "probit", inflate = inflate, correlated = correlated, parallel = parallel,
             weights = weights, offset = offset, offset_inflation = offset_inflation,
-            re = re, re_inflation = re_inflation, nAGQ = nAGQ, se = match.arg(se),
+            re = re, re_inflation = re_inflation, nAGQ = nAGQ, fe = fe, fe_inflation = fe_inflation, se = match.arg(se),
             cluster = cluster, start = start, maxit = maxit, reltol = reltol, model_label = "iop",
             call = match.call(), se_missing = missing(se))
 }
@@ -258,13 +271,13 @@ iop <- function(formula, data, inflate, correlated = FALSE, parallel = TRUE, re 
 #' @rdname inflated
 #' @export
 iol <- function(formula, data, inflate, parallel = TRUE, re = NULL, re_inflation = FALSE, nAGQ = 15,
-                weights = NULL, offset = NULL, offset_inflation = NULL,
+                fe = NULL, fe_inflation = FALSE, weights = NULL, offset = NULL, offset_inflation = NULL,
                 se = c("analytic", "robust", "cluster", "none"), cluster = NULL,
                 start = NULL, maxit = 1000, reltol = 1e-10) {
   if (missing(inflate)) stop("'inflate' is required: \"bottom\", \"middle\", \"top\", or a response category.")
   .iord_fit(formula, data, link = "logit", inflate = inflate, correlated = FALSE, parallel = parallel,
             weights = weights, offset = offset, offset_inflation = offset_inflation,
-            re = re, re_inflation = re_inflation, nAGQ = nAGQ, se = match.arg(se),
+            re = re, re_inflation = re_inflation, nAGQ = nAGQ, fe = fe, fe_inflation = fe_inflation, se = match.arg(se),
             cluster = cluster, start = start, maxit = maxit, reltol = reltol, model_label = "iol",
             call = match.call(), se_missing = missing(se))
 }

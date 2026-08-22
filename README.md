@@ -14,9 +14,12 @@ in that category regardless of the ordered mechanism. It provides:
   middle-inflated model of Bagozzi and Mukherjee 2012, the top-inflated model
   of Bagozzi, Joo and Mukherjee 2024), with optional **correlated errors**;
 * `iol()` -- the inflated ordered logit counterpart;
+* panel tools on every model: unit random intercepts (`re =`, adaptive
+  Gauss--Hermite quadrature), unit fixed effects (`fe =`), the `mundlak()`
+  correlated-random-effects device, and cluster-robust standard errors;
 * one set of methods for all four: `summary()`, `predict()` by regime,
   `first_difference()`, `vuong()`, `lr_test()`, `inflation_test()`,
-  `compare_models()`, `simulate()` (DHARMa-ready), `mundlak()`, and
+  `compare_models()`, `simulate()` (DHARMa-ready), `ranef()`, and
   broom/texreg integration.
 
 The likelihood, its analytic gradient, and the bivariate-normal probabilities
@@ -64,6 +67,11 @@ m_tiop <- iop(flexibility ~ depth * democracy + gdp + gdppc + trade + gattwto + 
 
 ## partial proportional odds for the plain ordered logit
 m_pl <- ologit(flexibility ~ depth + democracy + gdp, data = pta, parallel = ~ . - democracy)
+
+## panels: random intercept by country (zero-inflated ordered probit)
+m_re <- iop(violence ~ loggdppc + parliament + disaster | loggdppc + parliament + disaster,
+            data = bp, inflate = "bottom", re = "country")
+head(ranef(m_re))
 ```
 
 ## Model

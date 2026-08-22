@@ -12,6 +12,7 @@ oprobit(
   parallel = TRUE,
   re = NULL,
   nAGQ = 15,
+  fe = NULL,
   weights = NULL,
   offset = NULL,
   se = c("analytic", "robust", "cluster", "none"),
@@ -27,6 +28,7 @@ ologit(
   parallel = TRUE,
   re = NULL,
   nAGQ = 15,
+  fe = NULL,
   weights = NULL,
   offset = NULL,
   se = c("analytic", "robust", "cluster", "none"),
@@ -52,6 +54,14 @@ random intercept in the outcome equation.}
 
 \item{nAGQ}{Number of adaptive Gauss--Hermite quadrature nodes per random
 intercept (default 15).}
+
+\item{fe}{Optional column name in \code{data} identifying units that receive a
+fixed effect (a dummy per unit, reference level omitted) in the outcome
+equation. Units whose response is constant at an extreme category have no
+finite fixed effect and are dropped with a message. Maximum-likelihood
+unit dummies carry incidental-parameters bias when units have few
+observations (Greene 2004); the fit warns when the median unit has fewer
+than 10, and \verb{re =} or \code{\link[=mundlak]{mundlak()}} are the recommended alternatives.}
 
 \item{weights}{Optional prior (survey/frequency) weights: a column name in
 \code{data} or a numeric vector aligned to its rows.}
@@ -145,6 +155,10 @@ ordinal response variables. \emph{Applied Statistics}, 39, 205-217.
 
 Williams, R. (2006). Generalized ordered logit/partial proportional odds
 models for ordinal dependent variables. \emph{Stata Journal}, 6, 58-82.
+
+Greene, W. (2004). The behaviour of the maximum likelihood estimator of
+limited dependent variable models in the presence of fixed effects.
+\emph{Econometrics Journal}, 7, 98-119.
 }
 \seealso{
 \code{\link[=iop]{iop()}}, \code{\link[=iol]{iol()}}, \code{\link[=predict.iord]{predict.iord()}}, \code{\link[=first_difference]{first_difference()}}, \code{\link[=vuong]{vuong()}},
