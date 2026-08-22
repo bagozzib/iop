@@ -65,9 +65,12 @@
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p>A one-row data frame: <code>logLik</code>, <code>AIC</code>, <code>BIC</code>, <code>df</code>, <code>nobs</code>, and for
+    <p>A one-row data frame: <code>logLik</code>, <code>AIC</code>, <code>BIC</code>, <code>df</code>, <code>nobs</code>, for
 inflated models <code>inflate</code> (the category) and <code>share_inflated</code> (its
-observed share).</p>
+observed share), <code>rho</code> for correlated fits, and the fit-quality flags
+<code>converged</code>, <code>boundary</code>, and <code>ill_conditioned</code> (see <code><a href="inflated.html">?iop</a></code>, section
+"Diagnostics and fixed thresholds"), so that tables built with
+<span class="pkg">modelsummary</span> or by filtering <code>glance()</code> output carry them.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>

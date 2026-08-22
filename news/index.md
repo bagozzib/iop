@@ -27,6 +27,27 @@ models, on one engine with one set of methods.
   quasi-Newton optimization with an exact-Hessian Newton polish, and one
   S3 class (`"iord"`) for every method.
 
+### Referee round 3 (2026-08-22)
+
+- Unit-dummy columns are identified from the design’s term assignment,
+  not by a name-prefix match: a covariate whose name starts with the
+  `fe =` variable’s name (`unitprice` next to `fe = "unit"`) is a
+  covariate – it is printed, screened by the separation diagnostics, and
+  reported by `texreg` like any other; previously it was folded into the
+  hidden dummies (`$fe_index`,
+  [`print()`](https://rdrr.io/r/base/print.html), `summary()$block`,
+  `extract()`).
+- `glance()` gains `converged`, `boundary`, and `ill_conditioned`, and
+  the `texreg` GOF block gains “Converged” and
+  “Boundary/ill-conditioned” rows, so tables built from a saved fit
+  carry the fit-quality flags.
+- Column scales treat a covariate as constant only when its SD is
+  negligible relative to its magnitude (1e-10), so covariates measured
+  in billionths are standardized like any other (the absolute 1e-8 floor
+  left them unscaled); the column scales are computed once per fit.
+- Documentation notes why degenerate split/outcome standard errors stay
+  visible while a cutpoint at +/-Inf is reported `NA`.
+
 ### Referee round 2 (2026-08-22)
 
 - Standard errors, the condition number, and

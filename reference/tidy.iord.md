@@ -41,7 +41,8 @@ their `infl_` prefix so both equations' terms stay distinct in tables.
 [`modelsummary::modelsummary()`](https://modelsummary.com/man/modelsummary.html)
 consumes these methods, and
 [`texreg::screenreg()`](https://rdrr.io/pkg/texreg/man/screenreg.html)
-uses the package's `extract()` method.
+uses the package's `extract()` method; both carry the fit's
+`converged`/`boundary`/`ill_conditioned` flags.
 
 Other broom methods:
 [`augment.iord()`](https://bagozzib.github.io/iop/reference/augment.iord.md),
@@ -67,9 +68,9 @@ if (requireNamespace("broom", quietly = TRUE)) {
 #> 6     none 9.844563        1    none  0.9913498      0.005807242
 #>   .prob_civil war    .regime
 #> 1     0.005025901 0.03585879
-#> 2     0.005936602 0.01540267
+#> 2     0.005936601 0.01540267
 #> 3     0.003288656 0.02342862
-#> 4     0.002313376 0.02571744
+#> 4     0.002313376 0.02571743
 #> 5     0.004229127 0.01096529
-#> 6     0.002842930 0.02024325
+#> 6     0.002842929 0.02024325
 ```

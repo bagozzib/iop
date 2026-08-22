@@ -21,9 +21,13 @@ glance(x, ...)
 
 ## Value
 
-A one-row data frame: `logLik`, `AIC`, `BIC`, `df`, `nobs`, and for
-inflated models `inflate` (the category) and `share_inflated` (its
-observed share).
+A one-row data frame: `logLik`, `AIC`, `BIC`, `df`, `nobs`, for inflated
+models `inflate` (the category) and `share_inflated` (its observed
+share), `rho` for correlated fits, and the fit-quality flags
+`converged`, `boundary`, and `ill_conditioned` (see
+[`?iop`](https://bagozzib.github.io/iop/reference/inflated.md), section
+"Diagnostics and fixed thresholds"), so that tables built with
+modelsummary or by filtering `glance()` output carry them.
 
 ## See also
 

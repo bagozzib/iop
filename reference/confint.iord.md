@@ -56,17 +56,17 @@ Other inference methods:
 data(pta)
 m <- iop(flexibility ~ depth + democracy + gdp | gdp + democracy, data = pta, inflate = "top")
 #> The inflation equation contains no covariate that is excluded from the outcome equation; the split is then identified by functional form alone. An exclusion restriction is advisable.
-#> Warning: iop: the information matrix is nearly singular (reciprocal condition number 9.4e-20): some parameters are not separately identified (near-collinear covariates, a near-flat split direction, or a cutpoint at the boundary); their standard errors are unreliable.
+#> Warning: iop: the information matrix is nearly singular (reciprocal condition number 1.4e-19): some parameters are not separately identified (near-collinear covariates, a near-flat split direction, or a cutpoint at the boundary); their standard errors are unreliable.
 confint(m)
 #>                          2.5%       97.5%
 #> depth              0.04220185  0.06695456
-#> democracy         -0.52145169  0.12933946
+#> democracy         -0.52145169  0.12933945
 #> gdp               -0.03889345  0.08824145
 #> 0|1               -1.63981240  0.98935551
 #> 1|2               -1.06279791  1.56376264
 #> 2|3               -0.48678027  2.15209639
 #> 3|4                0.15790426  2.82960388
-#> infl_(Intercept)   3.79707575  5.07295577
+#> infl_(Intercept)   3.79707575  5.07295576
 #> infl_gdp           0.12962004  0.43075830
 #> infl_democracy   -12.90280463 -7.79887626
 confint(m, parm = c("depth", "infl_democracy"), level = 0.9)
@@ -77,9 +77,9 @@ confint(m, parm = c("depth", "infl_democracy"), level = 0.9)
 mc <- iop(flexibility ~ depth + democracy + gdp | gdp + democracy, data = pta,
           inflate = "top", correlated = TRUE)
 #> The inflation equation contains no covariate that is excluded from the outcome equation; the split is then identified by functional form alone. An exclusion restriction is advisable.
-#> Warning: iop: the information matrix is nearly singular (reciprocal condition number 3.8e-19): some parameters are not separately identified (near-collinear covariates, a near-flat split direction, or a cutpoint at the boundary); their standard errors are unreliable.
+#> Warning: iop: the information matrix is nearly singular (reciprocal condition number 2.3e-19): some parameters are not separately identified (near-collinear covariates, a near-flat split direction, or a cutpoint at the boundary); their standard errors are unreliable.
 confint(mc, parm = "rho")                      # formed on the atanh scale
-#>          2.5%     97.5%
-#> rho 0.1030989 0.8463017
+#>          2.5%    97.5%
+#> rho 0.1030959 0.846301
 # }
 ```

@@ -359,7 +359,12 @@ every observation in that category (a hurdle-type split), so the
 adjacent cutpoint is at \\-\infty\\ (bottom) or \\+\infty\\ (top), or
 the two cutpoints bracketing a middle category coincide; the finite
 value the optimizer stops at is an artifact and that cutpoint's standard
-error is reported as `NA`. `object$converged` is `FALSE` when the Newton
+error is reported as `NA`. Degenerate split- or outcome-equation
+standard errors are left visible (they are the evidence of the problem
+and the warning names them); only a cutpoint at \\\pm\infty\\ is
+reported as `NA`, because the finite value the optimizer stops at
+carries no information. The flags also travel with `glance()` and the
+texreg GOF block. `object$converged` is `FALSE` when the Newton
 decrement at the optimum exceeds 1e-6 and the gradient (per observation)
 exceeds 1e-6 or the Hessian is indefinite; `object$flat_hessian` marks a
 converged optimum with a near-flat direction (relative eigenvalue of the

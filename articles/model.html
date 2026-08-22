@@ -214,7 +214,7 @@ is a standard one-degree-of-freedom test:</p>
 <span><span class="co">#&gt; The inflation equation contains no covariate that is excluded from the outcome equation; the split is then identified by functional form alone. An exclusion restriction is advisable.</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>rho <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/coef.html" class="external-link">coef</a></span><span class="op">(</span><span class="va">m_tiopc</span><span class="op">)</span><span class="op">[</span><span class="st">"rho"</span><span class="op">]</span>, <span class="fu"><a href="https://rdrr.io/r/stats/confint.html" class="external-link">confint</a></span><span class="op">(</span><span class="va">m_tiopc</span>, parm <span class="op">=</span> <span class="st">"rho"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt;     rho.rho                         </span></span>
-<span><span class="co">#&gt; -0.01486497 -0.92973338  0.92558847</span></span>
+<span><span class="co">#&gt; -0.01486501 -0.92973333  0.92558840</span></span>
 <span><span class="fu"><a href="../reference/lr_test.html">lr_test</a></span><span class="op">(</span><span class="va">m_tiop</span>, <span class="va">m_tiopc</span><span class="op">)</span></span>
 <span><span class="co">#&gt; Likelihood-ratio test</span></span>
 <span><span class="co">#&gt;   LR = 0.0003 on 1 df, p = 0.9861</span></span></code></pre></div>
@@ -388,7 +388,7 @@ real example of two modes:</p>
 <span>              data <span class="op">=</span> <span class="va">bp</span>, inflate <span class="op">=</span> <span class="st">"bottom"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/sort.html" class="external-link">sort</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="va">m_ziop</span><span class="op">$</span><span class="va">start_logliks</span>, <span class="fl">2</span><span class="op">)</span>, decreasing <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] -1384.26 -1384.26 -1390.35 -1390.35 -1390.35 -1390.38 -1390.39 -1401.75</span></span>
-<span><span class="co">#&gt; [9] -1412.93</span></span></code></pre></div>
+<span><span class="co">#&gt; [9] -1412.92</span></span></code></pre></div>
 <p>Several starts reach a local optimum near -1390; the reported fit is
 the mode at -1384.26 (Table 1 of Bagozzi et al. 2015). A spread of
 several units across starts is the signature of multimodality;
