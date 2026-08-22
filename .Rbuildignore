@@ -4,3 +4,5 @@
 ^inst/mc/fe_bias_results\.csv$
 ^.*\.Rproj$
 ^\.Rproj\.user$
+^cran-comments\.md$
+^inst/mc/README\.md$
