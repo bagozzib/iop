@@ -52,7 +52,7 @@ test_that("more parameters than observations warns; weights equal expanded rows;
   expect_equal(coef(m_w), coef(m_x), tolerance = 1e-6)
   ## numeric response with gaps (0/1/2/3/7/12 as in Fair's affairs data)
   d$yg <- c(0, 3, 12)[d$y + 1L]
-  m_g <- iop(yg ~ x1 + x2 | x1, d, inflate = 0)
+  m_g <- suppressWarnings(suppressMessages(iop(yg ~ x1 + x2 | x1, d, inflate = 0)))   # x1 in both equations: weakly identified by design
   expect_equal(m_g$levels, c("0", "3", "12"))
   expect_equal(m_g$inflate, "0")
   expect_equal(unname(predict(m_g, type = "mean"))[1:3], unname(as.numeric(fitted(m_g)[1:3, ] %*% 0:2)), tolerance = 1e-12)
