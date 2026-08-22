@@ -59,9 +59,11 @@ reference:
     contents:
       - vuong
       - inflation_test
+      - split_test
       - lr_test
       - compare_models
       - parallel_test
+      - classification
   - title: Panel tools
     contents:
       - mundlak
