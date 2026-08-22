@@ -225,7 +225,11 @@
 .col_scales <- function(M, w) {
   if (!ncol(M)) return(numeric(0))
   s <- apply(M, 2L, function(v) { m <- sum(w * v) / sum(w); sqrt(sum(w * (v - m)^2) / sum(w)) })
-  s[!is.finite(s) | s < 1e-8] <- 1
+  ## a column counts as constant (scale 1) only when its SD is negligible
+  ## RELATIVE to its magnitude, so a covariate measured in billionths is
+  ## standardized like any other rather than left at scale 1
+  mx <- apply(abs(M), 2L, max)
+  s[!is.finite(s) | s <= 1e-10 * pmax(mx, .Machine$double.xmin)] <- 1
   s
 }
 
@@ -633,6 +637,11 @@
   np_cols <- asg %in% match(np_terms, tl)
   Xp  <- Xfull[, !np_cols, drop = FALSE]
   Xnp <- Xfull[, np_cols, drop = FALSE]
+  ## which columns of Xp (and, below, of Z) are the unit dummies: taken from the
+  ## design's term assignment, never from a name-prefix match (a covariate
+  ## called `unitprice` next to fe = "unit" is a covariate)
+  fe_cols_p <- if (has_fe) (asg == match(fe, tl))[!np_cols] else logical(0)
+  fe_cols_z <- logical(0)
   tau_incr <- ncol(Xnp) == 0L
 
   ## inflation design (with intercept)
@@ -644,6 +653,7 @@
     if (fe_inflation) {
       asgz <- attr(Z, "assign"); tlz <- attr(tz, "term.labels")
       fz_cols <- asgz == 0L | asgz == match(fe, tlz)
+      fe_cols_z <- asgz == match(fe, tlz)
       uf_est <- data_est[[fe]]
       tivz <- vapply(which(!fz_cols), function(j)
         all(tapply(Z[, j], uf_est, function(v) max(v) - min(v)) < 1e-12), logical(1))
@@ -805,6 +815,11 @@
   ## coefficient); the MLE is then not finite or numerically unbounded. (3) rho
   ## at +-1; (4) a random-intercept SD at zero. The thresholds are fixed by
   ## design and documented in ?iop.
+  ## parameter positions of the unit dummies (outcome, then inflation equation)
+  fe_pos <- if (has_fe) c(idx$beta[fe_cols_p], if (any(fe_cols_z)) idx$gamma[fe_cols_z]) else integer(0)
+  ## column scales of the estimation design, used by every standardized
+  ## diagnostic below and by the covariance (computed once)
+  sx <- .col_scales(D$Xp, D$w); sxn <- .col_scales(D$Xnp, D$w); sz <- .col_scales(D$Z, D$w)
   boundary <- FALSE; boundary_msg <- character(0)
   if (inflated) {
     G_hat <- matrix(theta[idx$gamma], pz, nsplit, byrow = TRUE)
@@ -826,7 +841,6 @@
       }
     }
     ## graded quasi-separation signature on the standardized split coefficients
-    sz <- .col_scales(D$Z, D$w)
     is_int <- colnames(D$Z) == "(Intercept)"
     scaled <- abs(G_hat) * ifelse(is_int, 1, sz)               # pz x nsplit
     big_slope <- apply(scaled[!is_int, , drop = FALSE], 2L, function(v) if (length(v)) max(v) else 0) > 10
@@ -847,11 +861,10 @@
   ## extreme category almost perfectly (unit dummies are exempt: a unit with
   ## few observations can legitimately carry a large effect)
   {
-    sx <- .col_scales(D$Xp, D$w); sxn <- .col_scales(D$Xnp, D$w)
     out_pos <- c(idx$beta, idx$beta_np)
     std_out <- c(abs(theta[idx$beta]) * sx, if (length(idx$beta_np)) abs(theta[idx$beta_np]) * rep(sxn, each = J - 1L))
     out_names <- par_names[out_pos]
-    is_fe_col <- if (has_fe) startsWith(out_names, fe) else rep(FALSE, length(out_names))
+    is_fe_col <- out_pos %in% fe_pos
     big_out <- std_out > 10 & !is_fe_col
     if (any(big_out)) {
       boundary <- TRUE
@@ -902,7 +915,7 @@
   if (!se %in% c("none", "bootstrap")) {
     cl_use <- clid
     if (has_re && se == "cluster") cl_use <- as.vector(tapply(clid, unit_f, function(v) v[1L]))
-    par_scale <- .scale_mult(sp, .col_scales(D$Xp, D$w), .col_scales(D$Xnp, D$w), .col_scales(D$Z, D$w))
+    par_scale <- .scale_mult(sp, sx, sxn, sz)
     vr <- tryCatch(.iord_vcov_raw(theta, fn, se, cl_use, scale = par_scale), error = function(e) NULL)
     if (is.null(vr)) warning("Covariance matrix could not be computed; standard errors are NA.")
     else {
@@ -940,10 +953,9 @@
   if (!is.null(vn)) {
     out_pos <- c(idx$beta, idx$beta_np)
     if (length(out_pos)) {
-      sx <- .col_scales(D$Xp, D$w); sxn <- .col_scales(D$Xnp, D$w)
       ose_std <- sqrt(pmax(diag(vn)[out_pos], 0)) * c(sx, if (length(idx$beta_np)) rep(sxn, each = J - 1L))
       out_names <- par_names[out_pos]
-      is_fe_col <- if (has_fe) startsWith(out_names, fe) else rep(FALSE, length(out_names))
+      is_fe_col <- out_pos %in% fe_pos
       big_ose <- is.finite(ose_std) & ose_std > 50 & !is_fe_col
       if (any(big_ose) && !any(grepl("outcome equation is quasi-separated", boundary_msg, fixed = TRUE))) {
         boundary <- TRUE
@@ -993,8 +1005,7 @@
     re = if (has_re) (if (is.character(re) && length(re) == 1L) re else "unit") else NULL,
     re_inflation = re_inflation, nAGQ = sp$nAGQ,
     fe = if (has_fe) fe else NULL, fe_inflation = fe_inflation, fe_units = fe_units, fe_dropped = fe_dropped,
-    fe_index = if (has_fe) c(which(startsWith(par_names, fe) & seq_along(par_names) %in% idx$beta),
-                             which(startsWith(par_names, paste0("infl_", fe)) & seq_along(par_names) %in% idx$gamma)) else integer(0),
+    fe_index = fe_pos,
     sigma_u = if (has_re) unname(natural[idx$lsig[1L]]) else NULL,
     sigma_v = if (re_inflation) unname(natural[idx$lsig[2L]]) else NULL,
     ranef = ranef, unit_index = unit_index, unit_levels = if (has_re) levels(unit_f) else NULL, n_units = G, gh = gh,

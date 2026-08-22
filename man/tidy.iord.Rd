@@ -35,7 +35,8 @@ if (requireNamespace("broom", quietly = TRUE)) {
 }
 \seealso{
 \code{\link[=summary.iord]{summary.iord()}}; \code{modelsummary::modelsummary()} consumes these
-methods, and \code{texreg::screenreg()} uses the package's \code{extract()} method.
+methods, and \code{texreg::screenreg()} uses the package's \code{extract()} method;
+both carry the fit's \code{converged}/\code{boundary}/\code{ill_conditioned} flags.
 
 Other broom methods:
 \code{\link[=augment.iord]{augment.iord()}},

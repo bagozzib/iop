@@ -22,7 +22,8 @@
 #'   head(broom::augment(m))
 #' }
 #' @seealso [summary.iord()]; `modelsummary::modelsummary()` consumes these
-#'   methods, and `texreg::screenreg()` uses the package's `extract()` method.
+#'   methods, and `texreg::screenreg()` uses the package's `extract()` method;
+#'   both carry the fit's `converged`/`boundary`/`ill_conditioned` flags.
 #' @family broom methods
 #' @exportS3Method broom::tidy
 tidy.iord <- function(x, conf.int = FALSE, conf.level = 0.95, ...) {
@@ -41,9 +42,12 @@ tidy.iord <- function(x, conf.int = FALSE, conf.level = 0.95, ...) {
 #'
 #' @param x An `"iord"` object.
 #' @param ... Unused.
-#' @return A one-row data frame: `logLik`, `AIC`, `BIC`, `df`, `nobs`, and for
+#' @return A one-row data frame: `logLik`, `AIC`, `BIC`, `df`, `nobs`, for
 #'   inflated models `inflate` (the category) and `share_inflated` (its
-#'   observed share).
+#'   observed share), `rho` for correlated fits, and the fit-quality flags
+#'   `converged`, `boundary`, and `ill_conditioned` (see `?iop`, section
+#'   "Diagnostics and fixed thresholds"), so that tables built with
+#'   \pkg{modelsummary} or by filtering `glance()` output carry them.
 #' @seealso [compare_models()] for several fits side by side.
 #' @family broom methods
 #' @exportS3Method broom::glance
@@ -52,6 +56,11 @@ glance.iord <- function(x, ...) {
                     df = x$df, nobs = x$n, row.names = NULL)
   if (x$inflated) { out$inflate <- x$inflate; out$share_inflated <- stats::weighted.mean(x$y == x$k, x$weights) }
   if (x$correlated) out$rho <- x$rho
+  ## the fit-quality flags travel with the table so that a pipeline can filter
+  ## or annotate on them without anyone having read the console
+  out$converged <- isTRUE(x$converged)
+  out$boundary <- isTRUE(x$boundary)
+  out$ill_conditioned <- isTRUE(x$ill_conditioned)
   out
 }
 

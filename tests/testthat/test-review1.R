@@ -216,3 +216,52 @@ test_that("the low-level C++ entry points refuse a parameter vector of the wrong
   expect_error(do.call(iop:::iord_grad_cpp, c(list(c(m$theta, 0)), args)), "expected")
   expect_error(do.call(iop:::iord_scores_cpp, c(list(m$theta[-1]), args)), "expected")
 })
+
+## ---- referee round 3 ----
+
+test_that("a covariate whose name starts with the fe variable's name is not mistaken for a dummy (Reviewer D's construction)", {
+  set.seed(101)
+  G <- 30; Tn <- 20; n <- G * Tn
+  unit <- rep(seq_len(G), each = Tn)
+  x1 <- rnorm(n); unitprice <- rnorm(n)
+  y <- ifelse(unitprice < -0.5, 0L, ifelse(unitprice > 0.5, 2L, 1L))   # unitprice separates the outcome perfectly
+  d <- data.frame(y, x1, unitprice, unit)
+  m <- suppressWarnings(suppressMessages(oprobit(y ~ x1 + unitprice, d, fe = "unit")))
+  expect_false("unitprice" %in% names(coef(m))[m$fe_index])
+  expect_equal(length(m$fe_index), length(m$fe_units) - 1L)
+  expect_true(m$boundary)
+  expect_true(any(grepl("unitprice", m$boundary_messages)))
+  expect_true(any(grepl("unitprice", capture.output(print(m)))))
+  expect_equal(unname(summary(m)$block[names(coef(m)) == "unitprice"]), "outcome")
+  ## the same data with a non-colliding fe name is flagged the same way
+  d$g <- d$unit
+  m2 <- suppressWarnings(suppressMessages(oprobit(y ~ x1 + unitprice, d, fe = "g")))
+  expect_true(m2$boundary)
+  expect_true(any(grepl("unitprice", m2$boundary_messages)))
+  expect_equal(length(m2$fe_index), length(m$fe_index))
+})
+
+test_that("glance() and the texreg extract carry the fit-quality flags", {
+  set.seed(102)
+  d <- riop(500, beta = c(0.8, -0.5), tau = c(-0.6, 0.7), gamma = c(0.3, 1), inflate = "bottom")
+  m <- iop(y ~ x1 + x2 | z1, d, inflate = "bottom")
+  g <- broom::glance(m)
+  expect_true(all(c("converged", "boundary", "ill_conditioned") %in% names(g)))
+  expect_true(g$converged); expect_false(g$boundary); expect_false(g$ill_conditioned)
+  skip_if_not_installed("texreg")
+  tr <- iop:::.extract_iord(m)
+  expect_true(all(c("Converged", "Boundary/ill-conditioned") %in% tr@gof.names))
+  expect_equal(tr@gof[tr@gof.names == "Boundary/ill-conditioned"], 0)
+})
+
+test_that("covariates measured in billionths are standardized like any other", {
+  set.seed(103)
+  d <- riop(1200, beta = c(0.8, -0.5), tau = c(-0.6, 0.7), gamma = c(0.3, 1), inflate = "bottom")
+  d$x1s <- d$x1 * 1e-9; d$x2b <- d$x2 * 1e9
+  m0 <- iop(y ~ x1 + x2 | z1, d, inflate = "bottom")
+  m1 <- iop(y ~ x1s + x2b | z1, d, inflate = "bottom")
+  expect_true(m1$converged); expect_false(m1$ill_conditioned)
+  expect_equal(m0$loglik, m1$loglik, tolerance = 1e-8)
+  expect_equal(unname(summary(m1)$coefficients["x1s", 2]) * 1e-9, unname(summary(m0)$coefficients["x1", 2]), tolerance = 1e-5)
+  expect_equal(unname(summary(m1)$coefficients["x2b", 2]) * 1e9, unname(summary(m0)$coefficients["x2", 2]), tolerance = 1e-5)
+})

@@ -22,6 +22,9 @@
     gof <- c(gof, stats::weighted.mean(model$y == model$k, model$weights))
     gofn <- c(gofn, "Share in inflated cat."); gofd <- c(gofd, TRUE)
   }
+  ## the fit-quality flags travel with the table (drop with omit.gof if unwanted)
+  gof <- c(gof, as.numeric(isTRUE(model$converged)), as.numeric(isTRUE(model$boundary) || isTRUE(model$ill_conditioned)))
+  gofn <- c(gofn, "Converged", "Boundary/ill-conditioned"); gofd <- c(gofd, FALSE, FALSE)
   texreg::createTexreg(coef.names = nm, coef = unname(ct[keep, 1L]), se = unname(ct[keep, 2L]),
                        pvalues = unname(ct[keep, 4L]), gof.names = gofn, gof = gof, gof.decimal = gofd)
 }

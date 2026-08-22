@@ -12,9 +12,12 @@
 \item{...}{Unused.}
 }
 \value{
-A one-row data frame: \code{logLik}, \code{AIC}, \code{BIC}, \code{df}, \code{nobs}, and for
+A one-row data frame: \code{logLik}, \code{AIC}, \code{BIC}, \code{df}, \code{nobs}, for
 inflated models \code{inflate} (the category) and \code{share_inflated} (its
-observed share).
+observed share), \code{rho} for correlated fits, and the fit-quality flags
+\code{converged}, \code{boundary}, and \code{ill_conditioned} (see \code{?iop}, section
+"Diagnostics and fixed thresholds"), so that tables built with
+\pkg{modelsummary} or by filtering \code{glance()} output carry them.
 }
 \description{
 Glance at an ordered / inflated ordered fit (broom method)
