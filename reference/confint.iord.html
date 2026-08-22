@@ -103,17 +103,17 @@ scale).</p></dd>
     <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/utils/data.html" class="external-link">data</a></span><span class="op">(</span><span class="va">pta</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">m</span> <span class="op">&lt;-</span> <span class="fu"><a href="inflated.html">iop</a></span><span class="op">(</span><span class="va">flexibility</span> <span class="op">~</span> <span class="va">depth</span> <span class="op">+</span> <span class="va">democracy</span> <span class="op">+</span> <span class="va">gdp</span> <span class="op">|</span> <span class="va">gdp</span> <span class="op">+</span> <span class="va">democracy</span>, data <span class="op">=</span> <span class="va">pta</span>, inflate <span class="op">=</span> <span class="st">"top"</span><span class="op">)</span></span></span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> The inflation equation contains no covariate that is excluded from the outcome equation; the split is then identified by functional form alone. An exclusion restriction is advisable.</span>
-<span class="r-wrn co"><span class="r-pr">#&gt;</span> <span class="warning">Warning: </span>iop: the information matrix is nearly singular (reciprocal condition number 1.4e-19): some parameters are not separately identified (near-collinear covariates, a near-flat split direction, or a cutpoint at the boundary); their standard errors are unreliable.</span>
+<span class="r-wrn co"><span class="r-pr">#&gt;</span> <span class="warning">Warning: </span>iop: the information matrix is nearly singular (reciprocal condition number 9.4e-20): some parameters are not separately identified (near-collinear covariates, a near-flat split direction, or a cutpoint at the boundary); their standard errors are unreliable.</span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/stats/confint.html" class="external-link">confint</a></span><span class="op">(</span><span class="va">m</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>                          2.5%       97.5%</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> depth              0.04220185  0.06695456</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> democracy         -0.52145169  0.12933945</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> democracy         -0.52145169  0.12933946</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> gdp               -0.03889345  0.08824145</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 0|1               -1.63981240  0.98935551</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 1|2               -1.06279791  1.56376264</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 2|3               -0.48678027  2.15209639</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 3|4                0.15790426  2.82960388</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> infl_(Intercept)   3.79707575  5.07295576</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> infl_(Intercept)   3.79707575  5.07295577</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> infl_gdp           0.12962004  0.43075830</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> infl_democracy   -12.90280463 -7.79887626</span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/stats/confint.html" class="external-link">confint</a></span><span class="op">(</span><span class="va">m</span>, parm <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"depth"</span>, <span class="st">"infl_democracy"</span><span class="op">)</span>, level <span class="op">=</span> <span class="fl">0.9</span><span class="op">)</span></span></span>
@@ -124,10 +124,10 @@ scale).</p></dd>
 <span class="r-in"><span><span class="va">mc</span> <span class="op">&lt;-</span> <span class="fu"><a href="inflated.html">iop</a></span><span class="op">(</span><span class="va">flexibility</span> <span class="op">~</span> <span class="va">depth</span> <span class="op">+</span> <span class="va">democracy</span> <span class="op">+</span> <span class="va">gdp</span> <span class="op">|</span> <span class="va">gdp</span> <span class="op">+</span> <span class="va">democracy</span>, data <span class="op">=</span> <span class="va">pta</span>,</span></span>
 <span class="r-in"><span>          inflate <span class="op">=</span> <span class="st">"top"</span>, correlated <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> The inflation equation contains no covariate that is excluded from the outcome equation; the split is then identified by functional form alone. An exclusion restriction is advisable.</span>
-<span class="r-wrn co"><span class="r-pr">#&gt;</span> <span class="warning">Warning: </span>iop: the information matrix is nearly singular (reciprocal condition number 2.3e-19): some parameters are not separately identified (near-collinear covariates, a near-flat split direction, or a cutpoint at the boundary); their standard errors are unreliable.</span>
+<span class="r-wrn co"><span class="r-pr">#&gt;</span> <span class="warning">Warning: </span>iop: the information matrix is nearly singular (reciprocal condition number 3.8e-19): some parameters are not separately identified (near-collinear covariates, a near-flat split direction, or a cutpoint at the boundary); their standard errors are unreliable.</span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/stats/confint.html" class="external-link">confint</a></span><span class="op">(</span><span class="va">mc</span>, parm <span class="op">=</span> <span class="st">"rho"</span><span class="op">)</span>                      <span class="co"># formed on the atanh scale</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>          2.5%    97.5%</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> rho 0.1030959 0.846301</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>          2.5%     97.5%</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> rho 0.1030989 0.8463017</span>
 <span class="r-in"><span><span class="co"># }</span></span></span>
 </code></pre></div>
     </div>
