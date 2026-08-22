@@ -49,6 +49,13 @@ one engine with one set of methods.
   ranked probability scores, mean log score, and per-category precision,
   recall, and adjusted noise-to-signal ratio (Dale and Sirchenko's
   `ziopclassification`), on the estimation data or on new data.
+* `ame(stage = "outcome" | "inflation")`: stage-specific average marginal
+  effects, matching `first_difference(stage =)`.
+* `diord()`, `piord()`, `qiord()`, `riord()`: the d/p/q/r family of the
+  (inflated) ordered response -- probability mass, cumulative probability,
+  quantile, random draws -- from explicit parameters (`eta`, `tau`, `a`, `k`,
+  `link`, `rho`, including the category-specific split) or from a fitted
+  model at `newdata`.
 * `se = "bootstrap"` (with `nboot`, `cores`) on every estimator:
   nonparametric bootstrap over rows, clusters (`cluster =`), or
   random-intercept units, with relabelled duplicates; replicate estimates in

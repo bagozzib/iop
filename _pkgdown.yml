@@ -67,9 +67,10 @@ reference:
   - title: Panel tools
     contents:
       - mundlak
-  - title: Simulation and diagnostics
+  - title: Simulation, distribution functions, and diagnostics
     contents:
       - riop
+      - iord-distribution
       - simulate.iord
       - residuals.iord
   - title: broom methods

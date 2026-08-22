@@ -78,6 +78,7 @@ table(d2$y)
 \code{\link[=iop]{iop()}}, \code{\link[=iol]{iol()}}, \code{\link[=simulate.iord]{simulate.iord()}}
 
 Other simulation and diagnostics:
+\code{\link{iord-distribution}},
 \code{\link[=residuals.iord]{residuals.iord()}},
 \code{\link[=simulate.iord]{simulate.iord()}}
 }

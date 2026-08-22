@@ -111,10 +111,14 @@ print.parallel_test <- function(x, digits = 3, ...) {
 ## average marginal effects
 ## ---------------------------------------------------------------------------
 
-## average of (P_to - P_from) over the estimation data for a data pair
-.ame_avg <- function(object, theta, d_from, d_to, decompose = FALSE) {
+## average of (P_to - P_from) over the estimation data for a data pair; `stage`
+## moves the covariate in the outcome design, the inflation design, or both
+.ame_avg <- function(object, theta, d_from, d_to, decompose = FALSE, stage = "both") {
   Df <- .iord_newdesign(object, d_from); Dt <- .iord_newdesign(object, d_to)
-  pf <- .iord_probs_design(object, theta, Df); pt <- .iord_probs_design(object, theta, Dt)
+  Do <- if (stage == "inflation") Df else Dt         # outcome design at "to"
+  Di <- if (stage == "outcome") Df else Dt           # inflation design at "to"
+  pf <- .iord_probs_design(object, theta, Df)
+  pt <- .iord_probs_design(object, theta, list(Xp = Do$Xp, Xnp = Do$Xnp, Z = Di$Z, offx = Do$offx, offz = Di$offz))
   .qoi_vec(object, pt, decompose) - .qoi_vec(object, pf, decompose)
 }
 
@@ -125,9 +129,10 @@ print.parallel_test <- function(x, digits = 3, ...) {
 #' ordered regime (one per split equation under a category-specific split).
 #' Numeric covariates get a derivative (central difference
 #' averaged over observations); 0/1 covariates get the discrete change 0 -> 1;
-#' factors get each level against the base level. A covariate is moved in
-#' every equation in which it appears (the total effect). Intervals are by the
-#' delta method.
+#' factors get each level against the base level. By default a covariate is
+#' moved in every equation in which it appears (the total effect); `stage`
+#' restricts the move to the outcome or the inflation equation, as in
+#' [first_difference()]. Intervals are by the delta method.
 #'
 #' @param object An `"iord"` object.
 #' @param vars Covariates to include (default: all covariates in either
@@ -140,6 +145,10 @@ print.parallel_test <- function(x, digits = 3, ...) {
 #'   components of the inflated-category probability -- through the inflation
 #'   process and through the ordered stage (Harris and Zhao 2007; see
 #'   `predict(type = "zeros")`).
+#' @param stage For inflated models: move each covariate in `"both"`
+#'   equations (default, the total effect), in the `"outcome"` equation only,
+#'   or in the `"inflation"` equation only. A covariate absent from the
+#'   selected equation has a zero effect.
 #' @return A data frame of class `c("iop_ame", "data.frame")`: `variable`,
 #'   `contrast`, `component`, `estimate`, `lower`, `upper`, `method`.
 #' @examples
@@ -149,13 +158,16 @@ print.parallel_test <- function(x, digits = 3, ...) {
 #' ame(m)
 #' ame(m, vars = "x1")
 #' ame(m, vars = "z1", decompose = TRUE)
+#' ame(m, vars = "z1", stage = "inflation")           # through the split equation only
 #' @seealso [first_difference()], [plot.iop_fd()], [predict.iord()]
 #' @family quantities of interest
 #' @export
-ame <- function(object, vars = NULL, level = 0.95, ci = c("delta", "none"), eps = 1e-4, decompose = FALSE) {
+ame <- function(object, vars = NULL, level = 0.95, ci = c("delta", "none"), eps = 1e-4, decompose = FALSE,
+                stage = c("both", "outcome", "inflation")) {
   if (!inherits(object, "iord")) stop("'object' must be a fitted iop-package model.")
-  ci <- match.arg(ci)
+  ci <- match.arg(ci); stage <- match.arg(stage)
   if (!object$inflated && isTRUE(decompose)) stop("'decompose' applies only to inflated models.")
+  if (!object$inflated && stage != "both") stop("'stage' applies only to inflated models.")
   d <- object$data
   cand <- setdiff(names(d), c(all.vars(object$formula)[1L], object$fe, object$re))
   if (!is.null(vars)) { bad <- setdiff(vars, cand); if (length(bad)) stop("not covariates of the model: ", paste(bad, collapse = ", ")); cand <- vars }
@@ -177,7 +189,7 @@ ame <- function(object, vars = NULL, level = 0.95, ci = c("delta", "none"), eps 
       pairs[[length(pairs) + 1L]] <- list(var = v, contrast = "dP/dx", from = dm, to = dp, scale = 1 / (2 * h))
     }
   }
-  qfun <- function(th) unlist(lapply(pairs, function(p) p$scale * .ame_avg(object, th, p$from, p$to, decompose)))
+  qfun <- function(th) unlist(lapply(pairs, function(p) p$scale * .ame_avg(object, th, p$from, p$to, decompose, stage)))
   est <- qfun(object$theta)
   lower <- upper <- rep(NA_real_, length(est)); method <- "none"
   if (ci == "delta" && !is.null(object$vcov_raw)) {
@@ -189,13 +201,15 @@ ame <- function(object, vars = NULL, level = 0.95, ci = c("delta", "none"), eps 
                     contrast = rep(vapply(pairs, `[[`, "", "contrast"), each = length(comp)),
                     component = rep(comp, length(pairs)), estimate = est, lower = lower, upper = upper,
                     method = method, row.names = NULL, stringsAsFactors = FALSE)
+  attr(out, "stage") <- stage
   class(out) <- c("iop_ame", "data.frame")
   out
 }
 
 #' @export
 print.iop_ame <- function(x, digits = 4, ...) {
-  cat("Average marginal effects (delta-method intervals; derivatives for continuous covariates, discrete changes otherwise)\n")
+  cat("Average marginal effects (delta-method intervals; derivatives for continuous covariates, discrete changes otherwise",
+      if (!is.null(attr(x, "stage")) && attr(x, "stage") != "both") paste0("; ", attr(x, "stage"), " equation only") else "", ")\n", sep = "")
   y <- as.data.frame(x); num <- vapply(y, is.numeric, logical(1)); y[num] <- lapply(y[num], round, digits)
   if (all(is.na(y$lower))) y$lower <- y$upper <- NULL
   y$method <- NULL

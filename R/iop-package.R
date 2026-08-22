@@ -73,7 +73,9 @@
 #' [bp] (political violence, zero-inflated), [pta] (escape-flexibility
 #' provisions, top-inflated), [repression] (repression of nonviolent
 #' campaigns, top-inflated); [riop()] draws data from the model's own
-#' data-generating process.
+#' data-generating process; [diord()], [piord()], [qiord()], [riord()] are
+#' the probability mass, cumulative probability, quantile, and random-draw
+#' functions of the (inflated) ordered response.
 #'
 #' @section Vignettes:
 #' `vignette("iop")` (getting started), `vignette("quantities")` (predicted

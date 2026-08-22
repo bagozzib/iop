@@ -10,7 +10,8 @@ ame(
   level = 0.95,
   ci = c("delta", "none"),
   eps = 1e-04,
-  decompose = FALSE
+  decompose = FALSE,
+  stage = c("both", "outcome", "inflation")
 )
 }
 \arguments{
@@ -30,6 +31,11 @@ SD).}
 components of the inflated-category probability -- through the inflation
 process and through the ordered stage (Harris and Zhao 2007; see
 \code{predict(type = "zeros")}).}
+
+\item{stage}{For inflated models: move each covariate in \code{"both"}
+equations (default, the total effect), in the \code{"outcome"} equation only,
+or in the \code{"inflation"} equation only. A covariate absent from the
+selected equation has a zero effect.}
 }
 \value{
 A data frame of class \code{c("iop_ame", "data.frame")}: \code{variable},
@@ -41,9 +47,10 @@ category probability and, for inflated models, on the probability of the
 ordered regime (one per split equation under a category-specific split).
 Numeric covariates get a derivative (central difference
 averaged over observations); 0/1 covariates get the discrete change 0 -> 1;
-factors get each level against the base level. A covariate is moved in
-every equation in which it appears (the total effect). Intervals are by the
-delta method.
+factors get each level against the base level. By default a covariate is
+moved in every equation in which it appears (the total effect); \code{stage}
+restricts the move to the outcome or the inflation equation, as in
+\code{\link[=first_difference]{first_difference()}}. Intervals are by the delta method.
 }
 \examples{
 set.seed(2)
@@ -52,6 +59,7 @@ m <- iop(y ~ x1 + x2 | z1, d, inflate = "bottom")
 ame(m)
 ame(m, vars = "x1")
 ame(m, vars = "z1", decompose = TRUE)
+ame(m, vars = "z1", stage = "inflation")           # through the split equation only
 }
 \seealso{
 \code{\link[=first_difference]{first_difference()}}, \code{\link[=plot.iop_fd]{plot.iop_fd()}}, \code{\link[=predict.iord]{predict.iord()}}

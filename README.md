@@ -32,8 +32,10 @@ engine. It provides:
   errors;
 * one set of methods for all four: `summary()`, `predict()` by regime and by
   type of zero (with delta-method `se.fit`), `first_difference()` and `ame()`
-  (average marginal effects, with the two-types-of-zeros decomposition) and
-  their `plot()` methods, `vuong()`, `lr_test()`, `inflation_test()` (Vuong
+  (average marginal effects, by stage -- outcome equation, inflation equation,
+  or both -- and with the two-types-of-zeros decomposition) and their `plot()`
+  methods, the `diord()`/`piord()`/`qiord()`/`riord()` distribution family of
+  the response, `vuong()`, `lr_test()`, `inflation_test()` (Vuong
   and a parametric-bootstrap likelihood-ratio test), `split_test()`,
   `classification()` (confusion table, Brier and ranked probability scores),
   `compare_models()`, `simulate()` (DHARMa-ready), `ranef()`, analytic /

@@ -88,7 +88,9 @@ correlated-random-effects device, and cluster-robust standard errors.
 \link{bp} (political violence, zero-inflated), \link{pta} (escape-flexibility
 provisions, top-inflated), \link{repression} (repression of nonviolent
 campaigns, top-inflated); \code{\link[=riop]{riop()}} draws data from the model's own
-data-generating process.
+data-generating process; \code{\link[=diord]{diord()}}, \code{\link[=piord]{piord()}}, \code{\link[=qiord]{qiord()}}, \code{\link[=riord]{riord()}} are
+the probability mass, cumulative probability, quantile, and random-draw
+functions of the (inflated) ordered response.
 }
 
 \section{Vignettes}{

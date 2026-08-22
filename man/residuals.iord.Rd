@@ -38,6 +38,7 @@ dim(s)
 \pkg{DHARMa}; \code{\link[=fitted]{fitted()}} for the fitted category probabilities.
 
 Other simulation and diagnostics:
+\code{\link{iord-distribution}},
 \code{\link[=riop]{riop()}},
 \code{\link[=simulate.iord]{simulate.iord()}}
 }

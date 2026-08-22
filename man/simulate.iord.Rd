@@ -45,6 +45,7 @@ table(s$sim_1)
 data-generating process, \code{\link[=predict.iord]{predict.iord()}}.
 
 Other simulation and diagnostics:
+\code{\link{iord-distribution}},
 \code{\link[=residuals.iord]{residuals.iord()}},
 \code{\link[=riop]{riop()}}
 }
