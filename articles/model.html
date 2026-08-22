@@ -284,6 +284,7 @@ democracy):</p>
 <span><span class="co">#&gt;    LR    57.036  3 2.52e-12      -1385.91        -1357.39</span></span>
 <span><span class="va">m_category</span></span>
 <span><span class="co">#&gt; Inflated ordered probit (inflated category: none), category-specific split </span></span>
+<span><span class="co">#&gt; Response levels (in order): none &lt; repression &lt; civil war </span></span>
 <span><span class="co">#&gt; Call:  iop(formula = f_bp, data = bp, inflate = "bottom", split = "category")</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Outcome coefficients:</span></span>
@@ -563,21 +564,29 @@ in or out of sample.</p>
 <div class="section level2">
 <h2 id="weights-offsets-standard-errors">Weights, offsets, standard errors<a class="anchor" aria-label="anchor" href="#weights-offsets-standard-errors"></a>
 </h2>
-<p><code>weights</code> are prior (survey or frequency) weights entering
-the log-likelihood multiplicatively, <code>offset</code> and
-<code>offset_inflation</code> enter the two latent equations, and
-<code>se</code> selects analytic (inverse observed information), robust
-(sandwich over observations, or over units for random-intercept fits),
-cluster-robust (<code>cluster =</code> implies
-<code>se = "cluster"</code>), or nonparametric bootstrap standard errors
-(<code>se = "bootstrap"</code>, <code>nboot</code> refits over the rows,
-the clusters, or the random-intercept units, with percentile intervals
-from <code>confint(type = "percentile")</code>; Dale and Sirchenko 2021
-find the bootstrap better calibrated than the asymptotic standard errors
-for the error correlation in small samples). The covariance is formed on
-the internal scale and mapped to the natural scale by the delta method;
-<code>vcov(scale = "internal")</code> returns the former, which the
-delta-method quantities of interest use.</p>
+<p><code>weights</code> enter the log-likelihood as frequency weights: a
+fit with weight 2 equals a fit on duplicated rows, in the estimates, the
+model-based standard errors, the information criteria (whose
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>n</mi><annotation encoding="application/x-tex">n</annotation></semantics></math>
+is the weight total), the Vuong statistics, and the averaged quantities
+of interest. Survey (sampling, probability) weights are a different
+thing: with them the default model-based standard errors are not the
+design-based ones, so use <code>se = "robust"</code> (the
+pseudo-maximum-likelihood sandwich) or <code>cluster =</code> for the
+primary sampling units, as one would after <code>pweight</code> in
+Stata. <code>offset</code> and <code>offset_inflation</code> enter the
+two latent equations, and <code>se</code> selects analytic (inverse
+observed information), robust (sandwich over observations, or over units
+for random-intercept fits), cluster-robust (<code>cluster =</code>
+implies <code>se = "cluster"</code>), or nonparametric bootstrap
+standard errors (<code>se = "bootstrap"</code>, <code>nboot</code>
+refits over the rows, the clusters, or the random-intercept units, with
+percentile intervals from <code>confint(type = "percentile")</code>;
+Dale and Sirchenko 2021 find the bootstrap better calibrated than the
+asymptotic standard errors for the error correlation in small samples).
+The covariance is formed on the internal scale and mapped to the natural
+scale by the delta method; <code>vcov(scale = "internal")</code> returns
+the former, which the delta-method quantities of interest use.</p>
 </div>
 <div class="section level2">
 <h2 id="names-in-the-literature">Names in the literature<a class="anchor" aria-label="anchor" href="#names-in-the-literature"></a>

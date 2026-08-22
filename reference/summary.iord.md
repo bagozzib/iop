@@ -58,6 +58,7 @@ s
 #> Inflated ordered probit (inflated category: none)
 #> Call:  iop(formula = violence ~ loggdppc + parliament + disaster | loggdppc + 
 #>     parliament + disaster, data = bp, inflate = "bottom")
+#> Response levels (in order): none < repression < civil war 
 #> N = 1984   inference: analytic 
 #> 
 #> Outcome equation (ordered probit):

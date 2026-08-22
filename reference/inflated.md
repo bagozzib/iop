@@ -198,8 +198,15 @@ iol(
 
 - weights:
 
-  Optional prior (survey/frequency) weights: a column name in `data` or
-  a numeric vector aligned to its rows.
+  Optional weights: a column name in `data` or a numeric vector aligned
+  to its rows. They enter as frequency weights: a fit with weight 2
+  equals a fit on duplicated rows, in the estimates, the model-based
+  standard errors, the information criteria (whose `n` is the weight
+  total), the Vuong statistics, and the averaged quantities of interest.
+  Survey (sampling, probability) weights are not frequency weights: with
+  them the default model-based standard errors are not the design-based
+  ones, so use `se = "robust"` (the pseudo-maximum-likelihood sandwich)
+  or `cluster =` for the primary sampling units.
 
 - offset:
 
@@ -227,7 +234,10 @@ iol(
   runs to a boundary are counted in `object$boot$n_boundary` and trigger
   a warning: their estimates inflate the bootstrap standard errors of
   the affected block, for which the percentile intervals are the more
-  robust summary.
+  robust summary. For `"bootstrap"`, a seed set before the call
+  ([`set.seed()`](https://rdrr.io/r/base/Random.html)) makes the
+  resamples reproducible; runs with `cores = 1` and `cores > 1` use
+  different random streams.
 
 - cluster:
 
@@ -368,16 +378,22 @@ reported as `NA`, because the finite value the optimizer stops at
 carries no information. The flags also travel with `glance()` and the
 texreg GOF block. `object$converged` is `FALSE` when the Newton
 decrement at the optimum exceeds 1e-6 and the gradient (per observation)
-exceeds 1e-6 or the Hessian is indefinite; `object$flat_hessian` marks a
-converged optimum with a near-flat direction (relative eigenvalue of the
-final scaled Hessian below 1e-10, weak identification; every
-ill-conditioned fit is flat, a flat fit whose information matrix still
-inverts has computable but large standard errors);
-`object$ill_conditioned` marks an information matrix with reciprocal
-condition number below 1e-12 (near-collinear covariates or a near-flat
-split), computed in the optimizer's scaled parameterization – every
-covariate column standardized – so that the units of the covariates do
-not affect it (the Hessian itself is differenced in that
+exceeds 1e-6 or the Hessian is indefinite; `object$max_grad` is the
+largest gradient component at the optimum in the optimizer's
+standardized parameterization (the units the convergence rule uses; the
+raw gradient scales with the covariates' units). `converged` is a
+statement about the optimizer – the returned point is a stationary point
+of the likelihood – while the boundary flags are statements about that
+point; a quasi-separated fit can be converged in this sense, so check
+both. `object$flat_hessian` marks a converged optimum with a near-flat
+direction (relative eigenvalue of the final scaled Hessian below 1e-10,
+weak identification; every ill-conditioned fit is flat, a flat fit whose
+information matrix still inverts has computable but large standard
+errors); `object$ill_conditioned` marks an information matrix with
+reciprocal condition number below 1e-12 (near-collinear covariates or a
+near-flat split), computed in the optimizer's scaled parameterization –
+every covariate column standardized – so that the units of the
+covariates do not affect it (the Hessian itself is differenced in that
 parameterization, so the standard errors, like the condition number, are
 invariant to a change of units); `object$se_na` lists parameters whose
 delta-method variance is not positive (reported as `NA`, never as 0).
@@ -474,6 +490,7 @@ summary(m)
 #> 
 #> Inflated ordered probit (inflated category: 0)
 #> Call:  iop(formula = y ~ x1 + x2 | z1, data = d, inflate = "bottom")
+#> Response levels (in order): 0 < 1 < 2 
 #> N = 800   inference: analytic 
 #> 
 #> Outcome equation (ordered probit):
@@ -520,6 +537,7 @@ summary(mc)
 #> Inflated ordered probit (inflated category: 0), correlated errors
 #> Call:  iop(formula = y ~ x1 + x2 | z1, data = d, inflate = "bottom", 
 #>     correlated = TRUE)
+#> Response levels (in order): 0 < 1 < 2 
 #> N = 800   inference: analytic 
 #> 
 #> Outcome equation (ordered probit):

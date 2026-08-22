@@ -69,7 +69,7 @@ d$unit <- rep(1:30, each = 20)
 m <- mundlak(y ~ x1 + x2 | z1, d, unit = "unit")
 m$formula
 #> y ~ x1 + x2 + x1_mean + x2_mean | z1 + z1_mean
-#> <environment: 0x55d703667d40>
+#> <environment: 0x555cfd75b880>
 fit <- iop(m$formula, m$data, inflate = "bottom", cluster = "unit")
 coef(fit)[m$added]                         # unit-mean coefficients
 #>    x1_mean    x2_mean       <NA> 

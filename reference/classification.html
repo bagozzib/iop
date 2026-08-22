@@ -101,7 +101,8 @@ used for the estimation data).</p></dd>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>An object of class <code>"iop_classification"</code>: a list with <code>table</code>
-(observed in rows, predicted in columns), <code>correct</code> (share correctly
+(observed in rows, predicted in columns; with weights, sums of weights
+per cell, so that it agrees with the weighted scores), <code>correct</code> (share correctly
 classified), <code>brier</code>, <code>rps</code> (ranked probability score), <code>by_category</code>
 (precision, recall, noise-to-signal, and the observed share per
 category), <code>n</code>, and <code>loglik</code> (the per-observation mean log score,
@@ -109,7 +110,13 @@ another proper scoring rule).</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p>The Brier score is \(\frac{1}{n}\sum_i \sum_j (P_{ij} -
+    <p>The modal-class accuracy measures (share correctly classified,
+precision, recall) can look poor for a minority category even when the
+model is well specified: the modal category of a probability vector is
+rarely a minority category, so its recall is often zero; the proper
+scoring rules (Brier, ranked probability, log score) are the better
+summaries of fit.
+The Brier score is \(\frac{1}{n}\sum_i \sum_j (P_{ij} -
   I_{ij})^2\) and the ranked probability score \(\frac{1}{n}\sum_i
   \sum_j (Q_{ij} - D_{ij})^2\) with \(Q\) and \(D\) the cumulative
 predicted probabilities and the cumulative indicator; both are

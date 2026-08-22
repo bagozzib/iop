@@ -59,6 +59,13 @@ Mukherjee, B. (2015). Modeling two types of peace: The zero-inflated
 ordered probit (ZiOP) model in conflict research. *Journal of Conflict
 Resolution*, 59, 728-752.
 
+## Provenance and terms
+
+Taken from the public replication archive of the cited article and
+redistributed here, with the variables renamed and recoded as documented
+in `data-raw/make_data.R`, so that the published results can be
+reproduced; the archive states the original terms of use.
+
 ## See also
 
 [`iop()`](https://bagozzib.github.io/iop/reference/inflated.md);
@@ -88,6 +95,7 @@ summary(m)
 #> Call:  iop(formula = violence ~ loggdppc + parliament + disaster + major_oil + 
 #>     major_primary | loggdppc + parliament + disaster + major_oil + 
 #>     major_primary, data = bp, inflate = "bottom")
+#> Response levels (in order): none < repression < civil war 
 #> N = 1984   inference: analytic 
 #> 
 #> Outcome equation (ordered probit):

@@ -196,8 +196,15 @@ noisy and the corrected estimate inherits that noise – inspect
 
 
 <dt id="arg-weights">weights<a class="anchor" aria-label="anchor" href="#arg-weights"></a></dt>
-<dd><p>Optional prior (survey/frequency) weights: a column name in
-<code>data</code> or a numeric vector aligned to its rows.</p></dd>
+<dd><p>Optional weights: a column name in <code>data</code> or a numeric
+vector aligned to its rows. They enter as frequency weights: a fit with
+weight 2 equals a fit on duplicated rows, in the estimates, the
+model-based standard errors, the information criteria (whose <code>n</code> is the
+weight total), the Vuong statistics, and the averaged quantities of
+interest. Survey (sampling, probability) weights are not frequency
+weights: with them the default model-based standard errors are not the
+design-based ones, so use <code>se = "robust"</code> (the pseudo-maximum-likelihood
+sandwich) or <code>cluster =</code> for the primary sampling units.</p></dd>
 
 
 <dt id="arg-offset">offset<a class="anchor" aria-label="anchor" href="#arg-offset"></a></dt>
@@ -218,7 +225,10 @@ or <code>"none"</code>. The bootstrap is not available with <code>fe</code>. Rep
 split equation (or <code>rho</code>) runs to a boundary are counted in
 <code>object$boot$n_boundary</code> and trigger a warning: their estimates inflate
 the bootstrap standard errors of the affected block, for which the
-percentile intervals are the more robust summary.</p></dd>
+percentile intervals are the more robust summary.
+For <code>"bootstrap"</code>, a seed set before the call (<code><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed()</a></code>) makes the
+resamples reproducible; runs with <code>cores = 1</code> and <code>cores &gt; 1</code> use
+different random streams.</p></dd>
 
 
 <dt id="arg-cluster">cluster<a class="anchor" aria-label="anchor" href="#arg-cluster"></a></dt>
@@ -347,6 +357,7 @@ ordered probit models. <em>Stata Journal</em>, 21, 3-38.</p>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Ordered probit</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Call:  oprobit(formula = y ~ x + z, data = d)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Response levels (in order): low &lt; mid &lt; high </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> N = 500   inference: analytic </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Outcome equation (ordered probit):</span>

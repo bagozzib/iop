@@ -69,7 +69,15 @@ its AIC and BIC corrections, the information criteria, and – with
 
 <dt id="arg-boot">boot<a class="anchor" aria-label="anchor" href="#arg-boot"></a></dt>
 <dd><p>Number of parametric-bootstrap replications for the
-likelihood-ratio test (0, the default, skips it).</p></dd>
+likelihood-ratio test (0, the default, skips it).
+Each replication refits both models, so the cost is <code>boot</code> inflated fits
+and grows with the sample size (a few minutes for <code>bp</code> with <code>boot = 199</code>
+on one core; tens of minutes for samples of several thousand rows):
+use <code>cores =</code> to parallelize. A seed set before the call (<code><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed()</a></code>)
+makes the replications reproducible; sequential and parallel runs use
+different random streams. The simulated data sets are drawn independently
+from the fitted ordered model; a <code>cluster =</code> structure of the fit is not
+reproduced in the reference distribution.</p></dd>
 
 
 <dt id="arg-cores">cores<a class="anchor" aria-label="anchor" href="#arg-cores"></a></dt>

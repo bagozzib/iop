@@ -69,6 +69,7 @@ reports).
 m_re <- oprobit(violence ~ loggdppc + parliament + disaster, data = bp, re = "country")
 m_re
 #> Ordered probit, random intercept by country 
+#> Response levels (in order): none < repression < civil war 
 #> Call:  oprobit(formula = violence ~ loggdppc + parliament + disaster, 
 #>     data = bp, re = "country")
 #> 
@@ -143,6 +144,7 @@ m_fe <- oprobit(violence ~ loggdppc + disaster, data = bp, fe = "country")
 #> 37 of 113 units have no within-unit variation that identifies their fixed effect (response constant at an extreme category); their 579 observations are dropped.
 m_fe
 #> Ordered probit 
+#> Response levels (in order): none < repression < civil war 
 #> Call:  oprobit(formula = violence ~ loggdppc + disaster, data = bp, 
 #>     fe = "country")
 #> 

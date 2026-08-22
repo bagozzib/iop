@@ -167,6 +167,7 @@ of a clean optimum, which the fit reports).</p>
 <code class="sourceCode R"><span><span class="va">m_re</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ordered.html">oprobit</a></span><span class="op">(</span><span class="va">violence</span> <span class="op">~</span> <span class="va">loggdppc</span> <span class="op">+</span> <span class="va">parliament</span> <span class="op">+</span> <span class="va">disaster</span>, data <span class="op">=</span> <span class="va">bp</span>, re <span class="op">=</span> <span class="st">"country"</span><span class="op">)</span></span>
 <span><span class="va">m_re</span></span>
 <span><span class="co">#&gt; Ordered probit, random intercept by country </span></span>
+<span><span class="co">#&gt; Response levels (in order): none &lt; repression &lt; civil war </span></span>
 <span><span class="co">#&gt; Call:  oprobit(formula = violence ~ loggdppc + parliament + disaster, </span></span>
 <span><span class="co">#&gt;     data = bp, re = "country")</span></span>
 <span><span class="co">#&gt; </span></span>
@@ -229,6 +230,7 @@ about the incidental-parameters bias of maximum-likelihood dummies
 <span><span class="co">#&gt; 37 of 113 units have no within-unit variation that identifies their fixed effect (response constant at an extreme category); their 579 observations are dropped.</span></span>
 <span><span class="va">m_fe</span></span>
 <span><span class="co">#&gt; Ordered probit </span></span>
+<span><span class="co">#&gt; Response levels (in order): none &lt; repression &lt; civil war </span></span>
 <span><span class="co">#&gt; Call:  oprobit(formula = violence ~ loggdppc + disaster, data = bp, </span></span>
 <span><span class="co">#&gt;     fe = "country")</span></span>
 <span><span class="co">#&gt; </span></span>

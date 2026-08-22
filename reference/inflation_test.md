@@ -20,7 +20,16 @@ inflation_test(object, boot = 0, cores = 1)
 - boot:
 
   Number of parametric-bootstrap replications for the likelihood-ratio
-  test (0, the default, skips it).
+  test (0, the default, skips it). Each replication refits both models,
+  so the cost is `boot` inflated fits and grows with the sample size (a
+  few minutes for `bp` with `boot = 199` on one core; tens of minutes
+  for samples of several thousand rows): use `cores =` to parallelize. A
+  seed set before the call
+  ([`set.seed()`](https://rdrr.io/r/base/Random.html)) makes the
+  replications reproducible; sequential and parallel runs use different
+  random streams. The simulated data sets are drawn independently from
+  the fitted ordered model; a `cluster =` structure of the fit is not
+  reproduced in the reference distribution.
 
 - cores:
 

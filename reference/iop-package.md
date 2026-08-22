@@ -189,6 +189,7 @@ m <- iop(violence ~ loggdppc + parliament + disaster | loggdppc + parliament + d
 #> The inflation equation contains no covariate that is excluded from the outcome equation; the split is then identified by functional form alone. An exclusion restriction is advisable.
 m
 #> Inflated ordered probit (inflated category: none) 
+#> Response levels (in order): none < repression < civil war 
 #> Call:  iop(formula = violence ~ loggdppc + parliament + disaster | loggdppc + 
 #>     parliament + disaster, data = bp, inflate = "bottom")
 #> 

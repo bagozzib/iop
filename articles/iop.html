@@ -169,6 +169,7 @@ specification uses the same covariates in both equations):</p>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Inflated ordered probit (inflated category: none)</span></span>
 <span><span class="co">#&gt; Call:  iop(formula = f_ziop, data = bp, inflate = "bottom")</span></span>
+<span><span class="co">#&gt; Response levels (in order): none &lt; repression &lt; civil war </span></span>
 <span><span class="co">#&gt; N = 1984   inference: analytic </span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Outcome equation (ordered probit):</span></span>
@@ -342,6 +343,7 @@ flexibility at once:</p>
 <span><span class="co">#&gt; Call:  iop(formula = flexibility ~ depth * democracy + gdp + gdppc + </span></span>
 <span><span class="co">#&gt;     trade + gattwto + members + democratization | gdp + gdppc + </span></span>
 <span><span class="co">#&gt;     democracy + democratization, data = pta, inflate = "top")</span></span>
+<span><span class="co">#&gt; Response levels (in order): 0 &lt; 1 &lt; 2 &lt; 3 &lt; 4 </span></span>
 <span><span class="co">#&gt; N = 559   inference: analytic </span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Outcome equation (ordered probit):</span></span>
@@ -408,6 +410,7 @@ which draws from the package’s own data-generating process:</p>
 <span><span class="va">m_miop</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/inflated.html">iop</a></span><span class="op">(</span><span class="va">y</span> <span class="op">~</span> <span class="va">x1</span> <span class="op">+</span> <span class="va">x2</span> <span class="op">|</span> <span class="va">z1</span>, data <span class="op">=</span> <span class="va">d</span>, inflate <span class="op">=</span> <span class="st">"middle"</span><span class="op">)</span></span>
 <span><span class="va">m_miop</span></span>
 <span><span class="co">#&gt; Inflated ordered probit (inflated category: neutral) </span></span>
+<span><span class="co">#&gt; Response levels (in order): disagree &lt; neutral &lt; agree </span></span>
 <span><span class="co">#&gt; Call:  iop(formula = y ~ x1 + x2 | z1, data = d, inflate = "middle")</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Outcome coefficients:</span></span>
@@ -459,6 +462,7 @@ excluded from the outcome equation) from how many, given the propensity
 <span>             data <span class="op">=</span> <span class="va">Affairs</span>, inflate <span class="op">=</span> <span class="st">"bottom"</span><span class="op">)</span></span>
 <span><span class="va">m_aff</span></span>
 <span><span class="co">#&gt; Inflated ordered probit (inflated category: 0) </span></span>
+<span><span class="co">#&gt; Response levels (in order): 0 &lt; 1 &lt; 2 &lt; 3 &lt; 7 &lt; 12 </span></span>
 <span><span class="co">#&gt; Call:  iop(formula = affairs ~ age + yearsmarried + religiousness + </span></span>
 <span><span class="co">#&gt;     rating | gender + children, data = Affairs, inflate = "bottom")</span></span>
 <span><span class="co">#&gt; </span></span>

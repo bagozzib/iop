@@ -60,6 +60,13 @@ autocracies. *Conflict Management and Peace Science*, 35, 503-522
 Mukherjee, B. (2024), *Foreign Policy Analysis*, 20, orae006, appendix
 Table A.5.
 
+## Provenance and terms
+
+Taken from the public replication archive of the cited article and
+redistributed here, with the variables renamed and recoded as documented
+in `data-raw/make_data.R`, so that the published results can be
+reproduced; the archive states the original terms of use.
+
 ## See also
 
 [`iop()`](https://bagozzib.github.io/iop/reference/inflated.md);
@@ -84,6 +91,7 @@ summary(m)
 #> Inflated ordered probit (inflated category: 3)
 #> Call:  iop(formula = repression ~ negxpol * oilrent | dom_media + civil_war, 
 #>     data = repression, inflate = "top")
+#> Response levels (in order): 0 < 1 < 2 < 3 
 #> N = 367   inference: analytic 
 #> 
 #> Outcome equation (ordered probit):

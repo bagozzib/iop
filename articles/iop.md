@@ -74,6 +74,7 @@ summary(m_ziop)
 #> 
 #> Inflated ordered probit (inflated category: none)
 #> Call:  iop(formula = f_ziop, data = bp, inflate = "bottom")
+#> Response levels (in order): none < repression < civil war 
 #> N = 1984   inference: analytic 
 #> 
 #> Outcome equation (ordered probit):
@@ -263,6 +264,7 @@ summary(m_tiop)
 #> Call:  iop(formula = flexibility ~ depth * democracy + gdp + gdppc + 
 #>     trade + gattwto + members + democratization | gdp + gdppc + 
 #>     democracy + democratization, data = pta, inflate = "top")
+#> Response levels (in order): 0 < 1 < 2 < 3 < 4 
 #> N = 559   inference: analytic 
 #> 
 #> Outcome equation (ordered probit):
@@ -335,6 +337,7 @@ table(d$y)
 m_miop <- iop(y ~ x1 + x2 | z1, data = d, inflate = "middle")
 m_miop
 #> Inflated ordered probit (inflated category: neutral) 
+#> Response levels (in order): disagree < neutral < agree 
 #> Call:  iop(formula = y ~ x1 + x2 | z1, data = d, inflate = "middle")
 #> 
 #> Outcome coefficients:
@@ -392,6 +395,7 @@ m_aff <- iop(affairs ~ age + yearsmarried + religiousness + rating | gender + ch
              data = Affairs, inflate = "bottom")
 m_aff
 #> Inflated ordered probit (inflated category: 0) 
+#> Response levels (in order): 0 < 1 < 2 < 3 < 7 < 12 
 #> Call:  iop(formula = affairs ~ age + yearsmarried + religiousness + 
 #>     rating | gender + children, data = Affairs, inflate = "bottom")
 #> 

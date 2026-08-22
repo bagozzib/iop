@@ -73,6 +73,13 @@ Bagozzi, B.E., Joo, M.M. and Mukherjee, B. (2024). Top-category
 inflation in ordered international relations outcomes. *Foreign Policy
 Analysis*, 20, orae006 (replication archive, Harvard Dataverse).
 
+## Provenance and terms
+
+Taken from the public replication archive of the cited article and
+redistributed here, with the variables renamed and recoded as documented
+in `data-raw/make_data.R`, so that the published results can be
+reproduced; the archive states the original terms of use.
+
 ## See also
 
 [`iop()`](https://bagozzib.github.io/iop/reference/inflated.md);
@@ -101,6 +108,7 @@ summary(m)
 #> Call:  iop(formula = flexibility ~ depth * democracy + gdp + gdppc + 
 #>     trade + gattwto + members + democratization | gdp + gdppc + 
 #>     democracy + democratization, data = pta, inflate = "top")
+#> Response levels (in order): 0 < 1 < 2 < 3 < 4 
 #> N = 559   inference: analytic 
 #> 
 #> Outcome equation (ordered probit):

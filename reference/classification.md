@@ -37,21 +37,28 @@ classification(object, newdata = NULL, weights = NULL)
 ## Value
 
 An object of class `"iop_classification"`: a list with `table` (observed
-in rows, predicted in columns), `correct` (share correctly classified),
-`brier`, `rps` (ranked probability score), `by_category` (precision,
-recall, noise-to-signal, and the observed share per category), `n`, and
-`loglik` (the per-observation mean log score, another proper scoring
-rule).
+in rows, predicted in columns; with weights, sums of weights per cell,
+so that it agrees with the weighted scores), `correct` (share correctly
+classified), `brier`, `rps` (ranked probability score), `by_category`
+(precision, recall, noise-to-signal, and the observed share per
+category), `n`, and `loglik` (the per-observation mean log score,
+another proper scoring rule).
 
 ## Details
 
-The Brier score is \\\frac{1}{n}\sum_i \sum_j (P\_{ij} - I\_{ij})^2\\
-and the ranked probability score \\\frac{1}{n}\sum_i \sum_j (Q\_{ij} -
-D\_{ij})^2\\ with \\Q\\ and \\D\\ the cumulative predicted probabilities
-and the cumulative indicator; both are weighted by the prior weights
-when present. Precision is TP/(TP + FP), recall TP/(TP + FN), and the
-adjusted noise-to-signal ratio {FP/(FP + TN)}/{TP/(TP + FN)}, all from
-the modal-category classification.
+The modal-class accuracy measures (share correctly classified,
+precision, recall) can look poor for a minority category even when the
+model is well specified: the modal category of a probability vector is
+rarely a minority category, so its recall is often zero; the proper
+scoring rules (Brier, ranked probability, log score) are the better
+summaries of fit. The Brier score is \\\frac{1}{n}\sum_i \sum_j
+(P\_{ij} - I\_{ij})^2\\ and the ranked probability score
+\\\frac{1}{n}\sum_i \sum_j (Q\_{ij} - D\_{ij})^2\\ with \\Q\\ and \\D\\
+the cumulative predicted probabilities and the cumulative indicator;
+both are weighted by the prior weights when present. Precision is
+TP/(TP + FP), recall TP/(TP + FN), and the adjusted noise-to-signal
+ratio {FP/(FP + TN)}/{TP/(TP + FN)}, all from the modal-category
+classification.
 
 ## References
 

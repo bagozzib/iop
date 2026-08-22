@@ -96,7 +96,12 @@ stored call (<code>data = </code>, <code>se = </code>, <code>inflate = </code>, 
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p>the refitted model (or the modified call).</p>
+    <p>the refitted model (or the modified call). As with every <code><a href="https://rdrr.io/r/stats/update.html" class="external-link">update()</a></code>
+method, the refit evaluates the stored call in the calling environment, so
+the data object named in the original call must exist there; a fit
+restored with <code><a href="https://rdrr.io/r/base/readRDS.html" class="external-link">readRDS()</a></code> in a fresh session can be updated only once that
+object is available again (<code><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict()</a></code>, <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code>, and the table methods
+need nothing beyond the fit itself).</p>
     </div>
 
     <div class="section level2">

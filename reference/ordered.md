@@ -150,8 +150,15 @@ ologit(
 
 - weights:
 
-  Optional prior (survey/frequency) weights: a column name in `data` or
-  a numeric vector aligned to its rows.
+  Optional weights: a column name in `data` or a numeric vector aligned
+  to its rows. They enter as frequency weights: a fit with weight 2
+  equals a fit on duplicated rows, in the estimates, the model-based
+  standard errors, the information criteria (whose `n` is the weight
+  total), the Vuong statistics, and the averaged quantities of interest.
+  Survey (sampling, probability) weights are not frequency weights: with
+  them the default model-based standard errors are not the design-based
+  ones, so use `se = "robust"` (the pseudo-maximum-likelihood sandwich)
+  or `cluster =` for the primary sampling units.
 
 - offset:
 
@@ -174,7 +181,10 @@ ologit(
   runs to a boundary are counted in `object$boot$n_boundary` and trigger
   a warning: their estimates inflate the bootstrap standard errors of
   the affected block, for which the percentile intervals are the more
-  robust summary.
+  robust summary. For `"bootstrap"`, a seed set before the call
+  ([`set.seed()`](https://rdrr.io/r/base/Random.html)) makes the
+  resamples reproducible; runs with `cores = 1` and `cores > 1` use
+  different random streams.
 
 - cluster:
 
@@ -331,6 +341,7 @@ summary(m1)
 #> 
 #> Ordered probit
 #> Call:  oprobit(formula = y ~ x + z, data = d)
+#> Response levels (in order): low < mid < high 
 #> N = 500   inference: analytic 
 #> 
 #> Outcome equation (ordered probit):

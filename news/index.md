@@ -27,6 +27,58 @@ models, on one engine with one set of methods.
   quasi-Newton optimization with an exact-Hessian Newton polish, and one
   S3 class (`"iord"`) for every method.
 
+### Second referee panel (2026-08-22)
+
+- [`vuong()`](https://bagozzib.github.io/iop/reference/vuong.md) and the
+  Vuong block of
+  [`inflation_test()`](https://bagozzib.github.io/iop/reference/inflation_test.md)
+  are now consistent with the package’s frequency-weight semantics: the
+  statistic equals the one computed on duplicated rows (weight total as
+  the sample size, weighted mean and variance of the per-row
+  log-likelihood difference); previously the unweighted row count and
+  the unweighted standard deviation of the weighted contributions were
+  used, which gave a different statistic under non-constant weights. The
+  BIC (in [`summary()`](https://rdrr.io/r/base/summary.html),
+  `glance()`, `texreg`,
+  [`inflation_test()`](https://bagozzib.github.io/iop/reference/inflation_test.md))
+  uses the weight total as `n` for the same reason.
+- [`classification()`](https://bagozzib.github.io/iop/reference/classification.md)’s
+  confusion table is weighted (sums of weights per cell), so it agrees
+  with the weighted share correctly classified printed under it.
+- A cell probability that underflows to a subnormal double no longer
+  sends `w / P` to `Inf` (and `Inf * 0` to `NaN`) in the gradient: the
+  divisor is floored at the smallest normal double. The case arose with
+  an extreme offset and, in random-intercept fits with a large unit
+  variance, at the outer quadrature nodes of a high `nAGQ`, where it
+  could leave the fit at a non-stationary point with a warning.
+- `$max_grad` is reported in the optimizer’s standardized
+  parameterization, the units the convergence rule uses.
+- A character response is refused with a message naming the alphabetical
+  order it would have received;
+  [`print()`](https://rdrr.io/r/base/print.html) and
+  [`summary()`](https://rdrr.io/r/base/summary.html) state the response
+  levels in the order used.
+- `predict(newdata = )` returns `NA` rows, as documented, when an
+  all-`NA` covariate column arrives as logical (`data.frame(x = NA)`);
+  previously that case failed with “subscript out of bounds”.
+- A data frame with no complete cases gives a message naming the cause;
+  [`?ame`](https://bagozzib.github.io/iop/reference/ame.md) points to
+  `first_difference(newdata = )`; `inflation_test(boot = )` reports the
+  expected running time when it is long and documents the seed
+  guarantee, the cost, and the independence of its simulated data from
+  any cluster structure; `se = "bootstrap"` documents the seed
+  guarantee;
+  [`?update.iord`](https://bagozzib.github.io/iop/reference/update.iord.md)
+  notes what a fit restored with
+  [`readRDS()`](https://rdrr.io/r/base/readRDS.html) needs;
+  [`?classification`](https://bagozzib.github.io/iop/reference/classification.md)
+  cautions about modal accuracy for minority categories; the data pages
+  state the provenance and terms of the bundled data sets.
+- Documentation states that `weights` are frequency weights and that
+  survey (probability) weights call for `se = "robust"` or `cluster =`;
+  `inflation_test(boot = )` notes that its parametric bootstrap draws
+  independent observations and does not reproduce a cluster structure.
+
 ### Final pre-submission additions (2026-08-22)
 
 - [`vignette("iop")`](https://bagozzib.github.io/iop/articles/iop.md)

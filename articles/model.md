@@ -188,6 +188,7 @@ split_test(m_common)
 #>    LR    57.036  3 2.52e-12      -1385.91        -1357.39
 m_category
 #> Inflated ordered probit (inflated category: none), category-specific split 
+#> Response levels (in order): none < repression < civil war 
 #> Call:  iop(formula = f_bp, data = bp, inflate = "bottom", split = "category")
 #> 
 #> Outcome coefficients:
@@ -442,9 +443,16 @@ classification table for any pair of fits, in or out of sample.
 
 ## Weights, offsets, standard errors
 
-`weights` are prior (survey or frequency) weights entering the
-log-likelihood multiplicatively, `offset` and `offset_inflation` enter
-the two latent equations, and `se` selects analytic (inverse observed
+`weights` enter the log-likelihood as frequency weights: a fit with
+weight 2 equals a fit on duplicated rows, in the estimates, the
+model-based standard errors, the information criteria (whose $`n`$ is
+the weight total), the Vuong statistics, and the averaged quantities of
+interest. Survey (sampling, probability) weights are a different thing:
+with them the default model-based standard errors are not the
+design-based ones, so use `se = "robust"` (the pseudo-maximum-likelihood
+sandwich) or `cluster =` for the primary sampling units, as one would
+after `pweight` in Stata. `offset` and `offset_inflation` enter the two
+latent equations, and `se` selects analytic (inverse observed
 information), robust (sandwich over observations, or over units for
 random-intercept fits), cluster-robust (`cluster =` implies
 `se = "cluster"`), or nonparametric bootstrap standard errors

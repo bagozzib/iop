@@ -44,7 +44,15 @@ update(object, formula., ..., evaluate = TRUE)
 
 ## Value
 
-the refitted model (or the modified call).
+the refitted model (or the modified call). As with every
+[`update()`](https://rdrr.io/r/stats/update.html) method, the refit
+evaluates the stored call in the calling environment, so the data object
+named in the original call must exist there; a fit restored with
+[`readRDS()`](https://rdrr.io/r/base/readRDS.html) in a fresh session
+can be updated only once that object is available again
+([`predict()`](https://rdrr.io/r/stats/predict.html),
+[`summary()`](https://rdrr.io/r/base/summary.html), and the table
+methods need nothing beyond the fit itself).
 
 ## Examples
 

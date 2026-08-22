@@ -7,12 +7,12 @@ ordered regime (one per split equation under a category-specific split).
 estimation data (or over `newdata`); for the effect at a covariate
 profile use
 [`first_difference()`](https://bagozzib.github.io/iop/reference/first_difference.md)
-with `at =`. Numeric covariates get a derivative (central difference
-averaged over observations); 0/1 covariates get the discrete change 0
--\> 1; factors get each level against the base level. By default a
-covariate is moved in every equation in which it appears (the total
-effect); `stage` restricts the move to the outcome or the inflation
-equation, as in
+with `newdata =`. Numeric covariates get a derivative (central
+difference averaged over observations); 0/1 covariates get the discrete
+change 0 -\> 1; factors get each level against the base level. By
+default a covariate is moved in every equation in which it appears (the
+total effect); `stage` restricts the move to the outcome or the
+inflation equation, as in
 [`first_difference()`](https://bagozzib.github.io/iop/reference/first_difference.md).
 Intervals are by the delta method.
 
