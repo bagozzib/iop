@@ -212,14 +212,19 @@ inflated.
 ## Where next
 
 * `vignette("quantities")` -- predicted probabilities with standard errors,
-  first differences, average marginal effects, plots, regression tables
-  (broom, modelsummary, texreg), and simulated-residual diagnostics.
+  the two-types-of-zeros decomposition (`predict(type = "zeros")`,
+  `decompose = TRUE`), first differences, average marginal effects, plots,
+  regression tables (broom, modelsummary, texreg), classification and
+  accuracy scores (`classification()`), and simulated-residual diagnostics.
 * `vignette("panels")` -- random intercepts, unit fixed effects and the
-  split-panel jackknife, the Mundlak device, cluster-robust standard errors,
-  and the package's Monte Carlo on short panels.
-* `vignette("model")` -- the likelihood, the sign conventions, identification
-  and exclusion restrictions, multi-start estimation and boundary cases, the
-  Vuong test, partial proportional odds, and how the package was validated.
+  split-panel jackknife, the Mundlak device, cluster-robust and bootstrap
+  standard errors, and the package's Monte Carlo on short panels.
+* `vignette("model")` -- the likelihood, the sign conventions, the
+  category-specific split equations of `split = "category"` and
+  `split_test()`, identification and exclusion restrictions, multi-start
+  estimation and boundary cases, which test for which comparison (Vuong,
+  bootstrap likelihood ratio, LM/LR), partial proportional odds, the names
+  these models go by elsewhere, and how the package was validated.
 
 ## References
 

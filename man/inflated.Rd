@@ -96,7 +96,9 @@ intercept (default 15).}
 \item{fe}{Optional column name in \code{data} identifying units that receive a
 fixed effect (a dummy per unit, reference level omitted) in the outcome
 equation. Units whose response is constant at an extreme category have no
-finite fixed effect and are dropped with a message. Maximum-likelihood
+finite fixed effect and are dropped with a message; a covariate that does
+not vary within units is collinear with the dummies and is refused by
+name (keep it with \verb{re =} or \code{\link[=mundlak]{mundlak()}} instead). Maximum-likelihood
 unit dummies carry incidental-parameters bias when units have few
 observations (Greene 2004); the fit warns when the median unit has fewer
 than 10. In the package's Monte Carlo (\code{system.file("mc", package = "iop")}: ordered probit, 100 units, a covariate correlated with a N(0,1)
@@ -236,10 +238,13 @@ inflated fit also fits its plain ordered counterpart first (whose
 log-likelihood is concave) and checks that the inflated fit is not below it:
 the plain model is the limit of the inflated one as the inflation intercept
 tends to infinity, so the inflated log-likelihood can never be lower at a
-true optimum. Fits whose inflation equation degenerates (all regime
-probabilities at 0/1), whose \code{rho} sits at \eqn{\pm 1}, or whose
-random-intercept SD is zero are flagged (\code{object$boundary}) with a warning;
-such data contain no identifiable inflation (or correlation) process.
+true optimum. Fits whose inflation equation degenerates -- every regime
+probability at 1 (the fit has collapsed to the plain ordered model) or a
+quasi-separated split with a few units at 0 and the rest at 1 (the
+coefficients are not finite) -- whose \code{rho} sits at \eqn{\pm 1}, or whose
+random-intercept SD is zero are flagged (\code{object$boundary}) with a warning
+that names the case; such data contain no identifiable inflation (or
+correlation) process, or an over-rich split equation.
 
 Random intercepts (\code{re}) enter the outcome equation; with
 \code{re_inflation = TRUE} an independent random intercept also enters the

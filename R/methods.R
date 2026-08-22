@@ -212,6 +212,7 @@ summary.iord <- function(object, ...) {
                  loglik = object$loglik, df = object$df, n = object$n, nobs_weighted = object$nobs_weighted,
                  aic = -2 * object$loglik + 2 * object$df, bic = -2 * object$loglik + log(object$n) * object$df,
                  se.type = object$se.type, n_clusters = object$n_clusters, converged = object$converged,
+                 flat_hessian = isTRUE(object$flat_hessian),
                  boot = if (!is.null(object$boot)) object$boot[c("R", "n_ok", "n_boundary", "n_nonconverged", "resample")] else NULL,
                  iterations = object$iterations),
             class = "summary.iord")
@@ -264,6 +265,8 @@ print.summary.iord <- function(x, digits = max(3L, getOption("digits") - 3L), ..
   cat("---\nSignif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1\n")
   cat(sprintf("logLik = %.2f   AIC = %.2f   BIC = %.2f   df = %d\n", x$loglik, x$aic, x$bic, x$df))
   if (!x$converged) cat("WARNING: the optimizer did not report convergence.\n")
+  if (isTRUE(x$flat_hessian))
+    cat("Note: the log-likelihood is nearly flat in at least one direction at the optimum (weak identification, typically an inflation equation without an exclusion restriction); the affected standard errors are large.\n")
   big <- is.finite(x$coefficients[, 2L]) & x$coefficients[, 2L] > 50
   if (any(big))
     cat("Note: very large standard error(s) for ", paste(rownames(x$coefficients)[big], collapse = ", "),
@@ -346,9 +349,17 @@ confint.iord <- function(object, parm, level = 0.95, type = c("wald", "percentil
   ## same here (units dropped at fitting time, or unseen, give NA predictions)
   if (!is.null(object$fe) && object$fe %in% names(newdata) && !is.factor(newdata[[object$fe]]))
     newdata[[object$fe]] <- factor(as.character(newdata[[object$fe]]), levels = object$fe_units)
+  ## a factor carrying its own contrasts attribute makes model.frame(xlev =)
+  ## warn ("contrasts dropped"); the fitted contrasts are re-imposed below
+  ## through contrasts.arg, so the attribute is redundant here
+  for (nm in names(newdata))
+    if (is.factor(newdata[[nm]]) && !is.null(attr(newdata[[nm]], "contrasts"))) attr(newdata[[nm]], "contrasts") <- NULL
   xl <- object$xlevels
   xlx <- if (is.null(xl)) NULL else xl[intersect(names(xl), all.vars(tx))]
-  mfx <- stats::model.frame(tx, newdata, xlev = xlx, na.action = stats::na.pass)
+  new_level <- function(e) stop("'newdata' contains a factor level that was not in the estimation data (",
+                                conditionMessage(e), "); predictions are not defined for new levels -- recode it ",
+                                "to a fitted level or refit the model.", call. = FALSE)
+  mfx <- tryCatch(stats::model.frame(tx, newdata, xlev = xlx, na.action = stats::na.pass), error = new_level)
   Xf <- stats::model.matrix(tx, mfx, contrasts.arg = object$contrasts)
   keep <- attr(Xf, "assign") != 0L
   Xf <- Xf[, keep, drop = FALSE]
@@ -357,7 +368,7 @@ confint.iord <- function(object, parm, level = 0.95, type = c("wald", "percentil
   n <- nrow(Xf)
   if (object$inflated) {
     xlz <- if (is.null(xl)) NULL else xl[intersect(names(xl), all.vars(object$terms_z))]
-    mfz <- stats::model.frame(object$terms_z, newdata, xlev = xlz, na.action = stats::na.pass)
+    mfz <- tryCatch(stats::model.frame(object$terms_z, newdata, xlev = xlz, na.action = stats::na.pass), error = new_level)
     Z <- stats::model.matrix(object$terms_z, mfz, contrasts.arg = object$contrasts_z)
     Z <- Z[, colnames(object$Z), drop = FALSE]
   } else Z <- matrix(0, n, 0L)

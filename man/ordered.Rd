@@ -70,7 +70,9 @@ intercept (default 15).}
 \item{fe}{Optional column name in \code{data} identifying units that receive a
 fixed effect (a dummy per unit, reference level omitted) in the outcome
 equation. Units whose response is constant at an extreme category have no
-finite fixed effect and are dropped with a message. Maximum-likelihood
+finite fixed effect and are dropped with a message; a covariate that does
+not vary within units is collinear with the dummies and is refused by
+name (keep it with \verb{re =} or \code{\link[=mundlak]{mundlak()}} instead). Maximum-likelihood
 unit dummies carry incidental-parameters bias when units have few
 observations (Greene 2004); the fit warns when the median unit has fewer
 than 10. In the package's Monte Carlo (\code{system.file("mc", package = "iop")}: ordered probit, 100 units, a covariate correlated with a N(0,1)

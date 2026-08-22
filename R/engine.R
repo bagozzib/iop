@@ -154,18 +154,18 @@
 ## gradient) with step halving, so the optimum is located to machine precision
 ## even when quasi-Newton progress along a flat ridge has stalled. Convergence
 ## is declared from the Newton decrement g' H^{-1} g (the scaled gradient).
-.iord_optim <- function(fn, start, maxit, reltol, nd_tol = 1e-6, polish = TRUE) {
+.iord_optim <- function(fn, start, maxit, reltol, nd_tol = 1e-6, polish = TRUE, n = NULL) {
   o <- tryCatch(stats::optim(start, fn$nll, fn$grad, method = "BFGS",
                              control = list(maxit = maxit, reltol = reltol)),
                 error = function(e) NULL)
   if (is.null(o) || !is.finite(o$value) || o$value >= 1e9) return(NULL)
-  th <- o$par; f <- o$value; nd <- NA_real_
-  if (!polish) { o$newton_decrement <- NA_real_; o$max_grad <- NA_real_; return(o) }
+  th <- o$par; f <- o$value; nd <- NA_real_; H_last <- NULL
+  if (!polish) { o$newton_decrement <- NA_real_; o$max_grad <- NA_real_; o$flat <- FALSE; return(o) }
   for (it in seq_len(25L)) {
     g <- fn$grad(th)
     H <- tryCatch(numDeriv::jacobian(fn$grad, th), error = function(e) NULL)
     if (is.null(H)) break
-    H <- (H + t(H)) / 2
+    H <- (H + t(H)) / 2; H_last <- H
     step <- tryCatch(solve(H, g), error = function(e) NULL)
     if (is.null(step) || !all(is.finite(step))) break
     nd <- sum(g * step)
@@ -180,8 +180,22 @@
     if (!ok) break
   }
   g <- fn$grad(th)
-  o$par <- th; o$value <- f; o$newton_decrement <- nd; o$max_grad <- max(abs(g))
-  o$convergence <- if (is.finite(nd) && nd < nd_tol) 0L else if (o$convergence == 0L && is.finite(nd) && nd < 100 * nd_tol) 0L else 1L
+  o$par <- th; o$value <- f; o$newton_decrement <- nd; o$max_grad <- max(abs(g)); o$flat <- FALSE
+  conv <- if (is.finite(nd) && nd < nd_tol) 0L else if (o$convergence == 0L && is.finite(nd) && nd < 100 * nd_tol) 0L else 1L
+  ## The Newton decrement is unavailable when the (numerical) Hessian is singular
+  ## or indefinite. A near-flat direction at a genuine optimum -- weak
+  ## identification -- makes it singular while the gradient is already zero;
+  ## that is convergence, not failure. Fall back to the gradient, scaled by
+  ## the number of observations, together with a positive-semidefiniteness check.
+  if (conv != 0L && !is.null(H_last)) {
+    gtol <- 1e-6 * max(1, if (is.null(n)) 1 else n)
+    ev <- tryCatch(eigen(H_last, symmetric = TRUE, only.values = TRUE)$values, error = function(e) NULL)
+    if (!is.null(ev) && o$max_grad <= gtol && min(ev) >= -1e-8 * max(abs(ev))) {
+      conv <- 0L
+      o$flat <- (min(ev) / max(abs(ev))) < 1e-10
+    }
+  }
+  o$convergence <- conv
   o
 }
 
@@ -223,19 +237,19 @@
   ## staged multistart: with several starts, each first gets a short
   ## quasi-Newton run (no Newton polish); the two best are then run to
   ## convergence and polished. One or two starts go straight to the full run.
-  best <- NULL; vals <- rep(NA_real_, length(starts))
+  best <- NULL; vals <- rep(NA_real_, length(starts)); nobs <- length(D$y)
   if (length(starts) > 2L) {
     stage1 <- lapply(starts, function(st) .iord_optim(fn, st / mult, min(maxit, 80L), reltol, nd_tol, polish = FALSE))
     vals <- vapply(stage1, function(o) if (is.null(o)) NA_real_ else -o$value, numeric(1))
     ord <- order(vals, decreasing = TRUE, na.last = NA)
     finalists <- ord[seq_len(min(2L, length(ord)))]
     for (i in finalists) {
-      o <- .iord_optim(fn, stage1[[i]]$par, maxit, reltol, nd_tol = nd_tol)
+      o <- .iord_optim(fn, stage1[[i]]$par, maxit, reltol, nd_tol = nd_tol, n = nobs)
       if (!is.null(o)) { vals[i] <- -o$value; if (is.null(best) || o$value < best$value) best <- o }
     }
   } else {
     for (i in seq_along(starts)) {
-      o <- .iord_optim(fn, starts[[i]] / mult, maxit, reltol, nd_tol = nd_tol)
+      o <- .iord_optim(fn, starts[[i]] / mult, maxit, reltol, nd_tol = nd_tol, n = nobs)
       vals[i] <- if (is.null(o)) NA_real_ else -o$value
       if (!is.null(o) && (is.null(best) || o$value < best$value)) best <- o
     }
@@ -243,7 +257,7 @@
   if (is.null(best)) return(NULL)
   list(theta = best$par * mult, theta_scaled = best$par, value = best$value, convergence = best$convergence,
        counts = best$counts, newton_decrement = best$newton_decrement, max_grad_scaled = best$max_grad,
-       start_values = vals)
+       flat = isTRUE(best$flat), start_values = vals)
 }
 
 ## expand a raw parameter vector laid out for a common split (nsplit = 1) to the
@@ -517,6 +531,10 @@
   Xfull <- stats::model.matrix(tx, mfx)
   if (nrow(Xfull) != n) stop("internal: outcome design rows do not match the response.")
   asg <- attr(Xfull, "assign"); tl <- attr(tx, "term.labels")
+  ## the contrasts actually used (a factor may carry its own contrasts attribute,
+  ## e.g. a non-default base level); captured BEFORE the column subset below,
+  ## which strips attributes, so that predict() rebuilds identical columns
+  ctr_x <- attr(Xfull, "contrasts")
   keep <- asg != 0L
   Xfull <- Xfull[, keep, drop = FALSE]; asg <- asg[keep]
   const_col <- vapply(seq_len(ncol(Xfull)), function(j) all(Xfull[, j] == Xfull[1L, j]), logical(1))
@@ -637,6 +655,9 @@
             unit = unit_index, G = G, gh = gh)
   fn <- .iord_fns(D, sp)
   qF <- if (link == "probit") stats::qnorm else stats::qlogis
+  if (length(par_names) >= n)
+    warning(sprintf("%s: %d parameters for %d observations; the model is not identified and the fit is not meaningful.",
+                    model_label, length(par_names), n))
 
   ## fit. Inflated models first fit the plain ordered baseline (same random-
   ## intercept structure), which seeds an additional start (high regime
@@ -804,7 +825,7 @@
     Xp = Xp, Xnp = Xnp, Z = Z, weights = w, offset = offx, offset_inflation = offz,
     terms_x = tx, terms_z = tz,
     xlevels = { xl <- c(.iord_xlevels(mfx), if (inflated) .iord_xlevels(mfz)); if (length(xl)) xl[!duplicated(names(xl))] else NULL },
-    contrasts = attr(Xfull, "contrasts"),
+    contrasts = ctr_x,
     contrasts_z = if (inflated) attr(Z, "contrasts") else NULL,
     formula = formula,
     data = data[match(rownames(mf), rownames(data)), intersect(unique(c(vars, if (has_re) re, if (has_fe) fe)), names(data)), drop = FALSE],
@@ -813,7 +834,7 @@
     se.type = se, cluster = clid, clustered = !is.null(clid) && se == "cluster",
     n_clusters = if (!is.null(clid)) length(unique(clid)) else NA_integer_,
     converged = best$convergence == 0, iterations = unname(best$counts[1L]), max_grad = gmax,
-    newton_decrement = best$newton_decrement, boundary = boundary,
+    newton_decrement = best$newton_decrement, flat_hessian = isTRUE(best$flat), boundary = boundary,
     start_logliks = best$start_values,
     loglik_uninflated = if (inflated) -base$fit$value else NULL,
     theta_uninflated = if (inflated) base$fit$theta else NULL,
