@@ -2,7 +2,10 @@
 
 <!-- badges: start -->
 [![R-CMD-check](https://github.com/bagozzib/iop/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/bagozzib/iop/actions/workflows/R-CMD-check.yaml)
+[![pkgdown](https://github.com/bagozzib/iop/actions/workflows/pkgdown.yaml/badge.svg)](https://bagozzib.github.io/iop/)
 <!-- badges: end -->
+
+Documentation site: <https://bagozzib.github.io/iop/>.
 
 `iop` estimates ordered probit and ordered logit models whose outcome contains
 an **inflated category** -- a single ordered category (bottom, middle, top, or

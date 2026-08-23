@@ -33,6 +33,6 @@ Suggests: ordinal, VGAM, mvtnorm, pbivnorm, sandwich, DHARMa, testthat (>= 3.0.0
 VignetteBuilder: knitr
 RoxygenNote: 7.3.3
 Roxygen: list(markdown = TRUE, load = "source")
-URL: https://github.com/bagozzib/iop
+URL: https://github.com/bagozzib/iop, https://bagozzib.github.io/iop/
 BugReports: https://github.com/bagozzib/iop/issues
 Config/testthat/edition: 3

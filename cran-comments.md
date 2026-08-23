@@ -4,8 +4,9 @@ This is the first submission of `iop` (0.1.0).
 
 ## Test environments
 
-* local Windows 11, R 4.6.1 (R CMD check --as-cran): 0 errors, 0 warnings, 1 note
-  (new submission).
+* local Windows 11, R 4.6.1 (R CMD check --as-cran, final tarball): 0 errors,
+  0 warnings, 1 note (new submission; author surnames flagged as possibly
+  misspelled).
 * GitHub Actions (r-lib/actions): ubuntu-latest (R release, devel, oldrel-1),
   macOS-latest (release), windows-latest (release): 0 errors, 0 warnings.
 * win-builder R-devel (R Under development 2026-08-22 r90443 ucrt): 0 errors,
