@@ -69,6 +69,9 @@ probabilities are implemented in C++.
 
 ``` r
 
+# from CRAN
+install.packages("iop")
+
 # development version
 # install.packages("remotes")
 remotes::install_github("bagozzib/iop", build_vignettes = TRUE)
