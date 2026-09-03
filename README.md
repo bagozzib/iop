@@ -1,6 +1,9 @@
 # iop: Inflated Ordered Probit and Logit Models
 
 <!-- badges: start -->
+[![CRAN status](https://www.r-pkg.org/badges/version/iop)](https://CRAN.R-project.org/package=iop)
+[![CRAN downloads](https://cranlogs.r-pkg.org/badges/grand-total/iop)](https://CRAN.R-project.org/package=iop)
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
 [![R-CMD-check](https://github.com/bagozzib/iop/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/bagozzib/iop/actions/workflows/R-CMD-check.yaml)
 [![pkgdown](https://github.com/bagozzib/iop/actions/workflows/pkgdown.yaml/badge.svg)](https://bagozzib.github.io/iop/)
 <!-- badges: end -->
@@ -52,6 +55,9 @@ are implemented in C++.
 ## Installation
 
 ```r
+# from CRAN
+install.packages("iop")
+
 # development version
 # install.packages("remotes")
 remotes::install_github("bagozzib/iop", build_vignettes = TRUE)
