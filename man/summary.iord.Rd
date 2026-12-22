@@ -40,6 +40,7 @@ version of the table, \code{\link[=compare_models]{compare_models()}}.
 
 Other inference methods:
 \code{\link[=confint.iord]{confint.iord()}},
+\code{\link{iop_sandwich}},
 \code{\link[=vcov.iord]{vcov.iord()}}
 }
 \concept{inference methods}

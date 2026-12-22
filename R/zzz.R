@@ -31,6 +31,7 @@
 }
 
 .onLoad <- function(libname, pkgname) {
+  .iop_me_register()                                 # marginaleffects accepts the fits (interop.R)
   tryCatch({
     for (cl in c("oprobit", "ologit", "iop", "iol")) methods::setOldClass(c(cl, "iord"))
   }, error = function(e) invisible())

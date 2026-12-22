@@ -43,6 +43,7 @@ confint(mc, parm = "rho")                      # formed on the atanh scale
 \code{\link[=vcov.iord]{vcov.iord()}}, \code{\link[=summary.iord]{summary.iord()}}, \code{\link[=tidy.iord]{tidy.iord()}} (\code{conf.int = TRUE}).
 
 Other inference methods:
+\code{\link{iop_sandwich}},
 \code{\link[=summary.iord]{summary.iord()}},
 \code{\link[=vcov.iord]{vcov.iord()}}
 }

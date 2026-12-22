@@ -4,7 +4,7 @@
 ## One code path builds the design (outcome stage | inflation stage), chooses
 ## starting values, maximizes the C++ log-likelihood (iord_nll_cpp /
 ## iord_grad_cpp, or their random-intercept counterparts iord_re_*) by
-## quasi-Newton with the analytic gradient and an exact-Hessian Newton polish,
+## quasi-Newton with the analytic gradient and a Newton polish,
 ## forms analytic, robust, cluster-robust, or bootstrap covariances, and returns
 ## one object class ("iord") so every downstream method is written once. The
 ## four exported estimators are thin wrappers that fix `link`, `inflate`, and
@@ -166,7 +166,7 @@
 }
 
 ## one optimization run from a start: BFGS with the analytic gradient, then a
-## Newton polish using the exact Hessian (central-difference Jacobian of the
+## Newton polish using a numerical Hessian (central-difference Jacobian of the
 ## analytic gradient) with step halving, so the optimum is located to machine
 ## precision even when quasi-Newton progress along a flat ridge has stalled.
 ## Convergence is declared from the Newton decrement g' H^{-1} g (the scaled

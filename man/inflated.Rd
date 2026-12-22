@@ -112,7 +112,7 @@ dummies, +21 / +11 / +6 / +3 percent with a random intercept, +12 percent
 throughout when pooled, and within 0.3 percent at every T with the
 \code{\link[=mundlak]{mundlak()}} device -- the recommended route for short panels; reserve
 \verb{fe =} for long ones. Computationally the dummies enter the parameter
-vector one per unit, and the exact-Hessian Newton polish and the
+vector one per unit, and the Newton polish and the
 covariance cost grow roughly with the square of the number of parameters
 (about 0.5 s at 20 units, 3 s at 100, 18 s at 300 for a plain ordered
 probit on 4,000 rows; the multistart of an inflated model multiplies
@@ -201,7 +201,7 @@ cluster via the \pkg{parallel} package; default 1).}
 \code{object$theta}); rarely needed.}
 
 \item{maxit, reltol}{Controls for the BFGS stage of the optimizer, passed to
-\code{\link[stats:optim]{stats::optim()}}; the exact-Hessian Newton polish that follows runs up to
+\code{\link[stats:optim]{stats::optim()}}; the Newton polish that follows runs up to
 25 further iterations regardless of \code{maxit} (so \code{maxit} bounds the
 quasi-Newton phase, not the total). Results are insensitive to \code{maxit}
 above a few hundred; \code{maxit = 0} is reported as non-converged.}
@@ -264,8 +264,8 @@ multi-start: the inflation equation is started from a binary model of
 membership in the non-inflated category at several slope scales and signs,
 from flat high-regime values, and from the plain ordered baseline, and the
 best optimum is kept. Starts are staged: each gets a short quasi-Newton run,
-and the two best are run to convergence and polished with exact-Hessian
-Newton steps. \code{object$start_logliks} records the log-likelihood reached from
+and the two best are run to convergence and polished with Newton
+steps (numerical Jacobian of the analytic gradient). \code{object$start_logliks} records the log-likelihood reached from
 every start (short-run values for the non-finalists); a spread of several
 units across starts is the signature of multimodality, and \verb{start =} lets
 you add your own. Every

@@ -49,8 +49,9 @@ criteria the most reliable selectors. The parametric bootstrap sidesteps
 the boundary problem directly: \code{boot} data sets are simulated from the
 fitted plain ordered model, both models are refit on each, and the
 p-value is the share of bootstrap likelihood-ratio statistics at least as
-large as the observed one (with the +1 correction). It is exact up to
-simulation error under the null and costs \code{boot} inflated refits; 199
+large as the observed one (with the +1 correction). The data sets are
+simulated from estimated parameters, so the test is valid asymptotically.
+It costs \code{boot} inflated refits; 199
 is a reasonable default for a reported test. Not available for
 random-intercept fits.
 }

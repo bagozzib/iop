@@ -5,9 +5,9 @@
 // The rectangle probability uses the algorithm of Drezner & Wesolowsky (1990)
 // as refined by Genz (2004): Gauss-Legendre quadrature of the integral
 // representation in the correlation, with 6/12/20 points depending on |rho|,
-// and a separate expansion for |rho| > 0.925. It is deterministic (unlike the
-// randomized Genz-Bretz integration in mvtnorm::pmvnorm) with absolute error
-// around 5e-16, which keeps the correlated-error log-likelihood smooth for the
+// and a separate expansion for |rho| > 0.925. Its absolute error is
+// around 5e-16, and one compiled call evaluates every observation. The
+// correlated-error log-likelihood is therefore smooth for the
 // quasi-Newton optimizer. Implemented from the published algorithm and
 // validated against mvtnorm/pbivnorm in tests/testthat/test-bvn.R.
 //

@@ -1,3 +1,13 @@
+# iop 0.1.0.9000
+
+* Fits work with the `marginaleffects` package: `predictions()`,
+  `comparisons()`, `slopes()` and their averages.
+* `estfun()` and `bread()` methods for the `sandwich` package, and an
+  `llobs()` method for the non-degenerate Vuong test in `micsr`.
+* Accessor methods for `insight`.
+* Documentation: the parametric-bootstrap test is described as asymptotically
+  valid, and the Hessian as a numerical Jacobian of the analytic gradient.
+
 # iop 0.1.0
 
 First release. `iop` estimates ordered probit and ordered logit models whose

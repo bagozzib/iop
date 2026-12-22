@@ -38,6 +38,7 @@ arguments of \code{\link[=oprobit]{oprobit()}} and \code{\link[=iop]{iop()}}.
 
 Other inference methods:
 \code{\link[=confint.iord]{confint.iord()}},
+\code{\link{iop_sandwich}},
 \code{\link[=summary.iord]{summary.iord()}}
 }
 \concept{inference methods}

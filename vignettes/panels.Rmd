@@ -151,7 +151,7 @@ bias without changing the first-order asymptotic variance, so it is the
 asymptotically valid covariance for the corrected estimator (`summary()`
 says so); in finite samples the corrected estimator is somewhat noisier, so
 treat its intervals as approximate. A computational note: the dummies enter
-the parameter vector one per unit, and the exact-Hessian steps cost roughly
+the parameter vector one per unit, and the Newton steps cost roughly
 the square of the parameter count (about 0.5 s at 20 units, 3 s at 100, 18 s
 at 300 for an ordered probit on 4,000 rows, more for an inflated model's
 multistart), so for panels with many hundreds of units prefer `re =` or

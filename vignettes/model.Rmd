@@ -204,7 +204,7 @@ The log-likelihood, its analytic gradient, and the per-observation scores are
 implemented in C++ for every combination of link, inflation, correlation,
 parallel / non-parallel terms, and random intercepts. Every fit column-scales
 the design, runs BFGS with the analytic gradient, and finishes with
-exact-Hessian Newton steps (numerical Jacobian of the analytic gradient) with
+Newton steps (numerical Jacobian of the analytic gradient) with
 step halving; convergence is declared from the Newton decrement
 \(g'H^{-1}g\), so the optimum is located to machine precision even when
 quasi-Newton progress along a flat ridge has stalled.
