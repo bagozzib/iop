@@ -1,6 +1,6 @@
-## Oracle 4: the FPA-2024 TiOPC likelihood code (ZMTIOPC_Model.R's tiopc()) evaluated at OUR estimates
+## Oracle 4: the FPA-2024 TiOPC likelihood code (ZMTIOPC_Model.R's tiopc()) evaluated at iop's estimates
 suppressMessages({library(iop); library(foreign); library(mvtnorm)})
-A <- "C:/Users/bagoz/Dropbox/Methods Projects/Underdispersion/Ordered/TIOP/Replication Files/Appendix"
+A <- Sys.getenv("IOP_RAW")          # folder with the replication files; see README.md
 e <- new.env(); sys.source(file.path(A, "ZMTIOPC_Model.R"), envir = e)
 d <- read.dta(file.path(A, "flexibility_depth_compatable.dta"))
 vars <- c("EscapeFlexibility","Depth","GDP","GDPpc","Trade","Regime_di1","GATTWTO","NoMembers","Democratization")

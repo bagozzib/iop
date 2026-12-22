@@ -110,7 +110,8 @@ vcov.iord <- function(object, scale = c("natural", "internal"), ...) {
 #' @method logLik iord
 #' @export
 logLik.iord <- function(object, ...)
-  structure(object$loglik, df = object$df, nobs = object$n, class = "logLik")
+  structure(object$loglik, df = object$df,
+            nobs = if (is.null(object$nobs_weighted)) object$n else object$nobs_weighted, class = "logLik")
 
 #' @method nobs iord
 #' @export
@@ -387,7 +388,7 @@ confint.iord <- function(object, parm, level = 0.95, type = c("wald", "percentil
   for (nm in names(newdata))
     if (is.factor(newdata[[nm]]) && !is.null(attr(newdata[[nm]], "contrasts"))) attr(newdata[[nm]], "contrasts") <- NULL
   xl <- object$xlevels
-  xlx <- if (is.null(xl)) NULL else xl[intersect(names(xl), all.vars(tx))]
+  xlx <- if (is.null(xl)) NULL else xl[intersect(names(xl), .iord_varnames(tx))]
   new_level <- function(e) stop("'newdata' contains a factor level that was not in the estimation data (",
                                 conditionMessage(e), "); predictions are not defined for new levels -- recode it ",
                                 "to a fitted level or refit the model.", call. = FALSE)
@@ -399,7 +400,7 @@ confint.iord <- function(object, parm, level = 0.95, type = c("wald", "percentil
   Xnp <- Xf[, colnames(object$Xnp), drop = FALSE]
   n <- nrow(Xf)
   if (object$inflated) {
-    xlz <- if (is.null(xl)) NULL else xl[intersect(names(xl), all.vars(object$terms_z))]
+    xlz <- if (is.null(xl)) NULL else xl[intersect(names(xl), .iord_varnames(object$terms_z))]
     mfz <- tryCatch(stats::model.frame(object$terms_z, newdata, xlev = xlz, na.action = stats::na.pass), error = new_level)
     Z <- stats::model.matrix(object$terms_z, mfz, contrasts.arg = object$contrasts_z)
     Z <- Z[, colnames(object$Z), drop = FALSE]
@@ -411,6 +412,29 @@ confint.iord <- function(object, parm, level = 0.95, type = c("wald", "percentil
     as.numeric(v)
   }
   list(Xp = Xp, Xnp = Xnp, Z = Z, offx = getoff(offset), offz = getoff(offset_inflation), n = n)
+}
+
+## names of the variables of a model frame, as written in the formula
+## (`factor(x)`, not `x`): the names under which factor levels are stored
+.iord_varnames <- function(tt) vapply(as.list(attr(tt, "variables"))[-1L], function(v) paste(deparse(v, width.cutoff = 500L, backtick = !is.symbol(v)), collapse = " "), "")
+
+## Jacobian of a quantity of interest in the internal parameters. The numerical
+## step is taken in standardized parameters (coefficients times the covariates'
+## standard deviations), so the units of the covariates do not matter.
+.iord_qoi_jacobian <- function(f, object) {
+  m <- .scale_mult(object$spec, .col_scales(object$Xp, object$weights), .col_scales(object$Xnp, object$weights),
+                   .col_scales(object$Z, object$weights))
+  sweep(numDeriv::jacobian(function(u) f(u * m), object$theta / m), 2L, m, "/")
+}
+
+## with correlated errors and one split, P(y = j | s = 1) is the joint
+## probability of the category and the ordered regime over that of the regime;
+## NA where the regime probability is too small for the ratio to be computed
+.iord_given_regime <- function(P, pk_ord, q, k) {
+  P[, k + 1L] <- pk_ord
+  P <- P / as.numeric(q)
+  P[as.numeric(q) < 1e-10, ] <- NA_real_
+  P
 }
 
 ## probability decomposition at parameter vector `theta` (raw scale) for a
@@ -432,6 +456,10 @@ confint.iord <- function(object, parm, level = 0.95, type = c("wald", "percentil
     fe <- iord_probs_cpp(theta[seq_len(nfix)], D$Xp, D$Xnp, D$Z, D$offx, D$offz, sp$J, sp$link_code, sp$k,
                          sp$correlated, sp$tau_incr, ns)
     pr$eta <- fe$eta; pr$a <- fe$a
+  }
+  if (isTRUE(sp$correlated) && ns == 1L) {
+    pr$prob_out <- .iord_given_regime(pr$prob, pr$pk_ord, pr$q, sp$k)
+    pr$cprob_out <- .iord_given_regime(pr$cprob, pr$cpk_ord, pr$cq, sp$k)
   }
   colnames(pr$prob) <- colnames(pr$prob_out) <- colnames(pr$cprob) <- colnames(pr$cprob_out) <- object$levels
   if (ns > 1L) { pr$q <- as.matrix(pr$q); pr$cq <- as.matrix(pr$cq); colnames(pr$q) <- colnames(pr$cq) <- object$split_levels
@@ -471,7 +499,10 @@ confint.iord <- function(object, parm, level = 0.95, type = c("wald", "percentil
 #'     otherwise;
 #'   * `"class"`: the modal category (a factor with the response levels);
 #'   * `"prob_outcome"`: the ordered-stage probabilities
-#'     \eqn{P(y = j \mid s = 1)} (equal to `"prob"` for uninflated models);
+#'     \eqn{P(y = j \mid s = 1)} (equal to `"prob"` for uninflated models).
+#'     With `split = "category"` there is no single ordered regime, and these
+#'     are the probabilities \eqn{P(y^* = j)} before any case is moved to the
+#'     inflated category;
 #'   * `"regime"`: \eqn{P(s = 1)}, the probability of the ordered
 #'     (non-inflated) regime (1 for uninflated models);
 #'   * `"inflated"`: \eqn{P(s = 0) = 1 - P(s = 1)};
@@ -552,7 +583,7 @@ predict.iord <- function(object, newdata = NULL,
          else .iord_newdesign(object, newdata, offset, offset_inflation)
     f <- function(th) as.vector(pick(.iord_probs_design(object, th, D)))
     est <- pick(.iord_probs_design(object, object$theta, D))
-    G <- numDeriv::jacobian(f, object$theta)
+    G <- .iord_qoi_jacobian(f, object)
     se <- sqrt(pmax(rowSums((G %*% object$vcov_raw) * G), 0))
     se <- if (is.matrix(est)) matrix(se, nrow(est), ncol(est), dimnames = dimnames(est)) else se
     return(list(fit = est, se.fit = se))

@@ -2,7 +2,7 @@
 ## Baccini escape-flexibility data, Model-3 specification; save estimates as the oracle.
 t0 <- Sys.time()
 library(foreign); library(mvtnorm)
-A <- "C:/Users/bagoz/Dropbox/Methods Projects/Underdispersion/Ordered/TIOP/Replication Files/Appendix"
+A <- Sys.getenv("IOP_RAW")          # folder with the replication files; see README.md
 source(file.path(A, "OP_Model.R")); source(file.path(A, "ZMTIOP_Model.R")); source(file.path(A, "ZMTIOPC_Model.R"))
 data1 <- read.dta(file.path(A, "flexibility_depth_compatable.dta"))
 cat("rows:", nrow(data1), "\n")

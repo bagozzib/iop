@@ -157,8 +157,8 @@ at 300 for an ordered probit on 4,000 rows, more for an inflated model's
 multistart), so for panels with many hundreds of units prefer `re =` or
 `mundlak()`. The correction is only as good as the two half-panel fits, which
 are stored in `m_jk$jackknife`. When a covariate is identified mainly by a within-unit
-trend -- as log GDP per capita is in `bp`, where 99 percent of its
-within-country variation is linear in time -- the half-panels barely identify
+trend -- as log GDP per capita is in `bp`, where country-specific linear trends
+account for about three quarters of its within-country variation -- the half-panels barely identify
 it, their estimates are far from the full-sample one, and the "correction"
 inherits that noise. Inspect the half-panel coefficients before reporting a
 jackknifed estimate:
@@ -172,8 +172,8 @@ m_jk$jackknife$half_coefficients[, c("x1", "x2")]
 `mundlak()` augments the data with the unit means of the time-varying numeric
 covariates of both equations and returns the augmented formula and data. Any
 estimator fit on the result implements the correlated-random-effects
-specification: the coefficients on the original covariates are the within-unit
-effects, and the coefficients on the unit means capture -- and test -- the
+specification: the coefficients on the original covariates describe the
+within-unit effects, and the coefficients on the unit means capture -- and test -- the
 correlation between the covariates and the unit effect. It pairs naturally with
 cluster-robust standard errors or a random intercept, and it keeps
 time-invariant covariates estimable.
@@ -192,12 +192,17 @@ round(summary(m_md)$coefficients[, 1:2], 3)
 because it is time-invariant in all but one country, so its mean would be
 nearly collinear with the variable itself.)
 
+With `cluster =` in place of `re =`, as here, the coefficients are on the
+population-averaged scale: the unit variance that remains is absorbed into the
+error, and every coefficient is smaller than its unit-level counterpart. Compare
+marginal effects, not coefficients, between the two versions.
+
 ## The Monte Carlo: which device for which panel
 
 `system.file("mc", package = "iop")` holds a Monte Carlo (`fe_bias.R`) that
 compares the four devices on an ordered probit with G = 100 units, a N(0, 1)
 unit effect, and a covariate correlated with it (`x1 = N(0,1) + 0.5 * alpha`),
-for T = 4, 8, 16, 32 and 100 replications, together with an audit script
+for T = 4, 8, 16, 32 and 100 replications, together with a second script
 (`fe_bias_verify.R`) that checks the pooled bias against its closed form and
 each estimator against `ordinal::clm()` / `clmm()` on identical draws. The
 percent bias of the `x1` coefficient (true value 0.8):
@@ -205,7 +210,7 @@ percent bias of the `x1` coefficient (true value 0.8):
 ```{r mc, echo = FALSE}
 mc <- read.csv(system.file("mc", "fe_bias_results.csv", package = "iop"))
 mc$estimator <- factor(mc$estimator, levels = c("pooled", "fe", "re", "mundlak"),
-                       labels = c("pooled", "unit dummies (fe)", "random intercept (re)", "Mundlak"))
+                       labels = c("pooled", "unit dummies (fe)", "random intercept (re)", "Mundlak + re"))
 tab <- reshape(mc[, c("T", "estimator", "bias_pct")], idvar = "estimator", timevar = "T", direction = "wide")
 names(tab) <- c("estimator", paste0("T = ", sort(unique(mc$T))))
 tab[-1] <- lapply(tab[-1], function(v) sprintf("%+.1f", v))
@@ -216,8 +221,8 @@ knitr::kable(tab, row.names = FALSE, align = c("l", rep("r", 4)),
 The pooled and random-intercept estimators are biased by the omitted
 correlated effect (the pooled bias has a closed form under this design,
 +11.8 percent); the dummies carry the incidental-parameters bias that fades
-with T; the Mundlak device is essentially unbiased at every T. Hence the
-recommendation: `mundlak()` (with `cluster =` or `re =`) for short panels,
+with T; the Mundlak device with a random intercept is essentially unbiased at
+every T. Hence the recommendation: `mundlak()` with `re =` for short panels,
 `fe =` -- with the jackknife if the half-panels identify the parameters -- for
 long ones.
 

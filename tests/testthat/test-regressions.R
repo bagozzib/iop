@@ -1,4 +1,4 @@
-## Regression tests from the first simulated-referee round: weighted averaging
+## Regression tests: weighted averaging
 ## in the quantities of interest, graded quasi-separation diagnostics surfaced
 ## in summary(), ill-conditioned information matrices, NA (not zero) standard
 ## errors, Hessian- vs OPG-based LM, update(), the same-rows guard of vuong(),
@@ -25,7 +25,7 @@ test_that("ame() and first_difference(average = TRUE) honour the fit's weights (
 })
 
 test_that("quasi-separated and near-separated splits are flagged programmatically and in summary()", {
-  ## complete separation by a step in z1 (Reviewer D's construction), several n
+  ## complete separation by a step in z1, several n
   for (n in c(500, 2000)) {
     set.seed(n); x1 <- rnorm(n); x2 <- rnorm(n); z1 <- rnorm(n)
     y <- findInterval(0.8 * x1 - 0.5 * x2 + rnorm(n), c(-0.6, 0.7)); y[z1 <= 0] <- 0L
@@ -37,7 +37,7 @@ test_that("quasi-separated and near-separated splits are flagged programmaticall
     expect_true(any(grepl("WARNING: boundary fit", out)))
     expect_true(any(grepl("boundary fit", capture.output(print(m)))))
   }
-  ## Reviewer A's near-perfect proxy: caught through the degenerate standard errors
+  ## near-perfect proxy: caught through the degenerate standard errors
   set.seed(5); dd <- riop(300, beta = c(0.8, -0.5), tau = c(-0.6, 0.7), gamma = c(0.2, 1), inflate = "bottom")
   dd$z_perfect <- ifelse(attr(dd, "regime") == 1, rnorm(300, 8, 0.1), rnorm(300, -8, 0.1))
   m2 <- suppressWarnings(suppressMessages(iop(y ~ x1 + x2 | z_perfect, dd, inflate = "bottom")))
@@ -147,7 +147,7 @@ test_that("an emptied inflated category (hurdle-type split) is flagged and its c
   expect_true(is.logical(mg$flat_hessian) && !mg$flat_hessian)
 })
 
-## ---- referee round 2 ----
+## ----
 
 test_that("standard errors, the condition number, and split_test do not depend on covariate units", {
   set.seed(91)
@@ -190,7 +190,7 @@ test_that("update() refuses malformed formula. arguments; estimators refuse two 
   expect_error(iop(y ~ x1 | z1 | x2, d, inflate = "bottom"), "at most one")
 })
 
-test_that("a quasi-separated outcome equation is flagged (Reviewer A's construction)", {
+test_that("a quasi-separated outcome equation is flagged", {
   set.seed(93)
   n <- 400
   x1 <- rnorm(n); x2 <- rnorm(n)
@@ -217,9 +217,9 @@ test_that("the low-level C++ entry points refuse a parameter vector of the wrong
   expect_error(do.call(iop:::iord_scores_cpp, c(list(m$theta[-1]), args)), "expected")
 })
 
-## ---- referee round 3 ----
+## ----
 
-test_that("a covariate whose name starts with the fe variable's name is not mistaken for a dummy (Reviewer D's construction)", {
+test_that("a covariate whose name starts with the fe variable's name is not mistaken for a dummy", {
   set.seed(101)
   G <- 30; Tn <- 20; n <- G * Tn
   unit <- rep(seq_len(G), each = Tn)
@@ -266,7 +266,7 @@ test_that("covariates measured in billionths are standardized like any other", {
   expect_equal(unname(summary(m1)$coefficients["x2b", 2]) * 1e9, unname(summary(m0)$coefficients["x2", 2]), tolerance = 1e-5)
 })
 
-test_that("name collisions with the fe variable are handled in the inflation equation and by the jackknife (Reviewer A's scenarios)", {
+test_that("name collisions with the fe variable are handled in the inflation equation and by the jackknife", {
   set.seed(104)
   G <- 40; Tn <- 15; n <- G * Tn
   unit <- rep(seq_len(G), each = Tn); alpha <- rnorm(G)
@@ -340,9 +340,9 @@ test_that("the cross-field vignette examples fit cleanly", {
   a <- ame(mn, vars = c("chronic", "insurance")); expect_true(all(is.finite(a$estimate)))
 })
 
-## ---- second referee panel ----
+## ----
 
-test_that("vuong() and inflation_test() are frequency-weight consistent (Reviewer G)", {
+test_that("vuong() and inflation_test() are frequency-weight consistent", {
   set.seed(201)
   d <- riop(200, beta = c(0.8, -0.5), tau = c(-0.6, 0.7), gamma = c(0.3, 1), inflate = "bottom")
   w <- sample(1:3, 200, TRUE)
@@ -363,7 +363,7 @@ test_that("vuong() and inflation_test() are frequency-weight consistent (Reviewe
   expect_equal(unname(cl$table), unname(classification(m1d)$table))
 })
 
-test_that("a subnormal cell probability does not poison the gradient (Reviewer I)", {
+test_that("a subnormal cell probability does not poison the gradient", {
   set.seed(202)
   d <- riop(300, beta = c(0.8, -0.5), tau = c(-0.6, 0.7), gamma = c(0.3, 1), inflate = "bottom")
   m <- oprobit(y ~ x1 + x2, d)
@@ -387,7 +387,7 @@ test_that("a subnormal cell probability does not poison the gradient (Reviewer I
   expect_true(all(is.finite(gr)))
 })
 
-test_that("character responses are refused with the alphabetical order named; print shows the level order (Reviewers E, H)", {
+test_that("character responses are refused with the alphabetical order named; print shows the level order", {
   set.seed(203)
   d <- riop(300, beta = c(0.8, -0.5), tau = c(-0.6, 0.7), gamma = c(0.3, 1), inflate = "bottom")
   d$ychar <- c("low", "medium", "high")[d$y + 1L]
@@ -399,7 +399,7 @@ test_that("character responses are refused with the alphabetical order named; pr
   expect_true(any(grepl("low < medium < high", capture.output(print(summary(m))))))
 })
 
-test_that("predict() gives NA rows for an all-NA logical column and no-complete-case data errors clearly (Reviewers E, H)", {
+test_that("predict() gives NA rows for an all-NA logical column and no-complete-case data errors clearly", {
   set.seed(204)
   d <- riop(300, beta = c(0.8, -0.5), tau = c(-0.6, 0.7), gamma = c(0.3, 1), inflate = "bottom")
   d$g <- factor(sample(c("a", "b"), 300, TRUE))
@@ -414,11 +414,87 @@ test_that("predict() gives NA rows for an all-NA logical column and no-complete-
   expect_error(iop(y ~ x1 + g | z1, d, inflate = "bottom"), "No complete cases")
 })
 
-test_that("max_grad is reported in standardized units (Reviewer I)", {
+test_that("max_grad is reported in standardized units", {
   set.seed(205)
   d <- riop(600, beta = c(0.8, -0.5), tau = c(-0.6, 0.7), gamma = c(0.3, 1), inflate = "bottom")
   d$x1b <- d$x1 * 1e6
   m0 <- oprobit(y ~ x1 + x2, d); m1 <- oprobit(y ~ x1b + x2, d)
   expect_lt(m1$max_grad, 1e-3)
   expect_lt(abs(log10(m1$max_grad + 1e-12) - log10(m0$max_grad + 1e-12)), 3)
+})
+
+test_that("prob_outcome conditions on the ordered regime with correlated errors", {
+  skip_if_not_installed("mvtnorm")
+  set.seed(21); d <- riop(1500, beta = c(0.8, -0.5), tau = c(-0.6, 0.7), gamma = c(0.3, 1), inflate = "bottom", rho = -0.6)
+  m <- iop(y ~ x1 + x2 | z1, d, inflate = "bottom", correlated = TRUE)
+  P <- predict(m, type = "prob_outcome"); q <- predict(m, type = "regime")
+  expect_equal(rowSums(P), rep(1, nrow(d)), tolerance = 1e-8, ignore_attr = TRUE)
+  expect_equal(P[, 2:3] * q, predict(m)[, 2:3], tolerance = 1e-10, ignore_attr = TRUE)
+  a <- predict(m, type = "link_inflation")[1]; b <- m$cutpoints[1] - predict(m, type = "link")[1]
+  S <- matrix(c(1, -m$rho, -m$rho, 1), 2)
+  expect_equal(P[1, 1], mvtnorm::pmvnorm(upper = c(a, b), corr = S)[1] / pnorm(a), tolerance = 1e-5, ignore_attr = TRUE)
+  expect_true(all(is.finite(predict(m, d[1:3, ], type = "prob_outcome", se.fit = TRUE)$se.fit)))
+})
+
+test_that("delta-method standard errors do not depend on the covariates' units", {
+  set.seed(22); d <- riop(600, beta = c(0.8, -0.5), tau = c(-0.6, 0.7), gamma = c(0.3, 1), inflate = "bottom")
+  d$big <- 1e6 * d$x1
+  m1 <- oprobit(y ~ x1 + x2, d); m2 <- oprobit(y ~ big + x2, d); w <- function(a) a$upper - a$lower
+  expect_equal(1e6 * w(ame(m2, "big")), w(ame(m1, "x1")), tolerance = 1e-4)
+  expect_equal(w(first_difference(m2, "big", 0, 1e6)), w(first_difference(m1, "x1", 0, 1)), tolerance = 1e-4)
+  expect_equal(predict(m2, d[1:5, ], se.fit = TRUE)$se.fit, predict(m1, d[1:5, ], se.fit = TRUE)$se.fit, tolerance = 1e-4)
+})
+
+test_that("new data may contain only some levels of a character, factor() or ordered term", {
+  set.seed(23); d <- riop(600, beta = c(0.8, -0.5), tau = c(-0.6, 0.7), gamma = c(0.3, 1), inflate = "bottom")
+  d$ch <- sample(c("a", "b", "c"), 600, TRUE); d$o <- factor(d$ch, ordered = TRUE); d$num <- match(d$ch, letters)
+  for (f in list(y ~ x1 + ch | z1, y ~ x1 + factor(num) | z1, y ~ x1 + o | z1, y ~ x1 + factor(o) | z1, y ~ x1 | z1 + ch)) {
+    m <- iop(f, d, inflate = "bottom")
+    expect_equal(predict(m, d[1:2, ]), predict(m)[1:2, ], tolerance = 1e-10, ignore_attr = TRUE)
+  }
+  m <- oprobit(y ~ x1 + ch, d)
+  expect_equal(nrow(ame(m, "ch")), 6L)
+  nd <- d[1, ]; nd$ch <- "zz"
+  expect_error(predict(m, nd), "not in the estimation data")
+})
+
+test_that("offset() in a formula is refused", {
+  set.seed(24); d <- riop(300, beta = c(0.8, -0.5), tau = c(-0.6, 0.7), gamma = c(0.3, 1), inflate = "bottom")
+  expect_error(oprobit(y ~ x1 + offset(x2), d), "offset_inflation")
+  expect_error(iop(y ~ x1 | z1 + offset(x2), d, inflate = "bottom"), "offset_inflation")
+})
+
+test_that("information criteria of a weighted fit equal those of the duplicated rows", {
+  set.seed(25); d <- riop(300, beta = c(0.8, -0.5), tau = c(-0.6, 0.7), gamma = c(0.3, 1), inflate = "bottom")
+  w <- oprobit(y ~ x1, d, weights = rep(2, 300)); dd <- oprobit(y ~ x1, rbind(d, d))
+  expect_equal(BIC(w), BIC(dd), tolerance = 1e-8)
+  expect_equal(compare_models(w)$BIC, BIC(dd), tolerance = 1e-8)
+})
+
+test_that("lr_test() accepts nested pairs only", {
+  set.seed(26); d <- riop(600, beta = c(0.8, -0.5), tau = c(-0.6, 0.7), gamma = c(0.3, 1), inflate = "bottom")
+  d$g <- rep(1:60, each = 10); d$f <- factor(rep(1:3, 200)); d$fn <- as.numeric(d$f)
+  expect_error(lr_test(oprobit(y ~ x2, d), oprobit(y ~ x1 + z1, d)), "not nested")
+  expect_s3_class(lr_test(oprobit(y ~ x1, d), oprobit(y ~ x1 + x2, d)), "lr_test")
+  expect_s3_class(lr_test(oprobit(y ~ fn, d), oprobit(y ~ f, d)), "lr_test")
+  expect_error(lr_test(oprobit(y ~ x1, d), oprobit(y ~ x1, d, re = "g")), "random intercept")
+  m <- iop(y ~ x1 + x2 | z1, d, inflate = "bottom")
+  g <- suppressWarnings(iop(y ~ x1 + x2 | z1, d, inflate = "bottom", split = "category"))
+  expect_s3_class(lr_test(m, g), "lr_test")
+  cc <- suppressWarnings(iop(y ~ x1 + x2 | z1, d, inflate = "bottom", correlated = TRUE))
+  expect_error(lr_test(cc, g), "not nested")
+})
+
+test_that("mundlak() skips covariates constant within units", {
+  set.seed(27); d <- riop(400, beta = c(0.8, -0.5), tau = c(-0.6, 0.7), gamma = c(0.3, 1), inflate = "bottom")
+  d$g <- rep(1:40, each = 10); d$reg <- as.numeric(d$g > 20)
+  expect_message(md <- mundlak(y ~ x1 + reg | z1 + reg, d, "g"), "reg")
+  expect_equal(md$added, c("x1_mean", "z1_mean"))
+  expect_s3_class(oprobit(mundlak(y ~ x1 + reg, d, "g")$formula, md$data), "iord")
+})
+
+test_that("glance() reports every correlation of a category-specific split", {
+  set.seed(28); d <- riop(1000, beta = c(0.8, -0.5), tau = c(-0.6, 0.7), gamma = c(0.3, 1), inflate = "bottom")
+  g <- iop:::glance.iord(suppressWarnings(iop(y ~ x1 | z1, d, inflate = "bottom", correlated = TRUE, split = "category")))
+  expect_equal(nrow(g), 1L); expect_equal(sum(grepl("^rho_", names(g))), 2L)
 })

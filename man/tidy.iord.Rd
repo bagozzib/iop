@@ -4,7 +4,7 @@
 \alias{tidy.iord}
 \title{Tidy an ordered / inflated ordered fit (broom method)}
 \usage{
-\method{tidy}{iord}(x, conf.int = FALSE, conf.level = 0.95, ...)
+\method{tidy}{iord}(x, conf.int = FALSE, conf.level = 0.95, vcov = NULL, ...)
 }
 \arguments{
 \item{x}{An \code{"iord"} object.}
@@ -12,6 +12,9 @@
 \item{conf.int}{If \code{TRUE}, add \code{conf.low}/\code{conf.high} (see \code{\link[=confint.iord]{confint.iord()}}).}
 
 \item{conf.level}{Confidence level for the interval.}
+
+\item{vcov}{Optional covariance matrix of the parameters, such as one from
+\pkg{sandwich}, used in place of the fit's own.}
 
 \item{...}{Unused.}
 }

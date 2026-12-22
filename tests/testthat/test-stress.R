@@ -1,7 +1,6 @@
-## Regression tests from the cross-domain stress battery (econ / health / survey
-## data from AER, carData, wooldridge, MASS, ordinal, ...): factors with
+## Regression tests on data features common in applied work: factors with
 ## non-default contrasts, new factor levels in newdata, n <= p, weights vs
-## expanded rows, numeric gapped responses, and the convergence verdict on
+## expanded rows, numeric gapped responses, and convergence reporting for
 ## weakly identified (near-flat) but converged fits.
 
 test_that("factors with their own contrasts attribute predict consistently (the NMES1988 case)", {

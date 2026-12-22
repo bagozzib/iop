@@ -39,12 +39,9 @@
   } else list(outcome = formula, inflation = NULL, has_bar = FALSE)
 }
 
-## factor levels of a model frame for safe prediction on newdata
-.iord_xlevels <- function(mf) {
-  fac <- vapply(mf, is.factor, logical(1))
-  if (!any(fac)) return(NULL)
-  lapply(mf[fac], levels)
-}
+## levels of the factor and character variables of a model frame, for safe
+## prediction on newdata
+.iord_xlevels <- function(mf) stats::.getXlevels(attr(mf, "terms"), mf)
 
 ## resolve the `inflate` argument to a 0-based category index given the levels
 .resolve_inflate <- function(inflate, lev) {
@@ -463,7 +460,11 @@
     probs <- pr$prob; colnames(probs) <- full$levels
     full$fitted.values <- probs; full$regime <- .regime_of(pr, full); full$cutpoints <- setNames(pr$tau, full$spec$cutlab)
     full$loglik_corrected_params <- -fn$nll(full$theta)
-    if (full$correlated) full$rho <- unname(full$coefficients[full$idx$rho])
+    if (full$correlated) full$rho[] <- full$coefficients[full$idx$rho]
+    if (!is.null(full$vcov_raw)) {                       # delta method at the corrected estimates
+      Jm <- .iord_jacobian(full$theta, full$spec)
+      full$vcov[] <- Jm %*% full$vcov_raw %*% t(Jm)
+    }
     return(full)
   }
   if (!is.null(cluster) && se_missing) se <- "cluster"          # uniform cluster semantics
@@ -500,6 +501,9 @@
   }
   fx <- parts$outcome
   fz <- if (inflated) { if (parts$has_bar) parts$inflation else stats::update(fx[-2L], ~ .) } else NULL
+  for (f in list(fx, fz))
+    if (!is.null(f) && !is.null(attr(stats::terms(f, data = data), "offset")))
+      stop("offset() in the formula is not supported; use the arguments 'offset' and 'offset_inflation'.")
   if (inflated && !parts$has_bar)
     message("No `| z` part in the formula: the inflation equation uses the outcome covariates. ",
             "Identification then rests on functional form; an exclusion restriction is advisable.")
@@ -678,8 +682,9 @@
     k <- .resolve_inflate(inflate, lev)
     if (parts$has_bar && length(attr(tz, "term.labels")) &&
         all(attr(tz, "term.labels") %in% attr(tx, "term.labels")))
-      message("The inflation equation contains no covariate that is excluded from the outcome equation; ",
-              "the split is then identified by functional form alone. An exclusion restriction is advisable.")
+      message("The inflation equation contains no covariate that is excluded from the outcome equation",
+              if (all(attr(tx, "term.labels") %in% attr(tz, "term.labels")))
+                "; the split is then identified by functional form alone", ". An exclusion restriction is advisable.")
   } else { mfz <- NULL; tz <- NULL; Z <- matrix(0, n, 0L); k <- -1L }
   nsplit <- if (inflated && split == "category") J - 1L else 1L
   split_levels <- if (inflated) lev[-(k + 1L)] else character(0)   # categories with a split equation (category-specific split)

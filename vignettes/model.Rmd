@@ -58,8 +58,11 @@ m_pl <- ologit(flexibility ~ depth + democracy + gdp + gdppc + trade, data = pta
 parallel_test(m_pl)
 m_auto <- ologit(flexibility ~ depth + democracy + gdp + gdppc + trade, data = pta, parallel = "auto")
 m_auto$autofit$relaxed
-lr_test(m_pl, m_auto)
 ```
+
+The relaxed terms were chosen because their tests rejected, so a
+likelihood-ratio test of `m_auto` against `m_pl` would reject too often. Use the
+omnibus row of `parallel_test()` instead.
 
 Non-parallel fits can imply negative cell probabilities where the
 category-specific curves cross; the fit warns when that happens at the
@@ -174,8 +177,9 @@ on \(J - 1\) split equations, so exclusion restrictions and the number of
 observations in the rarer categories matter more: with the full five-covariate
 split on these data the civil-war equation, fed by 176 civil-war years,
 acquires a near-cancelling pair of coefficients on the two exporter dummies
-and the optimizer reports an unclean optimum -- the signature of a split the
-data cannot pin down, which the convergence and boundary warnings surface.
+and the fit warns of quasi-separation and of a nearly singular information
+matrix -- the signature of a split the data cannot pin down. The standard errors
+printed for such a fit mean nothing, even when they look small.
 And a large gap between the LM and LR statistics is itself a warning about
 the category-specific fit. Random intercepts are not available with
 `split = "category"`.
@@ -183,19 +187,22 @@ the category-specific fit. Random intercepts are not available with
 ## Identification
 
 The split is identified by the shape of the two link functions and, far more
-credibly, by an **exclusion restriction**: a covariate in one equation but not
-the other. Two advisory messages guard this. If the formula has no `|` part,
-the inflation equation reuses the outcome covariates; if the `|` part contains
-no covariate absent from the outcome equation, the split rests on functional
-form alone. Both cases fit, but say so:
+credibly, by an **exclusion restriction**: a covariate that enters only the
+inflation equation. Covariates that enter only the outcome equation help as
+well, because where they push the ordered probability of the inflated category
+towards zero, the remaining cases in that category must come from the inflation
+process. If the formula has no `|` part, the inflation equation reuses the outcome
+covariates; if the two equations have the same covariates, the split rests on
+functional form alone. A message is printed whenever no covariate is
+exclusive to the inflation equation:
 
 ```{r exclusion, message = TRUE}
 data(bp)
 m_same <- iop(violence ~ loggdppc + disaster | loggdppc + disaster, data = bp, inflate = "bottom")
 ```
 
-The published zero-inflated ordered probit of political violence uses the same
-covariates in both equations, so `vignette("iop")` triggers this message
+Every splitting covariate in the published zero-inflated ordered probit of
+political violence is also in its outcome equation, so `vignette("iop")` triggers this message
 deliberately; when the design offers a genuine exclusion, use it.
 
 ## Estimation
@@ -219,9 +226,8 @@ non-inflated category at several slope scales and signs, from flat high-regime
 values, and from the plain ordered baseline; each start gets a short
 quasi-Newton run, the two best are run to convergence and polished, and the
 best optimum is kept. `$start_logliks` records the log-likelihood reached from
-every start (short-run values for the non-finalists). The Besley--Persson
-zero-inflated ordered probit with the full published specification is a real
-example of two modes:
+every start (short-run values for the non-finalists). The Besley--Persson data
+with all five covariates in the splitting equation show why this matters:
 
 ```{r multistart, message = FALSE}
 m_ziop <- iop(violence ~ loggdppc + parliament + disaster + major_oil + major_primary |
@@ -230,10 +236,14 @@ m_ziop <- iop(violence ~ loggdppc + parliament + disaster + major_oil + major_pr
 sort(round(m_ziop$start_logliks, 2), decreasing = TRUE)
 ```
 
-Several starts reach a local optimum near -1390; the reported fit is the mode
-at -1384.26 (Table 1 of Bagozzi et al. 2015). A spread of several units across
-starts is the signature of multimodality; `start =` lets you add starts of your
-own.
+Several starts end near -1390, and the reported fit is the better solution at
+-1384.26. The fits near -1390 lie on a boundary: the split coefficient on
+`major_oil`, a dummy that equals one in 21 country-years, grows without
+improving the likelihood. Even at the reported solution that coefficient has a
+very large standard error, which is a reason to prefer the published
+two-covariate split. A spread across starts can reflect several optima, a
+boundary, or short runs that were not continued. `start =` replaces the
+automatic starts with a starting vector of your own.
 
 Every inflated fit also fits its plain ordered counterpart first (whose
 log-likelihood is concave) and checks that the inflated fit is not below it:
@@ -244,9 +254,12 @@ optimum. The baseline is kept in `$loglik_uninflated` and is what
 
 ### Boundary cases
 
-Some data contain no identifiable inflation process. The fit then drifts
+Some data contain no identifiable inflation process. The fit may then drift
 toward the no-inflation limit -- every regime probability at 1, the inflated
-log-likelihood equal to the ordered baseline -- and is flagged:
+log-likelihood equal to the ordered baseline -- and is flagged. It can also
+settle at an interior optimum with a sizeable but spurious inflated share, and
+no flag is raised in that case. An unflagged fit is therefore not evidence of
+inflation. This is a flagged fit:
 
 ```{r boundary, warning = TRUE}
 set.seed(1)
@@ -289,10 +302,9 @@ supplies less than 1e-6 of the inflated category's fitted probability mass
 while the adjacent cutpoint's standard error already exceeds 50 (the optimizer
 stopped on its gradient tolerance before the cutpoint ran further out); it
 names the cutpoint and reports its standard error as `NA`; the other
-parameters are unaffected. Our
-stress battery found this case on data with no genuine inflation (a
-top-inflated fit to `AER::BankWages`, where every manager is attributed to the
-split), which is the situation in which it should be expected.
+parameters are unaffected. An
+example is a top-inflated fit to `AER::BankWages`, where every manager is
+attributed to the split.
 
 Two further fields complete the picture and are printed by `summary()`:
 `$ill_conditioned` (the information matrix has reciprocal condition number
@@ -307,8 +319,7 @@ equation without an exclusion restriction). A delta-method variance that is
 not positive at such an optimum is reported as an `NA` standard error, never
 as zero. All of these thresholds are fixed by design and listed in `?iop`
 ("Diagnostics and fixed thresholds"); they were set so that every legitimate
-fit in the package's applications and stress tests passes and every
-constructed boundary case is caught.
+fit in the package's applications and tests passes.
 
 ## Which test for which comparison
 
@@ -318,11 +329,12 @@ constructed boundary case is caught.
 | correlated vs uncorrelated inflated probit    | `lr_test()`                           | \(\rho = 0\) is interior; one degree of freedom                      |
 | common vs category-specific split             | `split_test()` (LM and LR)            | interior restriction (equal split coefficients)                     |
 | non-parallel vs parallel terms                | `parallel_test()`, `lr_test()`        | interior restriction                                                |
-| different inflated categories, probit vs logit| `vuong()`, `compare_models()`, `classification()` | non-nested                                                |
+| different inflated categories, probit vs logit| `vuong()`, `micsr::ndvuong()`, `compare_models()`, `classification()` | non-nested                          |
 
 `vuong()` reports the raw Vuong (1989) statistic and the AIC- and
 BIC-corrected versions, as `pscl::vuong()` does; `lr_test()` refuses pairs
-that differ in link, inflated category, or random-intercept structure.
+that differ in link, inflated category, or random-intercept structure, and
+pairs in which one model is not a special case of the other.
 
 The inflated-versus-plain comparison deserves a word. The applied literature
 (Harris and Zhao 2007; Bagozzi et al. 2015) uses the Vuong test, and so does
@@ -341,8 +353,11 @@ this; it costs 199 inflated refits (a few minutes for `bp`), so it is opt-in:
 inflation_test(m_ziop, boot = 199)
 ```
 
-Report all three -- Vuong, information criteria, bootstrap LR -- when the
-case for inflation is the point of the analysis. `classification()` adds the
+Report the bootstrap likelihood-ratio test and the information criteria when the
+case for inflation is the point of the analysis. The Vuong statistics are printed
+for comparison with published work. In data simulated without inflation the raw
+statistic favored the inflated model well above its nominal rate, so it should
+not carry the argument. `classification()` adds the
 proper scoring rules (Brier, ranked probability) and the classification table
 for any pair of fits, in or out of sample.
 

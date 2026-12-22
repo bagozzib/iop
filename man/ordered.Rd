@@ -182,7 +182,7 @@ a list with \code{coefficients} (outcome coefficients, then the cutpoints named
 Fits the standard ordered probit (\code{oprobit()}) or ordered logit (\code{ologit()})
 model by maximum likelihood, with optional partial proportional-odds
 (non-parallel, "generalized ordered") effects, a unit random intercept,
-survey weights, offsets, and analytic, robust, or cluster-robust standard
+weights, offsets, and analytic, robust, or cluster-robust standard
 errors. These are the matched baselines for the inflated models \code{\link[=iop]{iop()}} and
 \code{\link[=iol]{iol()}}: the same engine, the same cutpoint conventions, and the same
 methods, so comparisons across the four are like for like.

@@ -17,7 +17,7 @@ Description: Estimation, inference, and quantities of interest for ordered
     to the logit link, with optional correlated errors for the probit form, plus
     the standard ordered probit and logit and their partial proportional-odds
     (non-parallel) variants on the same footing. Provides analytic, robust, and
-    cluster-robust standard errors, survey weights and offsets, model comparison
+    cluster-robust standard errors, weights and offsets, model comparison
     (Vuong, likelihood-ratio, information criteria), regime-specific predicted
     probabilities and first differences, simulation for residual diagnostics,
     and tidy/table-package integration. The likelihood, its gradient, and the

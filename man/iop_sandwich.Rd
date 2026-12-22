@@ -23,8 +23,9 @@
 vector.
 }
 \description{
-\code{estfun()} and \code{bread()} methods let the covariance functions of the
-\pkg{sandwich} package work on a fit after it is made. An \code{llobs()} method
+\code{estfun()} and \code{bread()} methods let \code{sandwich()}, \code{vcovCL()} (types HC0 and
+HC1) and \code{vcovHAC()} of the \pkg{sandwich} package work on a fit after it is
+made. \code{vcovHC()} and \code{vcovBS()} need parts of a linear model and do not work. An \code{llobs()} method
 does the same for \code{ndvuong()} of the \pkg{micsr} package, the
 non-degenerate Vuong test of Shi (2015).
 }
@@ -33,10 +34,15 @@ non-degenerate Vuong test of Shi (2015).
 the order and on the scale of \code{coef()}. For a fit with a random
 intercept the independent contributions are the units', so there is one row
 per unit. \code{sandwich::sandwich()} gives the covariance of \code{se = "robust"},
-and \code{sandwich::vcovCL(, cadjust = FALSE)} that of \code{se = "cluster"}.
+and \code{sandwich::vcovCL(, cadjust = FALSE)} that of \code{se = "cluster"}. The
+cluster vector needs one value per row of \code{estfun()}: one per observation
+used in the fit (\code{d[rownames(m$data), "country"]} when rows of \code{d} were
+dropped for missing values), or one per unit for a random-intercept fit.
 
 \code{llobs()} returns the observations' log-likelihood contributions. It is not
 available for weighted fits or for fits with a random intercept.
+\code{ndvuong()} cannot tell whether two fits use the same observations, so check
+this when covariates have missing values; \code{\link[=vuong]{vuong()}} stops if they differ.
 }
 \section{Testing for inflation}{
 

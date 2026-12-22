@@ -14,7 +14,8 @@
 \value{
 A one-row data frame: \code{logLik}, \code{AIC}, \code{BIC}, \code{df}, \code{nobs}, for
 inflated models \code{inflate} (the category) and \code{share_inflated} (its
-observed share), \code{rho} for correlated fits, and the fit-quality flags
+observed share), \code{rho} for correlated fits (one column per split equation
+with \code{split = "category"}), and the fit-quality flags
 \code{converged}, \code{boundary}, and \code{ill_conditioned} (see \code{?iop}, section
 "Diagnostics and fixed thresholds"), so that tables built with
 \pkg{modelsummary} or by filtering \code{glance()} output carry them.

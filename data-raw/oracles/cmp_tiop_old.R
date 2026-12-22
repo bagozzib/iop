@@ -1,7 +1,7 @@
 ## Oracle 3: FPA-2024 TiOP / TiOPC (Bagozzi, Joo & Mukherjee 2024, Table 1 spec) --
 ## the Feb-2020 scripts' estimates (old_tiop_results.rds) vs iop() on the same data.
 suppressMessages({library(iop); library(foreign)})
-A <- "C:/Users/bagoz/Dropbox/Methods Projects/Underdispersion/Ordered/TIOP/Replication Files/Appendix"
+A <- Sys.getenv("IOP_RAW")          # folder with the replication files; see README.md
 d <- read.dta(file.path(A, "flexibility_depth_compatable.dta"))
 old <- readRDS("tiop_old/old_tiop_results.rds")
 cat("old fits available:", names(old), "\n")

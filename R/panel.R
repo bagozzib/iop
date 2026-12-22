@@ -10,14 +10,18 @@
 #' covariates in `formula` (both equations of a two-part `y ~ x | z` formula),
 #' and returns the augmented formula and data. Fitting any estimator in the
 #' package on the result implements the Mundlak / correlated-random-effects
-#' specification: the coefficients on the original covariates recover the
+#' specification: the coefficients on the original covariates describe the
 #' within-unit effects, while the coefficients on the unit means capture (and
 #' test) the correlation between the covariates and the unit effect. For
 #' ordered and inflated ordered models this is the recommended panel device:
 #' it avoids the incidental-parameters bias of unit dummies in short panels
 #' while preserving between-unit variation, and it pairs naturally with
 #' cluster-robust standard errors (`cluster = unit`) or a random intercept
-#' (`re = unit`).
+#' (`re = unit`). With `re` the coefficients are on the unit-level scale. With
+#' `cluster` alone they are on the population-averaged scale, on which every
+#' coefficient is smaller when units differ; compare marginal effects rather
+#' than coefficients across the two. A covariate that is constant within every
+#' unit gets no unit mean.
 #'
 #' @param formula A model formula, possibly with a `| z` inflation part.
 #' @param data A data frame.
@@ -47,10 +51,13 @@ mundlak <- function(formula, data, unit, suffix = "_mean") {
   parts <- .split_bar(formula)
   ## the unit-mean columns for a set of variables: returns the augmented data and
   ## the names added (numeric, time-varying covariates other than the unit id)
+  constant <- character(0)
   add_means <- function(aug, vars) {
     added <- character(0)
     for (v in intersect(vars, names(data))) {
       if (is.numeric(data[[v]]) && v != unit) {
+        varies <- any(tapply(data[[v]], uf, function(z) length(unique(z[!is.na(z)])) > 1L), na.rm = TRUE)
+        if (!varies) { constant <<- union(constant, v); next }
         nm <- paste0(v, suffix)
         if (!nm %in% names(aug)) aug[[nm]] <- stats::ave(data[[v]], uf, FUN = function(z) mean(z, na.rm = TRUE))
         added <- c(added, nm)
@@ -69,6 +76,8 @@ mundlak <- function(formula, data, unit, suffix = "_mean") {
     f <- stats::as.formula(paste(all.vars(parts$outcome)[1L], "~", paste(rhs1, collapse = " + "), "|", paste(rhs2, collapse = " + ")))
   } else f <- f_out
   environment(f) <- environment(formula)
+  if (length(constant))
+    message("No unit mean is added for ", paste(constant, collapse = ", "), ": constant within every unit.")
   if (!length(added)) warning("No time-varying numeric covariates found to average.")
   list(formula = f, data = aug, added = added)
 }

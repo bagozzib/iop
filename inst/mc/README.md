@@ -23,7 +23,7 @@ device is essentially unbiased at every T -- is why the documentation
 recommends `mundlak()` (or `re` with Mundlak means) for short panels and
 reserves `fe` for long ones.
 
-## Audit (`fe_bias_verify.R`, log in `fe_bias_verify.log`)
+## Checks (`fe_bias_verify.R`, log in `fe_bias_verify.log`)
 
 * The pooled estimator's bias has a closed form under this DGP
   (coefficient 1.2/sqrt(1.8) = 0.894, +11.8 percent); the MC means are

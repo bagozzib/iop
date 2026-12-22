@@ -1,6 +1,7 @@
 ## make_data.R -- build the bundled example datasets from their public
 ## replication archives. Run from the package root; the raw files are NOT part
-## of the package (sizes / archive terms), so set RAW to a local folder holding:
+## of the package (sizes / archive terms), so set the environment variables IOP_RAW (a folder)
+## and IOP_BP (the first file) before running:
 ##   bp_exact_for_analysis.dta   Besley & Persson (2009) as used by Bagozzi, Hill,
 ##                               Moore & Mukherjee (2015, JCR); public copy in the
 ##                               idcempy repository (github.com/hknd23/idcempy/data)
@@ -10,8 +11,8 @@
 ##   GSW_updated.dta             Girod, Stewart & Walters (2018, CMPS) as used by
 ##                               Bagozzi, Joo & Mukherjee (2024, FPA appendix); same archive
 ## Only the analysis variables of the published specifications are kept.
-RAW <- Sys.getenv("IOP_RAW", "C:/Users/bagoz/Dropbox/Methods Projects/Underdispersion/Ordered/TIOP/Replication Files/Appendix")
-BPF <- Sys.getenv("IOP_BP", "C:/Users/bagoz/AppData/Local/Temp/claude/C--Users-bagoz-Dropbox-Methods-Projects-Underdispersion/5a991b21-e07b-4d5c-8c0d-99f71d1e833f/scratchpad/oracle/bp_exact_for_analysis.dta")
+RAW <- Sys.getenv("IOP_RAW")          # folder with the replication files; see README.md
+BPF <- Sys.getenv("IOP_BP")            # path to bp_exact_for_analysis.dta
 library(foreign)
 ## ASCII transliteration of the few accented names (iconv TRANSLIT is not portable)
 ascii <- function(x) {

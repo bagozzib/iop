@@ -107,13 +107,30 @@ lr_test <- function(restricted, full) {
   if (restricted$link != full$link) stop("The two models use different links; they are not nested.")
   if (restricted$inflated && !identical(restricted$k, full$k))
     stop("The two models inflate different categories; they are not nested (use vuong()).")
-  if (!identical(is.null(restricted$re), is.null(full$re)) && !is.null(restricted$re))
-    stop("A random-intercept model is not nested in a model without it; fit the restriction explicitly.")
+  if (!identical(is.null(restricted$re), is.null(full$re)))
+    stop("The test is not available between a fit with a random intercept and one without: a zero variance is on the ",
+         "boundary of the parameter space, so the statistic is not chi-squared.")
+  if (!.iord_nested(restricted, full))
+    stop("'restricted' is not a special case of 'full'; the models are not nested (use vuong()).")
   stat <- 2 * (full$loglik - restricted$loglik)
   if (stat < -1e-6) warning("The restricted model has the higher log-likelihood; the fits may not be nested or one did not converge.")
   out <- data.frame(statistic = max(stat, 0), df = df, p.value = stats::pchisq(max(stat, 0), df, lower.tail = FALSE))
   class(out) <- c("lr_test", "data.frame")
   out
+}
+
+## is every restricted model a special case of the full one? Each design must lie
+## in the column space of the full model's (the cutpoints absorb a constant)
+.iord_nested <- function(r, f) {
+  inside <- function(A, B) {
+    if (!ncol(A)) return(TRUE)
+    A <- scale(A, center = FALSE, scale = pmax(sqrt(colSums(A^2)), 1e-300)); B <- cbind(1, B)
+    B <- scale(B, center = FALSE, scale = pmax(sqrt(colSums(B^2)), 1e-300))
+    max(abs(qr.resid(qr(B), A))) < 1e-6
+  }
+  inside(r$Xnp, f$Xnp) && inside(cbind(r$Xp, r$Xnp), cbind(f$Xp, f$Xnp)) &&
+    (!r$inflated || inside(r$Z, f$Z)) && !(r$correlated && !f$correlated) &&
+    !(isTRUE(r$nsplit > 1L) && !isTRUE(f$nsplit > 1L))
 }
 
 #' @export
@@ -305,7 +322,7 @@ compare_models <- function(...) {
                     logLik = vapply(fits, function(f) f$loglik, numeric(1)),
                     df = vapply(fits, function(f) f$df, integer(1)),
                     AIC = vapply(fits, function(f) -2 * f$loglik + 2 * f$df, numeric(1)),
-                    BIC = vapply(fits, function(f) -2 * f$loglik + log(f$n) * f$df, numeric(1)),
+                    BIC = vapply(fits, function(f) stats::BIC(f), numeric(1)),
                     N = vapply(fits, function(f) f$n, integer(1)),
                     row.names = NULL, stringsAsFactors = FALSE)
   out

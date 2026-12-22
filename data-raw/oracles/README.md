@@ -1,21 +1,23 @@
-# Oracle validation of `iop` (developer archive, not part of the built package)
+# Checks of `iop` against independent implementations
 
-Every likelihood in `iop` was checked against an implementation written
-independently of this package. The scripts in this folder reproduce those
-checks; they expect local copies of the source data described below (the
-published replication archives), so they are kept outside the package build.
+These scripts compare `iop` with code written independently of it: other R packages, the replication code of the
+articles that introduced the models, and the Python package `idcempy`. They need the articles' replication files, which
+are not redistributed here, so they are not part of the built package. Set two environment variables before running them:
 
-| Oracle | What it checks | Result (2026-08-21) |
+* `IOP_RAW`: the folder with the replication files of Bagozzi, Joo and Mukherjee (2024).
+* `IOP_PA2012`: the folder with the replication files of Bagozzi and Mukherjee (2012).
+
+| Compared with | Scripts | Result |
 |---|---|---|
-| `MASS::polr`, `ordinal::clm`, `VGAM::vglm` (in `tests/testthat/test-ordered.R`) | `oprobit()`/`ologit()`, weights, offsets, non-parallel effects, robust/cluster SEs via `sandwich` | coefficients/cutpoints 1e-4, logLik 1e-7, SEs 1e-3 |
-| `ordinal::clmm(nAGQ = 15)` (in `tests/testthat/test-re.R`) | random-intercept ordered probit/logit | logLik 1e-4, coefficients 1e-3, sigma 1e-2 |
-| `pbivnorm`, `mvtnorm::pmvnorm` (`validate_engine.R`, `test-bvn.R`) | bivariate-normal CDF and its partials | 2.5e-16 / 4e-16; gradients 2e-11 |
-| Bagozzi & Mukherjee (2012, PA) Table 1 code and published predicted P(inflated) (`pa2012_miop.R`) | MiOP and MiOPC on the published N = 9,113 sample (`EUKnowledge` / `MIOPC.Main.Results.dta` from the PA replication archive) | the 2012 likelihood code evaluated at `iop`'s estimates equals `iop`'s log-likelihood exactly (-7931.661 MiOP, -7921.774 MiOPC); P(inflated) correlates 0.99998 with the published values (max abs diff 0.004) |
-| Bagozzi, Joo & Mukherjee (2024, FPA) Feb-2020 scripts (`run_old_tiop.R`, `cmp_tiop_old.R`, `tiopc_exact.R`) | OP, TiOP, TiOPC on the Baccini et al. escape-flexibility data, Model 3 (`flexibility_depth_compatable.dta` from the FPA replication archive) | OP -724.4496 identical; TiOP1 -704.1053 / TiOP2 -698.7673 vs published -704.11 / -698.77 (old scripts 1e-4 below `iop`); TiOPC1 -704.1053 (rho -0.015) / TiOPC2 -697.9539 (rho 0.686) vs published -704.11 / -697.95; the 2020 optimizer, re-run to completion (2.5 h), reports -704.11 (rho -0.032, SE 0.78) and -697.95 (rho 0.684, SE 0.21); the 2020 `tiopc()` likelihood at `iop`'s estimates equals `iop`'s to 1e-13 |
-| Python `idcempy` (Huynh, Bejar, Yadav & Mukherjee 2021) (`run_idcempy.py`, `cmp_idcempy.R`, `run_idcempy_corr.py`, `cmp_idcempy_corr*.R`) | OP / ZiOP / MiOP on the Besley--Persson (`bp`) and EUKnowledge data; ZiOPC/MiOPC on subsamples | OP/ZiOP/MiOP log-likelihoods equal to 1e-9 (SEs differ: idcempy reports scipy's BFGS inverse-Hessian approximation); idcempy's tobacco OP value is not the true likelihood (`polr` confirms `iop`); its correlated fits stall far below the optimum or fail on current SciPy, so they are not used as a reference |
-| Bagozzi, Hill, Moore & Mukherjee (2015, JCR) Table 1 on the bundled `bp` data (`adversarial/bp_modes.R`, `tests/testthat/test-published.R`) | OP, ZiOP (split: lnGDPpc + parliament), ZiOPC, ZiOPC2 (full split equation) | OP -1432.24 (published -1,432); ZiOP -1385.91 (-1,386) with gamma 18.782 / -2.082 / -0.293 (the table's "-2.802" is a transposition of -2.082: the intercept and parliament entries match to the third decimal); ZiOPC -1374.17, rho -0.890 (published -1,374, -0.889); ZiOPC2 -1370.26, rho -0.912 (published -1,370, -0.912) -- the last required the hardened multistart (a second likelihood mode at -1390 traps single-start fits) |
-| Bagozzi & Mukherjee (2012) marginal effects (`adversarial/pa2012_me.R`) | `first_difference()` vs the published simulation means (Figures 2-3 files) for female 0->1 and discuss 1->3, by stage, at the paper's covariate profile | agreement to <= 0.001 in every internally consistent cell (OP, MiOP, MiOPC); three cells of the 2012 simulation script are inconsistent (their category changes do not sum to zero: a `2*Executive` typo and a fixed-at-3 discuss value) -- not an `iop` issue |
-| Bagozzi, Joo & Mukherjee (2024) appendix Table A.5 on the bundled `repression` data (`adversarial/batch3_papers_misc.R`, `girod_dbg.R`) | OP, TiOP1, TiOPC1 | OP -264.7289 identical; TiOP1 -232.6529 (2020 script -232.6530); TiOPC1: 2020 `tiopc()` likelihood at our estimates = ours (231.6696), rho -0.445; the 2020 optimizer itself fails in `pmvnorm` on these data |
-| Profile likelihood (`profile_rho.R`) | ZiOPC on the full `bp` sample has an interior optimum (rho = -0.73); a 600-row subsample has its supremum at the no-inflation boundary | motivated the baseline-first fitting rule and the boundary diagnostics in `.iord_fit()` |
+| `MASS::polr`, `ordinal::clm`, `VGAM::vglm`, `sandwich` | `tests/testthat/test-ordered.R` | log-likelihoods agree to 1e-7, coefficients to 1e-4, standard errors to 1e-3 |
+| `ordinal::clmm` | `tests/testthat/test-re.R` | log-likelihoods agree to 1e-4, coefficients to 1e-3 |
+| `pbivnorm`, `mvtnorm::pmvnorm` | `validate_engine.R`, `tests/testthat/test-bvn.R` | bivariate normal probabilities agree to about 1e-15 |
+| Bagozzi and Mukherjee (2012), Table 1 | `pa2012_miop.R` | the article's likelihood code at `iop`'s estimates returns `iop`'s log-likelihood (MiOP -7931.661, MiOPC -7921.774) |
+| Bagozzi and Mukherjee (2012), Figures 2 and 3 | `pa2012_effects.R` | changes in predicted probability agree to 0.001 wherever the archived changes sum to zero across categories |
+| Bagozzi, Hill, Moore and Mukherjee (2015), Table 1 | `tests/testthat/test-published.R` | log-likelihoods and error correlations reproduced; the published split coefficient on log GDP per capita, -2.802, is -2.082 here |
+| Bagozzi, Joo and Mukherjee (2024), Table 1 | `run_old_tiop.R`, `cmp_tiop_old.R`, `tiopc_exact.R` | log-likelihoods reproduced (OP -724.45, TiOP -704.11 and -698.77, TiOPC -704.11 and -697.95) |
+| Bagozzi, Joo and Mukherjee (2024), Table A.5 | `repression_tiopc.R` | the article's TiOPC likelihood code at `iop`'s estimates returns `iop`'s log-likelihood |
+| `idcempy` (Huynh, Bejar, Yadav and Mukherjee 2021) | `prep_csv.R`, `run_idcempy.py`, `cmp_idcempy.R`, `run_idcempy_corr.py`, `cmp_idcempy_corr.R`, `tob_check.R` | log-likelihoods of the uncorrelated models agree to 1e-9; its correlated models did not converge on these data |
+| Profile likelihood of the error correlation | `profile_rho.R` | the full `bp` sample has an interior optimum |
 
-Data provenance for the bundled datasets is in `data-raw/make_data.R`.
+`data-raw/make_data.R` builds the bundled data sets.

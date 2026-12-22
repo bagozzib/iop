@@ -21,7 +21,7 @@ interface, one set of methods, and one set of quantities of interest.
 \section{Estimators}{
 
 All four share the formula interface \code{y ~ x1 + x2 | z1 + z2} (outcome
-equation before the \code{|}, inflation equation after it), survey \code{weights},
+equation before the \code{|}, inflation equation after it), \code{weights},
 offsets, partial proportional-odds effects (\verb{parallel =}, with
 \code{\link[=parallel_test]{parallel_test()}} and \code{parallel = "auto"}), unit random intercepts (\verb{re =}),
 unit fixed effects (\verb{fe =}, with the split-panel jackknife

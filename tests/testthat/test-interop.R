@@ -95,3 +95,71 @@ test_that("insight and parameters read the fit", {
   expect_equal(p$CI_low, unname(ci[, 1]), tolerance = 1e-6)
   expect_output(print(parameters::model_parameters(m)), "x1")
 })
+
+test_that("set_coef() leaves a fit with several correlations unchanged", {
+  m <- suppressWarnings(iop(y ~ x1 + x2 | z1, mk(1500), inflate = "bottom", correlated = TRUE, split = "category"))
+  expect_length(m$rho, 2L)
+  expect_equal(iop:::set_coef.iord(m, coef(m))$theta, m$theta, tolerance = 1e-8)
+  skip_if_not_installed("marginaleffects")
+  a <- ame(m, "x1")[1:3, ]; s <- as.data.frame(marginaleffects::avg_slopes(m, variables = "x1"))
+  expect_equal(s$std.error, (a$upper - a$lower) / (2 * qnorm(0.975)), tolerance = 1e-3)
+})
+
+test_that("a covariance matrix is matched by name and used", {
+  m <- oprobit(y ~ x1 + x2, mk()); V <- 4 * vcov(m); o <- rev(seq_len(nrow(V)))
+  expect_equal(iop:::get_vcov.iord(m, V[o, o]), V)
+  expect_equal(iop:::get_vcov.iord(m, unname(V)), V)
+  W <- V; rownames(W) <- colnames(W) <- paste0("p", o)
+  expect_error(iop:::get_vcov.iord(m, W), "do not match")
+  expect_equal(iop:::tidy.iord(m, vcov = V)$std.error, 2 * unname(sqrt(diag(vcov(m)))), tolerance = 1e-8)
+  skip_if_not_installed("marginaleffects")
+  s <- function(v) as.data.frame(marginaleffects::avg_slopes(m, variables = "x1", vcov = v))$std.error
+  expect_equal(s(V), 2 * s(NULL), tolerance = 1e-6)
+  expect_equal(s(V[o, o]), s(V))
+  expect_equal(nrow(as.data.frame(marginaleffects::hypotheses(m, "x1 = x2"))), 1L)
+})
+
+test_that("model_parameters() agrees with summary() and confint() and refuses what it cannot do", {
+  skip_if_not_installed("parameters")
+  mp <- function(...) as.data.frame(parameters::model_parameters(...))
+  m <- iop(y ~ x1 + x2 | z1, mk(), inflate = "bottom", correlated = TRUE)
+  p <- mp(m, ci = 0.9); ci <- confint(m, level = 0.9)
+  expect_equal(cbind(p$CI_low, p$CI_high), unname(ci), tolerance = 1e-8)
+  expect_equal(p$p, unname(summary(m)$coefficients[, 4]), tolerance = 1e-8)
+  expect_equal(p$Component, c("conditional", "conditional", "alpha", "alpha", "zero_inflated", "zero_inflated", "extra"))
+  expect_equal(mp(m, vcov = 4 * vcov(m))$SE, 2 * mp(m)$SE, tolerance = 1e-8)
+  expect_null(mp(m, ci = NULL)$CI_low)
+  expect_error(mp(m, exponentiate = TRUE), "exponentiate")
+  expect_error(mp(m, keep = "x1"), "keep")
+  expect_error(mp(m, vcov = "HC0"), "matrix")
+  expect_error(mp(m, ci = c(0.8, 0.95)), "one confidence level")
+  m$se_na <- "0|1"
+  expect_true(is.na(mp(m)$SE[3])); expect_true(is.na(iop:::get_statistic.iord(m)$Statistic[3]))
+})
+
+test_that("insight accessors honor the component", {
+  skip_if_not_installed("insight")
+  m <- iop(y ~ x1 + x2 | z1, mk(), inflate = "bottom")
+  expect_equal(insight::get_parameters(m, component = "zero_inflated")$Parameter, c("infl_(Intercept)", "infl_z1"))
+  expect_equal(insight::get_statistic(m)$Statistic, unname(summary(m)$coefficients[, 3]))
+  expect_equal(dim(insight::get_varcov(m, component = "conditional")), c(2L, 2L))
+})
+
+test_that("marginaleffects types and row identifiers", {
+  d <- mk(); m <- iop(y ~ x1 + x2 | z1, d, inflate = "bottom")
+  nd <- cbind(d[c(5, 9), ], rowid = c(5L, 9L))
+  r <- iop:::get_predict.iord(m, nd, "regime")
+  expect_equal(r$rowid, c(5L, 9L)); expect_equal(r$estimate, predict(m, nd, type = "regime"))
+  r <- iop:::get_predict.iord(m, nd, "prob")
+  expect_equal(r$rowid, rep(c(5L, 9L), 3)); expect_equal(r$estimate, as.vector(predict(m, nd)))
+})
+
+test_that("jackknife and random-intercept fits are refused where the method is not valid", {
+  skip_if_not_installed("sandwich"); skip_if_not_installed("micsr")
+  d <- mk(400)
+  j <- suppressWarnings(oprobit(y ~ x1, d, fe = "g", fe_correction = "jackknife"))
+  expect_error(sandwich::estfun(j), "jackknife")
+  expect_error(micsr::llobs(oprobit(y ~ x1, d, re = "g")), "random-intercept")
+  J <- iop:::.iord_jacobian(j$theta, j$spec)
+  expect_equal(unname(vcov(j)), unname(J %*% j$vcov_raw %*% t(J)), tolerance = 1e-10)
+})

@@ -162,7 +162,7 @@ first_difference <- function(object, var, from, to, newdata = NULL, average = FA
   if (ci != "none" && !is.null(object$vcov_raw)) {
     V <- object$vcov_raw; zq <- stats::qnorm(1 - (1 - level) / 2)
     if (ci == "delta") {
-      G <- numDeriv::jacobian(qfun, object$theta)
+      G <- .iord_qoi_jacobian(qfun, object)
       se <- sqrt(pmax(rowSums((G %*% V) * G), 0))
       lower <- (pt - pf) - zq * se; upper <- (pt - pf) + zq * se; method <- "delta"
     } else {
@@ -177,6 +177,7 @@ first_difference <- function(object, var, from, to, newdata = NULL, average = FA
   out <- data.frame(component = comp, from = pf, to = pt, diff = pt - pf, lower = lower, upper = upper,
                     method = method, row.names = NULL, stringsAsFactors = FALSE)
   attr(out, "var") <- var; attr(out, "values") <- c(from, to); attr(out, "stage") <- stage; attr(out, "average") <- average
+  attr(out, "profile") <- if (is.null(newdata)) "typical" else "supplied"
   class(out) <- c("iop_fd", "data.frame")
   out
 }
@@ -185,7 +186,7 @@ first_difference <- function(object, var, from, to, newdata = NULL, average = FA
 print.iop_fd <- function(x, digits = 3, ...) {
   cat(sprintf("First differences: %s from %s to %s%s%s\n", attr(x, "var"), attr(x, "values")[1], attr(x, "values")[2],
               if (attr(x, "stage") != "both") paste0(" (", attr(x, "stage"), " equation only)") else "",
-              if (isTRUE(attr(x, "average"))) " [averaged over the estimation data]" else " [at the typical profile]"))
+              if (isTRUE(attr(x, "average"))) " [averaged over the estimation data]" else if (identical(attr(x, "profile"), "supplied")) " [at the profile in 'newdata']" else " [at the typical profile]"))
   y <- as.data.frame(x); num <- vapply(y, is.numeric, logical(1)); y[num] <- lapply(y[num], round, digits)
   if (all(is.na(y$lower))) y$lower <- y$upper <- NULL
   if (all(y$method == "none")) y$method <- NULL

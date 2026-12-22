@@ -10,7 +10,7 @@
 #' Fits the standard ordered probit (`oprobit()`) or ordered logit (`ologit()`)
 #' model by maximum likelihood, with optional partial proportional-odds
 #' (non-parallel, "generalized ordered") effects, a unit random intercept,
-#' survey weights, offsets, and analytic, robust, or cluster-robust standard
+#' weights, offsets, and analytic, robust, or cluster-robust standard
 #' errors. These are the matched baselines for the inflated models [iop()] and
 #' [iol()]: the same engine, the same cutpoint conventions, and the same
 #' methods, so comparisons across the four are like for like.
@@ -274,8 +274,8 @@ ologit <- function(formula, data, parallel = TRUE, re = NULL, nAGQ = 15, fe = NU
 #' The inflation equation is specified after a `|` in the formula,
 #' `y ~ x1 + x2 | z1 + z2`, and includes an intercept. If the `|` part is
 #' omitted the outcome covariates are reused, which identifies the model by
-#' functional form alone; an exclusion restriction (a covariate in one equation
-#' only) is advisable and a message says so.
+#' functional form alone; an exclusion restriction (a covariate that enters only
+#' the inflation equation) is advisable and a message says so.
 #'
 #' The likelihood of an inflated mixture can have several local maxima -- a
 #' "soft" split with modest inflation coefficients and a "sharp" split with
@@ -285,10 +285,9 @@ ologit <- function(formula, data, parallel = TRUE, re = NULL, nAGQ = 15, fe = NU
 #' from flat high-regime values, and from the plain ordered baseline, and the
 #' best optimum is kept. Starts are staged: each gets a short quasi-Newton run,
 #' and the two best are run to convergence and polished with Newton
-#' steps (numerical Jacobian of the analytic gradient). `object$start_logliks` records the log-likelihood reached from
-#' every start (short-run values for the non-finalists); a spread of several
-#' units across starts is the signature of multimodality, and `start =` lets
-#' you add your own. Every
+#' steps (numerical Jacobian of the analytic gradient). `object$start_logliks`
+#' records the log-likelihood reached from every start (short-run values for the
+#' non-finalists). `start =` replaces these starts with your own vector. Every
 #' inflated fit also fits its plain ordered counterpart first (whose
 #' log-likelihood is concave) and checks that the inflated fit is not below it:
 #' the plain model is the limit of the inflated one as the inflation intercept

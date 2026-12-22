@@ -64,13 +64,13 @@ round(prop.table(table(bp$violence)), 3)
 ```
 
 The bottom category holds 72 percent of country-years. Fit the plain ordered
-probit and the zero-inflated ordered probit (the published specification uses
-the same covariates in both equations):
+probit and the zero-inflated ordered probit, with the splitting equation of the
+published model (log GDP per capita and parliamentary democracy):
 
 ```{r bp-fit}
 f_op   <- violence ~ loggdppc + parliament + disaster + major_oil + major_primary
 f_ziop <- violence ~ loggdppc + parliament + disaster + major_oil + major_primary |
-  loggdppc + parliament + disaster + major_oil + major_primary
+  loggdppc + parliament
 m_op   <- oprobit(f_op, data = bp)
 m_ziop <- iop(f_ziop, data = bp, inflate = "bottom")
 summary(m_ziop)
@@ -166,9 +166,10 @@ m_tiop <- iop(flexibility ~ depth * democracy + gdp + gdppc + trade + gattwto + 
 summary(m_tiop)
 ```
 
-Here the inflation equation contains covariates that are also in the outcome
-equation, but the outcome equation has covariates the inflation equation lacks,
-so the split is not identified by functional form alone. The `repression` data
+Every covariate of the inflation equation is also in the outcome equation, so
+there is no exclusion restriction in the usual sense. The outcome equation does
+have covariates that the inflation equation lacks, and they also help to separate
+the two. The `repression` data
 (Girod, Stewart and Walters 2018, the appendix application of the same article)
 are a second top-inflated example:
 
@@ -219,9 +220,10 @@ a health outcome (the chunks run only if **AER** is installed).
 The Fair (1978) extramarital-affairs data (`AER::Affairs`, n = 601) record the
 number of affairs in the past year -- 0, 1, 2, 3, 7, or 12, an ordinal
 response with three quarters of the sample at zero. A zero-inflated ordered
-probit separates the decision to have any affair (the inflation equation,
-here driven by gender and children, which are excluded from the outcome
-equation) from how many, given the propensity (the ordered equation):
+probit separates people who would not have an affair in any case from those who
+might (the inflation equation, here driven by gender and children, which are
+excluded from the outcome equation). The ordered equation describes the number of
+affairs in the second group, some of whom also report none:
 
 ```{r affairs, eval = requireNamespace("AER", quietly = TRUE)}
 data("Affairs", package = "AER")
@@ -258,6 +260,10 @@ Everything downstream -- `predict()`, `first_difference()`, `ame()`,
 
 ## Where next
 
+* `vignette("choosing")` -- when an inflated model is worth using, what it
+  changes, and how to choose a splitting equation.
+* `vignette("interop")` -- using a fit with **marginaleffects**, **sandwich**,
+  **modelsummary**, **parameters** and **micsr**.
 * `vignette("quantities")` -- predicted probabilities with standard errors,
   the two-types-of-zeros decomposition (`predict(type = "zeros")`,
   `decompose = TRUE`), first differences, average marginal effects, plots,

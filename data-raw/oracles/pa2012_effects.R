@@ -5,9 +5,8 @@
 ##               female 0/1, age 45, student 0, income 5, Educ_high 0, high_mid 0, low_mid 1
 ##   inflation eq: discuss 2, rural 2, female (0/1, or held at 1 in the "Outcome" block),
 ##               age 45, student 0, EUbid_Know 1, EU_Know_obj 5, TV 5, educ 0/0/1
-.libPaths(c("C:/Users/bagoz/AppData/Local/iop_lib2", .libPaths()))
 suppressMessages({library(iop); library(foreign)})
-R <- "C:/Users/bagoz/AppData/Local/Temp/claude/C--Users-bagoz-Dropbox-Methods-Projects-Underdispersion/5a991b21-e07b-4d5c-8c0d-99f71d1e833f/scratchpad/miop_rep/Main Paper Replication Files"
+R <- Sys.getenv("IOP_PA2012")       # folder with the 2012 article's replication files
 d <- read.dta(file.path(R, "Figure 1/MIOPC.Main.Results.dta"))
 fo <- EU_support_ET ~ polit_trust + Xenophobia + discuss_politics + Professional + Executive + Manual + Farmer + Unemployed +
   rural + female + age + student + income + Educ_high + Educ_high_mid + Educ_low_mid |

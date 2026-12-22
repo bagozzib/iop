@@ -28,7 +28,7 @@ probit of political violence from `vignette("iop")`:
 library(iop)
 data(bp)
 m <- iop(violence ~ loggdppc + parliament + disaster + major_oil + major_primary |
-           loggdppc + parliament + disaster + major_oil + major_primary,
+           loggdppc + parliament,
          data = bp, inflate = "bottom")
 ```
 
@@ -44,7 +44,7 @@ uninflated models.
 |----------------------|-------------------------------------------------------------------------|
 | `"prob"` (default)   | the n x J matrix of category probabilities P(y = j)                     |
 | `"class"`            | the modal category                                                      |
-| `"prob_outcome"`     | the ordered-stage probabilities P(y = j \| ordered regime)              |
+| `"prob_outcome"`     | P(y = j \| ordered regime); with `split = "category"`, P(y* = j)        |
 | `"regime"`           | P(ordered regime)                                                       |
 | `"inflated"`         | P(inflated regime) = 1 - P(ordered regime)                              |
 | `"posterior"`        | P(inflated regime \| y = inflated category), 0 for other categories     |
@@ -98,7 +98,8 @@ Two further summaries are `type = "mean"` (the expected category index
 ### Covariate profiles and standard errors
 
 `newdata` takes any data frame with the model's covariates, and
-`se.fit = TRUE` adds delta-method standard errors for every probability type:
+`se.fit = TRUE` adds delta-method standard errors for every probability type
+except `"posterior"`:
 
 ```{r newdata}
 nd <- data.frame(loggdppc = c(6, 8, 10), parliament = 0, disaster = 0,
@@ -138,6 +139,7 @@ Wittenberg 2000):
 
 ```{r fd-avg}
 first_difference(m, "loggdppc", from = 7, to = 9, average = TRUE)
+set.seed(1)
 first_difference(m, "major_oil", from = 0, to = 1, ci = "sim", R = 500)
 ```
 
@@ -174,6 +176,9 @@ equation has a zero effect there:
 ame(m, vars = "loggdppc", stage = "inflation")
 ```
 
+The **marginaleffects** package also works on these fits; see
+`vignette("interop")`.
+
 ## The response distribution: `diord`, `piord`, `qiord`, `riord`
 
 The probability mass, cumulative probability, quantile, and random-draw
@@ -196,8 +201,8 @@ covariates); `simulate()` draws replicate responses for a fit.
 ## Regression tables
 
 `tidy()`, `glance()`, and `augment()` methods are registered with
-[broom](https://broom.tidymodels.org) when it is installed, which is also what
-`modelsummary` uses; `texreg` is served by an `extract()` method. Inflation
+[broom](https://broom.tidymodels.org) when it is installed (`modelsummary` is
+covered in `vignette("interop")`); `texreg` is served by an `extract()` method. Inflation
 coefficients keep an `infl_` prefix in `tidy()` and are labelled
 "Inflation: ..." in `texreg`, so the two equations stay distinct.
 

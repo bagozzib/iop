@@ -197,7 +197,7 @@ ame <- function(object, vars = NULL, level = 0.95, ci = c("delta", "none"), eps 
   est <- qfun(object$theta)
   lower <- upper <- rep(NA_real_, length(est)); method <- "none"
   if (ci == "delta" && !is.null(object$vcov_raw)) {
-    G <- numDeriv::jacobian(qfun, object$theta)
+    G <- .iord_qoi_jacobian(qfun, object)
     se <- sqrt(pmax(rowSums((G %*% object$vcov_raw) * G), 0)); zq <- stats::qnorm(1 - (1 - level) / 2)
     lower <- est - zq * se; upper <- est + zq * se; method <- "delta"
   }
@@ -269,13 +269,13 @@ plot.iop_ame <- function(x, ...) {
 
 ## natural-scale common parameters -> raw theta (inverse of .iord_natural) for
 ## the non-dummy entries; dummies keep the full-sample raw values
-.iord_raw_from_natural <- function(nat, theta_full, sp) {
+.iord_raw_from_natural <- function(nat, theta_full, sp, rho_max = 0.999) {
   th <- theta_full
   idx <- sp$idx
   th[idx$beta] <- nat[idx$beta]; th[idx$beta_np] <- nat[idx$beta_np]
   if (sp$tau_incr && sp$J > 2L) { tau <- nat[idx$tau]; th[idx$tau] <- c(tau[1L], log(pmax(diff(tau), 1e-8))) } else th[idx$tau] <- nat[idx$tau]
   if (length(idx$gamma)) th[idx$gamma] <- nat[idx$gamma]
-  if (length(idx$rho)) th[idx$rho] <- atanh(max(min(nat[idx$rho], 0.999), -0.999))
+  if (length(idx$rho)) th[idx$rho] <- atanh(pmax(pmin(nat[idx$rho], rho_max), -rho_max))
   if (length(idx$lsig)) th[idx$lsig] <- log(pmax(nat[idx$lsig], 1e-8))
   th
 }

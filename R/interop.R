@@ -18,8 +18,9 @@
 
 #' Methods for the sandwich and micsr packages
 #'
-#' `estfun()` and `bread()` methods let the covariance functions of the
-#' \pkg{sandwich} package work on a fit after it is made. An `llobs()` method
+#' `estfun()` and `bread()` methods let `sandwich()`, `vcovCL()` (types HC0 and
+#' HC1) and `vcovHAC()` of the \pkg{sandwich} package work on a fit after it is
+#' made. `vcovHC()` and `vcovBS()` need parts of a linear model and do not work. An `llobs()` method
 #' does the same for `ndvuong()` of the \pkg{micsr} package, the
 #' non-degenerate Vuong test of Shi (2015).
 #'
@@ -27,10 +28,15 @@
 #' the order and on the scale of `coef()`. For a fit with a random
 #' intercept the independent contributions are the units', so there is one row
 #' per unit. `sandwich::sandwich()` gives the covariance of `se = "robust"`,
-#' and `sandwich::vcovCL(, cadjust = FALSE)` that of `se = "cluster"`.
+#' and `sandwich::vcovCL(, cadjust = FALSE)` that of `se = "cluster"`. The
+#' cluster vector needs one value per row of `estfun()`: one per observation
+#' used in the fit (`d[rownames(m$data), "country"]` when rows of `d` were
+#' dropped for missing values), or one per unit for a random-intercept fit.
 #'
 #' `llobs()` returns the observations' log-likelihood contributions. It is not
 #' available for weighted fits or for fits with a random intercept.
+#' `ndvuong()` cannot tell whether two fits use the same observations, so check
+#' this when covariates have missing values; [vuong()] stops if they differ.
 #'
 #' @section Testing for inflation:
 #' The test of Shi (2015) compares two models that may be non-nested or
@@ -122,10 +128,15 @@ llobs.iord <- function(x, ...) {
 #' supported, because the offset is not part of the data these functions
 #' predict on; use [ame()] or [first_difference()].
 #'
+#' Loading this package adds its class to the option
+#' `marginaleffects_model_classes`. If you set that option yourself afterwards,
+#' include `"iord"`.
+#'
 #' @param model An `"iord"` fit.
 #' @param coefs A named vector of parameter values.
 #' @param vcov `NULL` or `TRUE` for the fit's own covariance, `FALSE` for none,
-#'   or a covariance matrix of the parameters.
+#'   or a covariance matrix of the parameters. The rows and columns of a named
+#'   matrix are matched to the parameters by name.
 #' @param newdata A data frame of predictor values.
 #' @param type A prediction type; see Details.
 #' @param ... Unused.
@@ -155,21 +166,44 @@ set_coef.iord <- function(model, coefs, ...) {
   if (is.null(names(coefs))) names(coefs) <- names(b)
   b[names(coefs)] <- coefs
   model$coefficients <- b
-  model$theta <- .iord_raw_from_natural(b, model$theta, model$spec)
+  model$theta <- .iord_raw_from_natural(b, model$theta, model$spec, rho_max = 1 - 1e-12)
   model
 }
+
+## a covariance matrix given by the user, in the order of the parameters
+.iop_match_vcov <- function(model, V) {
+  nm <- names(model$coefficients)
+  if (!is.matrix(V) || !is.numeric(V))
+    stop("Give 'vcov' as a matrix, or choose the kind of standard error when fitting (the 'se' argument).", call. = FALSE)
+  if (!identical(dim(V), rep(length(nm), 2L)))
+    stop("'vcov' must have one row and column for each of the fit's ", length(nm), " parameters.", call. = FALSE)
+  given <- if (is.null(rownames(V))) colnames(V) else rownames(V)
+  if (!is.null(given)) {
+    if (!setequal(given, nm) || anyDuplicated(given) || (!is.null(colnames(V)) && !identical(colnames(V), given)))
+      stop("The names of 'vcov' do not match the fit's parameters.", call. = FALSE)
+    i <- match(nm, given); V <- V[i, i, drop = FALSE]
+  }
+  dimnames(V) <- list(nm, nm)
+  V
+}
+
+## the coefficient table of summary() and the limits of confint(), with an
+## optional covariance matrix in place of the fit's own
+.iop_with_vcov <- function(model, vcov) {
+  if (is.null(vcov) || isTRUE(vcov)) return(model)
+  V <- .iop_match_vcov(model, vcov)
+  Ji <- solve(.iord_jacobian(model$theta, model$spec))
+  model$vcov <- V; model$vcov_raw <- Ji %*% V %*% t(Ji)
+  model
+}
+.iop_coef_table <- function(model, vcov = NULL) summary(.iop_with_vcov(model, vcov))$coefficients
+.iop_wald_ci <- function(model, vcov = NULL, level = 0.95) stats::confint(.iop_with_vcov(model, vcov), level = level)
 
 #' @rdname iop_marginaleffects
 #' @exportS3Method marginaleffects::get_vcov
 get_vcov.iord <- function(model, vcov = NULL, ...) {
   if (isFALSE(vcov)) return(NULL)
-  nm <- names(model$coefficients)
-  if (is.matrix(vcov)) {
-    if (!identical(dim(vcov), rep(length(nm), 2L)))
-      stop("'vcov' must have one row and column for each of the fit's ", length(nm), " parameters.", call. = FALSE)
-    dimnames(vcov) <- list(nm, nm)
-    return(vcov)
-  }
+  if (is.matrix(vcov)) return(.iop_match_vcov(model, vcov))
   if (!is.null(vcov) && !isTRUE(vcov))
     stop("Give 'vcov' as a matrix, or choose the kind of standard error when fitting (the 'se' argument).", call. = FALSE)
   model$vcov
@@ -208,7 +242,11 @@ find_formula.iord <- function(x, ...) {
 get_data.iord <- function(x, ...) x$data
 
 #' @exportS3Method insight::get_varcov
-get_varcov.iord <- function(x, ...) stats::vcov(x)
+get_varcov.iord <- function(x, component = "all", vcov = NULL, ...) {
+  use <- .iop_in_component(x, component)
+  V <- if (is.null(vcov)) stats::vcov(x) else .iop_match_vcov(x, vcov)
+  V[use, use, drop = FALSE]
+}
 
 .iop_component <- function(x) {
   comp <- rep("conditional", length(x$coefficients))
@@ -217,32 +255,57 @@ get_varcov.iord <- function(x, ...) stats::vcov(x)
   comp
 }
 
+.iop_in_component <- function(x, component = "all") {
+  comp <- .iop_component(x)
+  if (is.null(component) || "all" %in% component) return(rep(TRUE, length(comp)))
+  bad <- setdiff(component, c("conditional", "alpha", "zero_inflated", "extra"))
+  if (length(bad)) stop("'component' must be \"all\", \"conditional\", \"alpha\", \"zero_inflated\" or \"extra\".", call. = FALSE)
+  comp %in% component
+}
+
 #' @exportS3Method insight::find_parameters
-find_parameters.iord <- function(x, flatten = FALSE, ...) {
-  nm <- names(x$coefficients); comp <- .iop_component(x)
+find_parameters.iord <- function(x, component = "all", flatten = FALSE, ...) {
+  use <- .iop_in_component(x, component)
+  nm <- names(x$coefficients)[use]; comp <- .iop_component(x)[use]
   if (flatten) nm else split(nm, factor(comp, unique(comp)))
 }
 
+## no Component column: marginaleffects would paste it in front of the names, and
+## hypotheses() would then not accept the names coef() shows
 #' @exportS3Method insight::get_parameters
-get_parameters.iord <- function(x, ...)
-  data.frame(Parameter = names(x$coefficients), Estimate = unname(x$coefficients), Component = .iop_component(x),
-             stringsAsFactors = FALSE)
+get_parameters.iord <- function(x, component = "all", ...) {
+  use <- .iop_in_component(x, component)
+  data.frame(Parameter = names(x$coefficients)[use], Estimate = unname(x$coefficients)[use], stringsAsFactors = FALSE)
+}
 
 #' @exportS3Method insight::get_statistic
 get_statistic.iord <- function(x, ...) {
-  out <- data.frame(Parameter = names(x$coefficients),
-                    Statistic = unname(x$coefficients) / sqrt(diag(stats::vcov(x))), Component = .iop_component(x),
+  ct <- .iop_coef_table(x)
+  out <- data.frame(Parameter = rownames(ct), Statistic = unname(ct[, 3L]), Component = .iop_component(x),
                     stringsAsFactors = FALSE)
   attr(out, "statistic") <- "z-statistic"
   out
 }
 
-## parameters accepts only the classes on its own list, so the table is built here
+## parameters accepts only the classes on its own list, so the table is built here.
+## `vcov` takes a matrix, as modelsummary passes it; requests that cannot be met
+## stop, so that no table silently shows something else.
 #' @exportS3Method parameters::model_parameters
-model_parameters.iord <- function(model, ci = 0.95, ...) {
-  b <- model$coefficients; s <- sqrt(diag(stats::vcov(model))); z <- b / s; q <- stats::qnorm((1 + ci) / 2)
-  out <- data.frame(Parameter = names(b), Coefficient = unname(b), SE = unname(s), CI = ci,
-                    CI_low = unname(b - q * s), CI_high = unname(b + q * s), z = unname(z), df_error = Inf,
-                    p = unname(2 * stats::pnorm(-abs(z))), Component = .iop_component(model), stringsAsFactors = FALSE)
+model_parameters.iord <- function(model, ci = 0.95, vcov = NULL, ...) {
+  dots <- list(...); dots <- dots[!vapply(dots, function(v) is.null(v) || isFALSE(v), logical(1))]
+  harmless <- c("verbose", "effects", "ci_random", "digits", "ci_digits", "p_digits", "pretty_names", "summary")
+  if (length(dots$ci_method) && dots$ci_method %in% c("wald", "normal")) dots$ci_method <- NULL
+  bad <- setdiff(names(dots), harmless)
+  if (length(bad)) stop("model_parameters() does not support ", paste0("'", bad, "'", collapse = ", "), " for this fit.",
+                        call. = FALSE)
+  if (length(ci) > 1L) stop("Give one confidence level in 'ci'.", call. = FALSE)
+  ct <- .iop_coef_table(model, vcov)
+  out <- data.frame(Parameter = rownames(ct), Coefficient = ct[, 1L], SE = ct[, 2L], row.names = NULL,
+                    stringsAsFactors = FALSE)
+  if (length(ci)) {
+    lim <- .iop_wald_ci(model, vcov, ci)
+    out$CI <- ci; out$CI_low <- unname(lim[, 1L]); out$CI_high <- unname(lim[, 2L])
+  }
+  out$z <- unname(ct[, 3L]); out$df_error <- Inf; out$p <- unname(ct[, 4L]); out$Component <- .iop_component(model)
   structure(out, ci = ci, class = c("parameters_model", "see_parameters_model", "data.frame"))
 }

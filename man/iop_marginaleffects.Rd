@@ -24,7 +24,8 @@
 \item{coefs}{A named vector of parameter values.}
 
 \item{vcov}{\code{NULL} or \code{TRUE} for the fit's own covariance, \code{FALSE} for none,
-or a covariance matrix of the parameters.}
+or a covariance matrix of the parameters. The rows and columns of a named
+matrix are matched to the parameters by name.}
 
 \item{newdata}{A data frame of predictor values.}
 
@@ -51,6 +52,10 @@ covariance matrix can be given as \code{vcov}. Averages do not use the fit's
 weights unless they are passed as \code{wts}. A fit with an offset is not
 supported, because the offset is not part of the data these functions
 predict on; use \code{\link[=ame]{ame()}} or \code{\link[=first_difference]{first_difference()}}.
+
+Loading this package adds its class to the option
+\code{marginaleffects_model_classes}. If you set that option yourself afterwards,
+include \code{"iord"}.
 }
 \examples{
 set.seed(1)

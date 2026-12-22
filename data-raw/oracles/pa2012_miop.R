@@ -3,7 +3,7 @@
 ## na.omit plus the predicted P(inflated) computed from the PUBLISHED MiOP and
 ## MiOPC estimates -> a direct numeric target for predict(type = "inflated").
 suppressMessages({library(iop); library(foreign)})
-d <- read.dta("C:/Users/bagoz/AppData/Local/Temp/claude/C--Users-bagoz-Dropbox-Methods-Projects-Underdispersion/5a991b21-e07b-4d5c-8c0d-99f71d1e833f/scratchpad/miop_rep/Main Paper Replication Files/Figure 1/MIOPC.Main.Results.dta")
+d <- read.dta(file.path(Sys.getenv("IOP_PA2012"), "Figure 1/MIOPC.Main.Results.dta"))
 cat("N =", nrow(d), " y table:"); print(table(d$EU_support_ET))
 print(names(d))
 fo <- EU_support_ET ~ polit_trust + Xenophobia + discuss_politics + Professional + Executive + Manual + Farmer + Unemployed +

@@ -1,5 +1,5 @@
-## fe_bias_verify.R -- audit of the fe_bias.R Monte Carlo: are the reported
-## biases properties of the estimators, or artefacts of the code?
+## fe_bias_verify.R -- checks of the fe_bias.R Monte Carlo against closed forms and
+## independent implementations.
 ##   1. the pooled bias has a closed form under the DGP; the MC must match it;
 ##   2. each estimator used in the MC must reproduce an independent implementation
 ##      on the same draw (MASS::polr with unit dummies; ordinal::clmm; clmm + manual

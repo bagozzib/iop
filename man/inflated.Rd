@@ -254,8 +254,8 @@ natural scale; its confidence interval is transformed from the former.
 The inflation equation is specified after a \code{|} in the formula,
 \code{y ~ x1 + x2 | z1 + z2}, and includes an intercept. If the \code{|} part is
 omitted the outcome covariates are reused, which identifies the model by
-functional form alone; an exclusion restriction (a covariate in one equation
-only) is advisable and a message says so.
+functional form alone; an exclusion restriction (a covariate that enters only
+the inflation equation) is advisable and a message says so.
 
 The likelihood of an inflated mixture can have several local maxima -- a
 "soft" split with modest inflation coefficients and a "sharp" split with
@@ -265,10 +265,9 @@ membership in the non-inflated category at several slope scales and signs,
 from flat high-regime values, and from the plain ordered baseline, and the
 best optimum is kept. Starts are staged: each gets a short quasi-Newton run,
 and the two best are run to convergence and polished with Newton
-steps (numerical Jacobian of the analytic gradient). \code{object$start_logliks} records the log-likelihood reached from
-every start (short-run values for the non-finalists); a spread of several
-units across starts is the signature of multimodality, and \verb{start =} lets
-you add your own. Every
+steps (numerical Jacobian of the analytic gradient). \code{object$start_logliks}
+records the log-likelihood reached from every start (short-run values for the
+non-finalists). \verb{start =} replaces these starts with your own vector. Every
 inflated fit also fits its plain ordered counterpart first (whose
 log-likelihood is concave) and checks that the inflated fit is not below it:
 the plain model is the limit of the inflated one as the inflation intercept

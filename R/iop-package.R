@@ -15,7 +15,7 @@
 #'
 #' @section Estimators:
 #' All four share the formula interface `y ~ x1 + x2 | z1 + z2` (outcome
-#' equation before the `|`, inflation equation after it), survey `weights`,
+#' equation before the `|`, inflation equation after it), `weights`,
 #' offsets, partial proportional-odds effects (`parallel =`, with
 #' [parallel_test()] and `parallel = "auto"`), unit random intercepts (`re =`),
 #' unit fixed effects (`fe =`, with the split-panel jackknife

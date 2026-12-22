@@ -21,7 +21,7 @@ Mukherjee 2015; Bagozzi, Joo and Mukherjee 2024), generalized to any inflated
 category and to the logit link, alongside the plain ordered models on the same
 engine. It provides:
 
-* `oprobit()`, `ologit()` -- the standard ordered models, with survey weights,
+* `oprobit()`, `ologit()` -- the standard ordered models, with weights,
   offsets, partial proportional-odds (non-parallel) effects (`parallel =`,
   `parallel_test()`, `parallel = "auto"`), and analytic, robust, or
   cluster-robust standard errors;

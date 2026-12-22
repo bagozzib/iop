@@ -1,0 +1,140 @@
+---
+title: "Using iop with other packages"
+author: "Benjamin E. Bagozzi"
+output:
+  rmarkdown::html_vignette:
+    toc: true
+vignette: >
+  %\VignetteIndexEntry{Using iop with other packages}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", message = FALSE)
+has <- function(p) requireNamespace(p, quietly = TRUE)
+```
+
+A fit from `oprobit()`, `ologit()`, `iop()` or `iol()` works with several
+packages for post-estimation. None of them is required, and each is used only if
+it is installed. The example is the zero-inflated ordered probit of political
+violence from `vignette("choosing")`:
+
+```{r fit}
+library(iop)
+data(bp)
+m <- iop(violence ~ loggdppc + parliament + disaster + major_oil + major_primary |
+           loggdppc + parliament, data = bp, inflate = "bottom")
+```
+
+## marginaleffects
+
+The **marginaleffects** package (Arel-Bundock, Greifer and Heiss 2024) computes
+predictions, comparisons and slopes for many model classes. Average slopes come
+back with one row per category:
+
+```{r me-slopes, eval = has("marginaleffects")}
+library(marginaleffects)
+avg_slopes(m, variables = c("loggdppc", "parliament"))
+```
+
+These are the numbers `ame()` gives:
+
+```{r ame}
+ame(m, vars = c("loggdppc", "parliament"))
+```
+
+The `type` argument takes the quantities of `predict()`. This is the average
+probability of being in the inflated regime, by type of political system:
+
+```{r me-type, eval = has("marginaleffects")}
+avg_predictions(m, by = "parliament", type = "inflated")
+```
+
+And this is the change in the probability of the ordered regime when log GDP per
+capita goes from 7 to 9:
+
+```{r me-comp, eval = has("marginaleffects")}
+avg_comparisons(m, variables = list(loggdppc = c(7, 9)), type = "regime")
+```
+
+Which should you use? `ame()` and `first_difference()` can move a covariate in
+one equation only (`stage =`), split the inflated category into its two sources
+(`decompose = TRUE`), and use the fit's weights and offsets. **marginaleffects**
+offers grouping, custom contrasts, hypothesis tests on the estimates, and
+plots. Two differences to remember: it uses a fit's weights only if they are
+passed as `wts`, and it does not accept a fit with an offset.
+
+`hypotheses()` tests statements about the coefficients, under the names that
+`coef()` shows:
+
+```{r me-hyp, eval = has("marginaleffects")}
+hypotheses(m, "major_oil = major_primary")
+```
+
+## sandwich
+
+The kind of standard error is usually chosen when the model is fit, with `se` or
+`cluster`. `sandwich()`, `vcovCL()` and `vcovHAC()` from **sandwich** give
+covariances afterwards, without refitting:
+
+```{r sandwich, eval = has("sandwich")}
+V <- sandwich::vcovCL(m, cluster = bp$country)
+round(cbind(model = sqrt(diag(vcov(m))), clustered = sqrt(diag(V))), 3)
+```
+
+The matrix can be passed on to **marginaleffects**:
+
+```{r sandwich-me, eval = has("sandwich") && has("marginaleffects")}
+avg_slopes(m, variables = "parliament", vcov = V)
+```
+
+`sandwich::sandwich(m)` equals the covariance of `se = "robust"`. `vcovCL()`
+applies a small-sample factor by default; with `cadjust = FALSE` it equals the
+covariance of `cluster =`. The cluster vector needs one value for each
+observation used in the fit. When rows of a data frame `d` were dropped for
+missing values, `d[rownames(m$data), "country"]` picks the right ones. A
+random-intercept fit needs one value per unit.
+
+## Regression tables
+
+`modelsummary` takes the estimates from the package's method for **parameters**
+or, if that package is not installed, from its `tidy()` method for **broom**. The
+fit statistics come from `glance()`. Coefficients of the splitting equation start
+with `infl_`, and a covariance matrix can be given for each model:
+
+```{r modelsummary, eval = has("modelsummary") && has("broom") && has("sandwich")}
+op <- oprobit(violence ~ loggdppc + parliament + disaster + major_oil + major_primary,
+              data = bp)
+V_op <- sandwich::vcovCL(op, cluster = bp$country)
+modelsummary::modelsummary(list("Ordered probit" = op, "Inflated" = m), vcov = list(V_op, V),
+                           output = "markdown", gof_map = c("nobs", "logLik"))
+```
+
+An `extract()` method for **texreg** is shown in `vignette("quantities")`.
+
+## parameters and insight
+
+`parameters::model_parameters()` gives a table with one block per equation, and
+`find_formula()`, `find_predictors()`, `find_response()`, `find_parameters()`,
+`get_parameters()`, `get_varcov()`, `get_statistic()` and `get_data()` from
+**insight** read the fit:
+
+```{r parameters, eval = has("parameters") && has("insight")}
+parameters::model_parameters(m)
+insight::find_predictors(m)
+```
+
+## micsr
+
+`ndvuong()` from **micsr** compares two non-nested fits with the test of Shi
+(2015). `vignette("choosing")` has an example and explains why the test should
+not be used to decide whether a category is inflated.
+
+## References
+
+Arel-Bundock, V., Greifer, N. and Heiss, A. (2024). How to interpret statistical
+models using marginaleffects for R and Python. *Journal of Statistical Software*,
+111(9), 1-32.
+
+Shi, X. (2015). A nondegenerate Vuong test. *Quantitative Economics*, 6, 85-121.

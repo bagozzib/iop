@@ -25,14 +25,18 @@ Augments a data frame with the unit-level means of the time-varying numeric
 covariates in \code{formula} (both equations of a two-part \code{y ~ x | z} formula),
 and returns the augmented formula and data. Fitting any estimator in the
 package on the result implements the Mundlak / correlated-random-effects
-specification: the coefficients on the original covariates recover the
+specification: the coefficients on the original covariates describe the
 within-unit effects, while the coefficients on the unit means capture (and
 test) the correlation between the covariates and the unit effect. For
 ordered and inflated ordered models this is the recommended panel device:
 it avoids the incidental-parameters bias of unit dummies in short panels
 while preserving between-unit variation, and it pairs naturally with
 cluster-robust standard errors (\code{cluster = unit}) or a random intercept
-(\code{re = unit}).
+(\code{re = unit}). With \code{re} the coefficients are on the unit-level scale. With
+\code{cluster} alone they are on the population-averaged scale, on which every
+coefficient is smaller when units differ; compare marginal effects rather
+than coefficients across the two. A covariate that is constant within every
+unit gets no unit mean.
 }
 \examples{
 set.seed(1)

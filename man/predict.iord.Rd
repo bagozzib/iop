@@ -34,7 +34,10 @@ probabilities at \eqn{u = 0} (a median unit); identical to \code{"prob"}
 otherwise;
 \item \code{"class"}: the modal category (a factor with the response levels);
 \item \code{"prob_outcome"}: the ordered-stage probabilities
-\eqn{P(y = j \mid s = 1)} (equal to \code{"prob"} for uninflated models);
+\eqn{P(y = j \mid s = 1)} (equal to \code{"prob"} for uninflated models).
+With \code{split = "category"} there is no single ordered regime, and these
+are the probabilities \eqn{P(y^* = j)} before any case is moved to the
+inflated category;
 \item \code{"regime"}: \eqn{P(s = 1)}, the probability of the ordered
 (non-inflated) regime (1 for uninflated models);
 \item \code{"inflated"}: \eqn{P(s = 0) = 1 - P(s = 1)};
