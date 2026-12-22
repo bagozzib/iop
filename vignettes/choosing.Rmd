@@ -132,7 +132,13 @@ can produce that result as well.
 
 ## Checking that the split can be estimated
 
-The splitting equation asks a lot of the data. Three habits help.
+The splitting equation asks a lot of the data. Four habits help.
+
+*Think about the size of the inflated group.* In the simulations of Bagozzi, Hill,
+Moore and Mukherjee (2015), the inflated models became less useful when that group
+was smaller than about 10 percent or larger than about 90 percent of the
+population. The size is not observed, so judge it from what you know about the
+subject.
 
 *Look for an exclusion restriction.* A covariate that enters only the splitting
 equation, for a reason you can defend, is the most credible way to identify the
@@ -187,19 +193,18 @@ By default one equation decides whether a unit is in the ordered regime. With
 `split = "category"`, the generalized model of Brown, Harris and Spencer (2020),
 each category other than the inflated one has its own equation.
 
-Take tobacco use coded as none, light and heavy. With a common split, a person
-either is or is not a potential smoker, and someone who is not is recorded as
-"none". With a category-specific split, a person who would otherwise be recorded
-as a light smoker and one who would otherwise be recorded as a heavy smoker can
-be moved into "none" with different probabilities, and covariates can affect the
-two differently. That is a sensible description when, for example, light and
-heavy smokers differ in how likely they are to report that they do not smoke.
+In their tobacco example, the equations describe smokers who quit outright. With a
+common split, a person either is or is not a potential smoker, and someone who is
+not reports no smoking. With a category-specific split, a person who would
+otherwise smoke a little and one who would otherwise smoke heavily can move to
+"none" with different probabilities, and covariates can affect the two
+differently.
 
 Start with the common split. It matches the usual argument, that some units are
 not subject to the process at all, and it has fewer parameters. Consider the
-category-specific split when the argument is about categories being misrecorded
-or suppressed at different rates, and when each category has enough
-observations to support an equation of its own. `split_test()` compares the two:
+category-specific split when the argument is that units leave different
+categories at different rates or for different reasons, and when each category has
+enough observations to support an equation of its own. `split_test()` compares the two:
 
 ```{r split}
 split_test(ziop)
