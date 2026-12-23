@@ -1,36 +1,29 @@
-## Resubmission / first submission notes
+## Update
 
-This is the first submission of `iop` (0.1.0).
+This is an update of `iop` from 0.1.0 to 0.1.1. It adds methods for the
+`marginaleffects`, `sandwich`, `micsr`, `insight` and `parameters` packages and two
+vignettes, and it corrects the errors listed in NEWS.md.
 
 ## Test environments
 
-* local Windows 11, R 4.6.1 (R CMD check --as-cran, final tarball): 0 errors,
-  0 warnings, 1 note (new submission; author surnames flagged as possibly
-  misspelled).
-* GitHub Actions (r-lib/actions): ubuntu-latest (R release, devel, oldrel-1),
-  macOS-latest (release), windows-latest (release): 0 errors, 0 warnings.
-* win-builder R-devel (R Under development 2026-08-22 r90443 ucrt): 0 errors,
-  0 warnings, 1 note (new submission; the author surnames Bagozzi, Joo,
-  Mukherjee, Vuong and Zhao flagged as possibly misspelled; the GitHub URLs,
-  which were still private at check time). Examples 32 s, tests 186 s.
-* win-builder R-release (R 4.6.1 ucrt): 0 errors, 0 warnings, the same single
-  note. Examples 31 s, tests 184 s.
+* local Windows 11, R 4.6.1 (R CMD check --as-cran): 0 errors, 0 warnings, 3 notes.
 
 ## R CMD check results
 
-0 errors | 0 warnings | 1 note
+0 errors | 0 warnings | 3 notes
 
-* The only NOTE is "New submission". The words flagged as possibly misspelled
-  in the Description are author surnames (Bagozzi, Joo, Mukherjee, Vuong,
-  Zhao); the repository URLs are public.
+The three notes come from the local computer:
+
+* Six examples took between 5 and 8 seconds of elapsed time while other programs were
+  running. Each used less than 4 seconds of CPU time.
+* README.md and NEWS.md were not checked because pandoc was not on the search path.
+* Math rendering in the HTML manual was not checked because the package V8 is not
+  installed.
 
 ## Notes for the reviewer
 
 * The package compiles a small amount of C++ (Rcpp) for the likelihoods and a
   bivariate-normal routine; no system requirements beyond a C++11 compiler.
-* Examples run in well under 10 seconds per help page; long-running examples
-  (correlated-error fits) are wrapped in \donttest{}. The test suite runs in
-  three to five minutes (it includes the published-application replications and
-  a reduced bootstrap); the vignettes build in about a minute.
+* Long-running examples are wrapped in \donttest{}.
 * Three small datasets (< 25 KB total) are bundled with their sources
   documented; all strings are ASCII.

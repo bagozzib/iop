@@ -1,4 +1,4 @@
-# iop 0.1.0.9000
+# iop 0.1.1
 
 * Fits work with the `marginaleffects` package: `predictions()`,
   `comparisons()`, `slopes()` and their averages.
