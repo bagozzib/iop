@@ -207,7 +207,8 @@
     if (!is.null(ev)) o$flat <- (min(ev) / max(abs(ev))) < 1e-10
     if (conv != 0L && !is.null(ev)) {
       gtol <- 1e-6 * max(1, if (is.null(n)) 1 else n)
-      if (o$max_grad <= gtol && min(ev) >= -1e-8 * max(abs(ev))) conv <- 0L
+      ## isTRUE(): the gradient can be undefined when a correlation is at its bound
+      if (isTRUE(o$max_grad <= gtol && min(ev) >= -1e-8 * max(abs(ev)))) conv <- 0L
     }
   }
   o$convergence <- conv

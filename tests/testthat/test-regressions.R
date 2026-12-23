@@ -498,3 +498,13 @@ test_that("glance() reports every correlation of a category-specific split", {
   g <- iop:::glance.iord(suppressWarnings(iop(y ~ x1 | z1, d, inflate = "bottom", correlated = TRUE, split = "category")))
   expect_equal(nrow(g), 1L); expect_equal(sum(grepl("^rho_", names(g))), 2L)
 })
+
+test_that("a correlation at its bound with an undefined gradient is flagged, not an error", {
+  skip_on_cran()
+  n <- 3000; set.seed(120049)
+  d <- data.frame(x1 = rnorm(n), x2 = rbinom(n, 1, 0.5)); d$z1 <- 0.3 * d$x1 + sqrt(1 - 0.3^2) * rnorm(n)
+  u <- rnorm(n)
+  d$y <- factor(findInterval(0.8 * d$x1 - 0.5 * d$x2 + rnorm(n), c(0, 1)), ordered = TRUE)
+  f <- suppressWarnings(iop(y ~ x1 + x2 | x1 + z1, d, inflate = "0", correlated = TRUE))
+  expect_s3_class(f, "iord"); expect_true(f$boundary)
+})

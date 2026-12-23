@@ -28,6 +28,8 @@
 * The covariance of a jackknife-corrected fit is evaluated at the corrected
   estimates.
 * `tidy()` has a `vcov` argument.
+* Fits with `correlated = TRUE` no longer stop with "missing value where TRUE/FALSE
+  needed" when the correlation ends at its bound; the fit is returned and flagged.
 * Documentation: the parametric-bootstrap test is described as asymptotically
   valid, and the Hessian as a numerical Jacobian of the analytic gradient.
 
