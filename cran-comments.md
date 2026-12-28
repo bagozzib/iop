@@ -7,6 +7,9 @@ vignettes, and it corrects the errors listed in NEWS.md.
 ## Test environments
 
 * local Windows 11, R 4.6.1 (R CMD check --as-cran): 0 errors, 0 warnings, 1 note.
+* win-builder: R-devel, R-release and R-oldrelease: OK.
+* GitHub Actions: Ubuntu (R-devel, release, oldrel-1), macOS (release), Windows
+  (release): OK.
 
 ## R CMD check results
 

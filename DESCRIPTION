@@ -33,7 +33,8 @@ Suggests: ordinal, VGAM, mvtnorm, pbivnorm, sandwich, DHARMa, testthat (>= 3.0.0
     marginaleffects, micsr, insight, parameters
 VignetteBuilder: knitr
 Roxygen: list(markdown = TRUE, load = "source")
-URL: https://github.com/bagozzib/iop, https://bagozzib.github.io/iop/
+URL: https://CRAN.R-project.org/package=iop,
+    https://github.com/bagozzib/iop, https://bagozzib.github.io/iop/
 BugReports: https://github.com/bagozzib/iop/issues
 Config/testthat/edition: 3
 Config/roxygen2/version: 8.1.0

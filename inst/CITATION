@@ -5,9 +5,9 @@ bibentry(
   title   = "iop: Inflated Ordered Probit and Logit Models",
   author  = person("Benjamin E.", "Bagozzi"),
   year    = "2026",
-  note    = "R package version 0.1.1",
-  url     = "https://github.com/bagozzib/iop",
-  textVersion = "Bagozzi, B.E. (2026). iop: Inflated Ordered Probit and Logit Models. R package version 0.1.1. https://github.com/bagozzib/iop"
+  note    = paste("R package version", meta$Version),
+  url     = "https://CRAN.R-project.org/package=iop",
+  textVersion = paste0("Bagozzi, B.E. (2026). iop: Inflated Ordered Probit and Logit Models. R package version ", meta$Version, ". https://CRAN.R-project.org/package=iop")
 )
 
 bibentry(
