@@ -12,6 +12,7 @@ num_grad_ok <- function(D, sp, theta, tol = 1e-5) {
 }
 
 test_that("category-specific split: likelihood sums to one, nests the common split, gradients are exact", {
+  skip_on_cran()
   set.seed(61)
   G <- cbind(c(0.2, 1.1), c(0.9, 0.3))                 # J = 3, two split equations (categories 1 and 2)
   d <- riop(1500, beta = c(0.8, -0.5), tau = c(-0.6, 0.7), gamma = G, inflate = "bottom")
@@ -64,6 +65,7 @@ test_that("category-specific split: likelihood sums to one, nests the common spl
 })
 
 test_that("split_test: LM and LR agree, hold size under equal splits, and detect different splits", {
+  skip_on_cran()
   set.seed(62)
   Ge <- cbind(c(0.3, 1), c(0.3, 1))
   de <- riop(1200, beta = c(0.8, -0.5), tau = c(-0.6, 0.7), gamma = Ge, inflate = "bottom")

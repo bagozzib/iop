@@ -30,6 +30,7 @@ test_that("parallel_test and parallel = 'auto' detect a non-parallel term", {
 })
 
 test_that("ame: averages, contrasts, intervals, and consistency with first_difference", {
+  skip_on_cran()
   set.seed(53)
   d <- riop(900, beta = c(0.8, -0.5), tau = c(-0.6, 0.7), gamma = c(0.3, 1), inflate = "bottom")
   d$b <- rbinom(nrow(d), 1, 0.5); d$g <- factor(sample(c("lo", "hi"), nrow(d), TRUE))
@@ -56,6 +57,7 @@ test_that("ame: averages, contrasts, intervals, and consistency with first_diffe
 })
 
 test_that("predict(se.fit = TRUE) returns delta-method SEs that match a manual jacobian", {
+  skip_on_cran()
   set.seed(54)
   d <- riop(600, beta = c(0.8, -0.5), tau = c(-0.6, 0.7), gamma = c(0.3, 1), inflate = "bottom")
   m <- iop(y ~ x1 + x2 | z1, d, inflate = "bottom")

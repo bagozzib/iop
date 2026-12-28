@@ -4,6 +4,7 @@
 ## weakly identified (near-flat) but converged fits.
 
 test_that("factors with their own contrasts attribute predict consistently (the NMES1988 case)", {
+  skip_on_cran()
   set.seed(71)
   d <- riop(700, beta = c(0.8, -0.5), tau = c(-0.6, 0.7), gamma = c(0.3, 1), inflate = "bottom")
   d$region <- factor(sample(c("northeast", "midwest", "west", "other"), 700, TRUE), levels = c("northeast", "midwest", "west", "other"))

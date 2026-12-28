@@ -10,6 +10,7 @@ setup_fits <- function() {
 }
 
 test_that("first_difference honors stage, profile, averaging, and interval methods", {
+  skip_on_cran()
   f <- setup_fits(); m <- f$m
   fd <- first_difference(m, "x1", from = -1, to = 1)
   expect_s3_class(fd, "iop_fd")

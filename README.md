@@ -47,7 +47,9 @@ engine. It provides:
   `classification()` (confusion table, Brier and ranked probability scores),
   `compare_models()`, `simulate()` (DHARMa-ready), `ranef()`, analytic /
   robust / cluster-robust / bootstrap standard errors, and broom /
-  modelsummary / texreg integration.
+  modelsummary / texreg integration;
+* methods for other packages: `marginaleffects` (predictions, comparisons and
+  slopes), `sandwich`, `insight`, `parameters`, and `ndvuong()` in `micsr`.
 
 The likelihood, its analytic gradient, and the bivariate-normal probabilities
 are implemented in C++.
@@ -68,12 +70,16 @@ remotes::install_github("bagozzib/iop", build_vignettes = TRUE)
 * `vignette("iop")` -- getting started: the four estimators on the bundled
   political-violence (zero-inflated), trade-agreement (top-inflated), and
   simulated survey (middle-inflated) data.
+* `vignette("choosing")` -- when to use an inflated model rather than a plain
+  one, and which splitting equation to use.
 * `vignette("quantities")` -- predicted probabilities with standard errors,
   first differences, average marginal effects, plots, regression tables, and
   simulated-residual diagnostics.
 * `vignette("panels")` -- random intercepts, fixed effects and the jackknife,
   the Mundlak device, cluster-robust standard errors, and the package's Monte
   Carlo on short panels.
+* `vignette("interop")` -- using fits with `marginaleffects`, `sandwich`,
+  `modelsummary`, `parameters` and `insight`.
 * `vignette("model")` -- the likelihood and sign conventions, identification,
   multi-start estimation and boundary cases, which test for which comparison,
   and validation.

@@ -57,6 +57,7 @@ test_that("units without identifying variation are dropped with a message; short
 })
 
 test_that("fixed effects work in inflated models, including the inflation equation", {
+  skip_on_cran()
   d <- make_fe_panel(G = 40, T = 25, seed = 4, gamma = c(0.5, 1))
   m <- suppressMessages(iop(y ~ x1 + x2 | z1, d, inflate = "bottom", fe = "unit"))
   expect_equal(unname(coef(m)[c("x1", "x2")]), c(0.8, -0.5), tolerance = 0.2)

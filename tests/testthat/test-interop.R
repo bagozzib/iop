@@ -48,6 +48,7 @@ test_that("llobs() sums to the log-likelihood and ndvuong() runs", {
 })
 
 test_that("marginaleffects reproduces ame() and predict()", {
+  skip_on_cran()
   skip_if_not_installed("marginaleffects")
   d <- mk()
   fits <- list(oprobit(y ~ x1 + x2, d), iop(y ~ x1 + x2 | z1 + x1, d, inflate = "bottom"),
@@ -97,6 +98,7 @@ test_that("insight and parameters read the fit", {
 })
 
 test_that("set_coef() leaves a fit with several correlations unchanged", {
+  skip_on_cran()
   m <- suppressWarnings(iop(y ~ x1 + x2 | z1, mk(1500), inflate = "bottom", correlated = TRUE, split = "category"))
   expect_length(m$rho, 2L)
   expect_equal(iop:::set_coef.iord(m, coef(m))$theta, m$theta, tolerance = 1e-8)
@@ -155,6 +157,7 @@ test_that("marginaleffects types and row identifiers", {
 })
 
 test_that("jackknife and random-intercept fits are refused where the method is not valid", {
+  skip_on_cran()
   skip_if_not_installed("sandwich"); skip_if_not_installed("micsr")
   d <- mk(400)
   j <- suppressWarnings(oprobit(y ~ x1, d, fe = "g", fe_correction = "jackknife"))

@@ -37,6 +37,7 @@ test_that("diord/piord/qiord/riord are a coherent distribution family (plain, in
 })
 
 test_that("the distribution functions agree with predict() on fitted models, including labels and correlated / category splits", {
+  skip_on_cran()
   set.seed(81)
   d <- riop(800, beta = c(0.8, -0.5), tau = c(-0.6, 0.7), gamma = c(0.3, 1), inflate = "bottom", labels = c("lo", "mid", "hi"))
   m <- iop(y ~ x1 + x2 | z1, d, inflate = "bottom")

@@ -22,6 +22,7 @@ test_that("iop recovers a zero-inflated ordered probit DGP", {
 })
 
 test_that("iop recovers middle- and top-inflated DGPs and iol a logit DGP", {
+  skip_on_cran()
   set.seed(102)
   dm <- riop(2500, beta = c(0.7, -0.4), tau = c(-0.8, 0.8), gamma = c(0.5, 0.9), inflate = "middle")
   mm <- iop(y ~ x1 + x2 | z1, data = dm, inflate = "middle")
@@ -65,6 +66,7 @@ test_that("iop with correlated errors recovers rho and nests the uncorrelated fi
 })
 
 test_that("inflated-model interface: messages, errors, weights, cluster, parallel, offsets", {
+  skip_on_cran()
   set.seed(104)
   d <- riop(800, beta = c(0.8, -0.5), tau = c(-0.5, 0.6, 1.4), gamma = c(0.4, 1.0), inflate = "bottom")
   d$w <- runif(nrow(d), 0.5, 2); d$cl <- rep(1:40, length.out = nrow(d))

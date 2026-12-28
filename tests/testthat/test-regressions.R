@@ -25,6 +25,7 @@ test_that("ame() and first_difference(average = TRUE) honour the fit's weights (
 })
 
 test_that("quasi-separated and near-separated splits are flagged programmatically and in summary()", {
+  skip_on_cran()
   ## complete separation by a step in z1, several n
   for (n in c(500, 2000)) {
     set.seed(n); x1 <- rnorm(n); x2 <- rnorm(n); z1 <- rnorm(n)
@@ -67,6 +68,7 @@ test_that("ill-conditioned information matrices and non-positive variances are r
 })
 
 test_that("split_test(information =) offers OPG (default) and Hessian forms; under the null both track the LR", {
+  skip_on_cran()
   set.seed(62)
   d <- riop(1200, beta = c(0.8, -0.5), tau = c(-0.6, 0.7), gamma = c(0.3, 1), inflate = "bottom")
   m <- iop(y ~ x1 + x2 | z1, d, inflate = "bottom")
@@ -122,6 +124,7 @@ test_that("bootstrap relabelling of duplicated units never collides with existin
 })
 
 test_that("an emptied inflated category (hurdle-type split) is flagged and its cutpoint SE is NA", {
+  skip_on_cran()
   set.seed(81)
   ## every zero comes from the inflation process: the ordered-stage P(0) is ~1e-12
   db <- riop(1000, beta = c(0.8, -0.5), tau = c(-7, 0.5), gamma = c(0.3, 1), inflate = "bottom")
@@ -150,6 +153,7 @@ test_that("an emptied inflated category (hurdle-type split) is flagged and its c
 ## ----
 
 test_that("standard errors, the condition number, and split_test do not depend on covariate units", {
+  skip_on_cran()
   set.seed(91)
   d <- riop(1500, beta = c(0.8, -0.5), tau = c(-0.6, 0.7), gamma = c(0.3, 1), inflate = "bottom")
   d$x1b <- d$x1 * 1e4; d$z1b <- d$z1 * 1e-4
@@ -267,6 +271,7 @@ test_that("covariates measured in billionths are standardized like any other", {
 })
 
 test_that("name collisions with the fe variable are handled in the inflation equation and by the jackknife", {
+  skip_on_cran()
   set.seed(104)
   G <- 40; Tn <- 15; n <- G * Tn
   unit <- rep(seq_len(G), each = Tn); alpha <- rnorm(G)
@@ -290,7 +295,7 @@ test_that("name collisions with the fe variable are handled in the inflation equ
   expect_false(isTRUE(all.equal(coef(mj)[["unit_income"]], mj$coefficients_uncorrected[["unit_income"]])))
 })
 
-## ---- final pre-submission additions ----
+## ----
 
 test_that("fe_units reflects the estimation rows when a unit disappears through missing covariates", {
   set.seed(105)
@@ -326,6 +331,7 @@ test_that("the remaining low-level C++ entry points refuse a parameter vector of
 })
 
 test_that("the cross-field vignette examples fit cleanly", {
+  skip_on_cran()
   skip_if_not_installed("AER")
   data("Affairs", package = "AER"); data("NMES1988", package = "AER")
   ma <- iop(affairs ~ age + yearsmarried + religiousness + rating | gender + children, data = Affairs, inflate = "bottom")
@@ -424,6 +430,7 @@ test_that("max_grad is reported in standardized units", {
 })
 
 test_that("prob_outcome conditions on the ordered regime with correlated errors", {
+  skip_on_cran()
   skip_if_not_installed("mvtnorm")
   set.seed(21); d <- riop(1500, beta = c(0.8, -0.5), tau = c(-0.6, 0.7), gamma = c(0.3, 1), inflate = "bottom", rho = -0.6)
   m <- iop(y ~ x1 + x2 | z1, d, inflate = "bottom", correlated = TRUE)
@@ -446,6 +453,7 @@ test_that("delta-method standard errors do not depend on the covariates' units",
 })
 
 test_that("new data may contain only some levels of a character, factor() or ordered term", {
+  skip_on_cran()
   set.seed(23); d <- riop(600, beta = c(0.8, -0.5), tau = c(-0.6, 0.7), gamma = c(0.3, 1), inflate = "bottom")
   d$ch <- sample(c("a", "b", "c"), 600, TRUE); d$o <- factor(d$ch, ordered = TRUE); d$num <- match(d$ch, letters)
   for (f in list(y ~ x1 + ch | z1, y ~ x1 + factor(num) | z1, y ~ x1 + o | z1, y ~ x1 + factor(o) | z1, y ~ x1 | z1 + ch)) {
@@ -472,6 +480,7 @@ test_that("information criteria of a weighted fit equal those of the duplicated 
 })
 
 test_that("lr_test() accepts nested pairs only", {
+  skip_on_cran()
   set.seed(26); d <- riop(600, beta = c(0.8, -0.5), tau = c(-0.6, 0.7), gamma = c(0.3, 1), inflate = "bottom")
   d$g <- rep(1:60, each = 10); d$f <- factor(rep(1:3, 200)); d$fn <- as.numeric(d$f)
   expect_error(lr_test(oprobit(y ~ x2, d), oprobit(y ~ x1 + z1, d)), "not nested")
@@ -494,6 +503,7 @@ test_that("mundlak() skips covariates constant within units", {
 })
 
 test_that("glance() reports every correlation of a category-specific split", {
+  skip_on_cran()
   set.seed(28); d <- riop(1000, beta = c(0.8, -0.5), tau = c(-0.6, 0.7), gamma = c(0.3, 1), inflate = "bottom")
   g <- iop:::glance.iord(suppressWarnings(iop(y ~ x1 | z1, d, inflate = "bottom", correlated = TRUE, split = "category")))
   expect_equal(nrow(g), 1L); expect_equal(sum(grepl("^rho_", names(g))), 2L)

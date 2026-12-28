@@ -18,6 +18,7 @@ test_that("mundlak augments both equations of a two-part formula and keeps the b
 })
 
 test_that("a correlated fit starts from the uncorrelated solution and nests it", {
+  skip_on_cran()
   set.seed(302)
   d <- riop(1500, beta = c(0.8, -0.5), tau = c(-0.5, 0.7), gamma = c(0.3, 1), inflate = "bottom", rho = 0.4)
   m0 <- iop(y ~ x1 + x2 | z1, d, inflate = "bottom")

@@ -23,6 +23,7 @@ make_panel <- function(G = 60, T = 12, sigma_u = 1, beta = c(0.8, -0.5), tau = c
 }
 
 test_that("random-intercept engine: analytic gradient matches numDeriv (1-D and 2-D)", {
+  skip_on_cran()
   skip_if_not_installed("numDeriv")
   d <- make_panel(G = 12, T = 8, gamma = c(0.3, 1), inflate = "bottom", sigma_v = 0.5, seed = 5)
   Xp <- as.matrix(d[, c("x1", "x2")]); Z <- cbind(1, d$z1); y <- d$y; n <- nrow(d)
@@ -45,6 +46,7 @@ test_that("random-intercept engine: analytic gradient matches numDeriv (1-D and 
 })
 
 test_that("random-intercept ordered probit/logit match ordinal::clmm", {
+  skip_on_cran()
   skip_if_not_installed("ordinal")
   d <- make_panel(G = 50, T = 10, seed = 2)
   d$yf <- factor(d$y, ordered = TRUE); d$unit <- factor(d$unit)

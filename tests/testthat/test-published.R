@@ -31,6 +31,7 @@ test_that("JCR 2015 Table 1 (bp): OP, ZiOP and ZiOPC reproduce the published fit
 })
 
 test_that("multistart reports per-start log-likelihoods and keeps the best", {
+  skip_on_cran()
   data(bp)
   m <- iop(violence ~ loggdppc + parliament + disaster + major_oil + major_primary |
              loggdppc + parliament + disaster + major_oil + major_primary, bp, inflate = "bottom")
@@ -40,6 +41,7 @@ test_that("multistart reports per-start log-likelihoods and keeps the best", {
 })
 
 test_that("formulas with transformed terms fit and predict correctly", {
+  skip_on_cran()
   set.seed(41)
   d <- riop(700, beta = c(0.8, -0.5), tau = c(-0.6, 0.4, 1.3), gamma = c(0.4, 1), inflate = "bottom")
   d$g <- factor(sample(c("a", "b", "c"), nrow(d), TRUE))
